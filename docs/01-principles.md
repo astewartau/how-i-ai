@@ -17,6 +17,14 @@ The biggest gain came from making my file system predictable and documented:
 
 With that in place, a session that has never seen a folder can work out what it is, what it's for and whether it's still in use, and can use it, build on it or add to it. Given a new file, it knows where it belongs. I don't need to explain context at the start of each session.
 
+## Keep the current version, not old copies
+
+When there is a newer, updated version of something, the older copy goes: earlier copies of data, of a repository, of a working folder, of drafts, of figures that later ones replaced. Git keeps the history of code, and the final version of a document is kept where it was sent or published. Old copies cost space, and worse, a later session can't tell which copy is the real one.
+
+Results of an experiment are different. A table of scores from an important run is an outcome, not an old copy, even after later runs: keep it, small, with its README. What doesn't need keeping is a whole copy of the data or code as it was at that point in time.
+
+When a piece of work finishes, keep three things: the final version, the code that made it (in git), and the inputs needed to make it again. If you return to a piece of work, carry on in its folder instead of starting a copy.
+
 ## Small files loaded always, big files loaded when needed
 
 Everything in `CLAUDE.md` is loaded into every session and every agent, so it costs context every time, and long files are followed less reliably. I keep everything loaded at session start (all `CLAUDE.md` files, their imports and the memory index) under about 200 lines in total, and put detail into guides that are read only when a task needs them (the Bunya guide, for example), with a one-line pointer from `CLAUDE.md`.
