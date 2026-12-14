@@ -1,0 +1,9 @@
+# check-layout.sh config for Bunya. Name it after the login node's short
+# hostname (see `hostname -s`), or set CHECK_LAYOUT_CONF. Run the check only in
+# a job, never on a login node:
+#   sbatch --account=<account> --partition=general --qos=debug --cpus-per-task=1 \
+#          --mem=2G --time=00:30:00 --wrap "$HOME/bin/check-layout.sh"
+ROOTS=("/scratch/user/$USER")
+TOP_ALLOWED="projects cache logs tmp outbox README.md"
+TOP_LEGACY=""
+REQUIRE_SLURM=1

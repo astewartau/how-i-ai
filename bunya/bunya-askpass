@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# SSH_ASKPASS helper for Bunya's Okta MFA login, for use without a terminal.
+# Logs each prompt (it carries the push code), then answers it with Enter once
+# ~/.cache/bunya-login/approved exists (or after 5 minutes, when Okta gives up anyway).
+dir="$HOME/.cache/bunya-login"
+mkdir -p "$dir"
+printf '%s %s\n' "$(date +%T)" "$1" >> "$dir/prompts.log"
+case "$1" in
+  *[Pp]assword*) exit 1 ;;   # never answer a password prompt
+esac
+for _ in $(seq 300); do
+  [ -e "$dir/approved" ] && { rm -f "$dir/approved"; echo; exit 0; }
+  sleep 1
+done
+exit 1

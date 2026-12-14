@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Open (or confirm) the persistent SSH master connection to Bunya without a terminal.
+# Usage: bunya-connect        start login; prints the Okta push prompt to approve
+#        bunya-connect ok     after approving on the phone: send the Enter
+#        bunya-connect check  is the connection up?
+dir="$HOME/.cache/bunya-login"
+mkdir -p "$dir"
+case "$1" in
+  check) exec ssh -O check bunya ;;
+  ok)    touch "$dir/approved"
+         for _ in $(seq 30); do ssh -O check bunya 2>/dev/null && { echo BUNYA_SOCKET_UP; exit 0; }; sleep 1; done
+         echo "not up yet; see $dir/ssh.log"; tail -5 "$dir/ssh.log"; exit 1 ;;
+esac
+ssh -O check bunya 2>/dev/null && { echo BUNYA_SOCKET_UP; exit 0; }
+rm -f "$dir/approved" "$dir/prompts.log"
+SSH_ASKPASS="$HOME/.local/bin/bunya-askpass" SSH_ASKPASS_REQUIRE=force DISPLAY="${DISPLAY:-:0}" \
+  setsid ssh -fNM -o ControlPersist=12h -o ServerAliveInterval=60 -o ServerAliveCountMax=3 bunya \
+  > "$dir/ssh.log" 2>&1 < /dev/null &
+for _ in $(seq 30); do [ -s "$dir/prompts.log" ] && break; sleep 1; done
+cat "$dir/prompts.log" 2>/dev/null || { echo "no prompt yet"; cat "$dir/ssh.log"; }

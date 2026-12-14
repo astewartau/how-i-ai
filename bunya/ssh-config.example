@@ -1,0 +1,15 @@
+# Add to ~/.ssh/config. Set up key login first, following RCC's documentation.
+# The ControlMaster settings let one approved login be reused by every later
+# ssh, scp and rsync for as long as the master stays up (bunya-connect keeps it
+# up for 12 hours).
+Host bunya
+  HostName bunya.rcc.uq.edu.au
+  User <your UQ username>
+  ControlMaster auto
+  ControlPath ~/.ssh/sockets/%r@%h-%p
+
+# Compute nodes, reached through the login node (only while you have a job there).
+Host bun0*
+  HostName %h
+  ProxyJump bunya
+  User <your UQ username>

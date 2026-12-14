@@ -1,0 +1,23 @@
+# Skills
+
+A skill is a saved routine: a `SKILL.md` file with step-by-step instructions that Claude loads when a task matches its description, or when you type `/<name>`. Skills live in `~/.claude/skills/<name>/SKILL.md` (for you) or `.claude/skills/<name>/SKILL.md` (for one repo).
+
+Procedures go in skills; facts go in `CLAUDE.md` and guides.
+
+## Skills I use every day
+
+These depend on my mail, calendar and notes setup, so they aren't copied here as-is:
+
+- **"What should I do now?"** Reads recent email, the calendar and the to-do list, then recommends what to do in the time I have.
+- **"Check my email."** Reads every new work email since the last check, then updates the to-do list and reports what's new.
+- **Review board.** Shows results (MRI volumes, method comparisons) on one interactive web page with a viewer, where I leave notes and marks that Claude reads back.
+
+## Examples in this repo
+
+In [`templates/skills/`](../templates/skills/), general enough to use as they are:
+
+| Skill | What it does |
+|---|---|
+| `new-work` | Starts a new piece of work: creates the dated `work/` folder and writes its README first |
+| `where-does-this-go` | Given a file or folder, works out where it belongs in the layout and proposes the move |
+| `tidy-check` | Runs the layout check and proposes fixes, deleting nothing without asking |

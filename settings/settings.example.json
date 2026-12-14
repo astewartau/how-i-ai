@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(*<hostname or IP of a machine work must never reach>*)",
+      "Bash(*ssh *<that machine's ssh alias>*)",
+      "Bash(*rsync *<that machine's ssh alias>*)",
+      "Bash(rm -rf *onedrive*)",
+      "Read(~/.secrets.env)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/<health-check script that prints memory and disk use>",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

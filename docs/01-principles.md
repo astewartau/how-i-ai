@@ -1,0 +1,42 @@
+# Principles
+
+## Write it down once, where Claude looks
+
+A Claude session starts with no memory of the last one. Anything it needs to know, it either reads from a file or has to be told. So whenever I find myself explaining the same thing twice, it goes into a markdown file instead: where things are, how a tool works, a rule, a mistake to avoid.
+
+Claude Code also writes down what it learns as it goes (its memory files). That helps, but the facts that everything else depends on, such as where things live and the rules, are worth writing deliberately.
+
+## A documented place for everything
+
+The biggest gain came from making my file system predictable and documented:
+
+- every kind of thing has one place (code, analyses, data, environments, documents, notes);
+- the layout is the same on every machine, including Bunya;
+- every analysis and every data copy has a README that says what it is, where it came from, whether it is finished and where it is backed up;
+- `CLAUDE.md` describes all of this.
+
+With that in place, a session that has never seen a folder can work out what it is, what it's for and whether it's still in use, and can use it, build on it or add to it. Given a new file, it knows where it belongs. I don't need to explain context at the start of each session.
+
+## Small files loaded always, big files loaded when needed
+
+Everything in `CLAUDE.md` is loaded into every session and every agent, so it costs context every time, and long files are followed less reliably. I keep the always-loaded files under about 200 lines in total, and put detail into guides that are read only when a task needs them (the Bunya guide, for example), with a one-line pointer from `CLAUDE.md`.
+
+## Rules that must never bend go in settings too
+
+A rule in a markdown file is followed most of the time. A deny rule in Claude Code's settings is enforced every time. For things that must never happen (for example, connecting to a machine that holds personal data from a work machine), I write the rule in `CLAUDE.md` and also add a deny rule. See `settings/`.
+
+## Write the institution's rules where Claude reads them
+
+An agent takes the quickest route it is allowed to. In November 2026 agents running my GPU training jobs on Bunya used a partition reserved for interactive desktop sessions, because jobs there started fastest, and my own notes listed it as general-purpose. RCC stopped 19 jobs. The fix was to copy RCC's rules from their official documentation into my Bunya guide. If a rule matters, it has to be written where the AI will read it.
+
+## Research data stays out of the model
+
+Claude works with research data through scripts and reports summaries. It doesn't print or sample record-level data about people (patients, UK Biobank, study participants) into the chat unless the data's classification allows it. This is written into the Bunya and RDM guides.
+
+## Keep the human decisions with the human
+
+Claude can make a lot of decisions quickly, and some of them aren't its to make: changing a default that users rely on, changing a published method, choosing a study direction. I ask it to present options with a recommendation for those, and keep a short file of decisions waiting on me.
+
+## Talk more than type
+
+Dictating prompts gives Claude far more context than a typed line: what I want, why, and what I'm unsure about. Brief it the way you'd brief a colleague.
