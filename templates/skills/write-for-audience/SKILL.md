@@ -1,6 +1,6 @@
 ---
 name: write-for-audience
-description: Before writing anything someone else will read (an email, a report or summary of results, slides or a talk, an abstract, a paper, a grant section, a README for others, or a report back to the person after a long task), step back and decide what that reader needs, instead of passing on whatever is in context. Use every time, and check the draft against it before showing it.
+description: Before writing anything someone else will read (an email, a report or summary of results, slides or a talk, an abstract, a paper, a grant section, a README for others, or a report back to the person after a long task), step back and decide what that reader needs, instead of passing on whatever is in context. Ask or state your audience assumptions; back every claim with specific values or leave it out. Use every time, and check the draft against it before showing it.
 ---
 
 # Write for the audience
@@ -14,23 +14,26 @@ After a long session the context is full of source material: handovers, agent re
 3. **What's the story?** Usually: the question, what we did, whether it can be trusted, the answer, and what it means for them. That isn't the order things happened in, the task list or the structure of the source notes.
 4. **What goes in?** For each thing in context, ask whether it changes the reader's answer or decision. If it doesn't, leave it out: fixed bugs, detours, tooling, internal checks that changed nothing. Keep them ready in case someone asks.
 5. **What will they ask first?** Answer it briefly: coverage (all of the data?), how things were chosen, known confounds. A careful reader asks these before anything else.
+6. **If you're unsure what they care about, ask.** Otherwise state your assumptions when you show the draft: who you took the reader to be, what you took them to care about, and what you left out because of it. Make the choice visible so it can be corrected.
 
 ## 2. Check every claim
 
-6. **Which number supports this sentence?** Words like "faithful", "most", "reproduces" or "about 60 %" need a number behind them, and the number has to mean what the sentence says.
-7. **Is the comparison fair?** If two things differ in more than the one way you mean to test, the comparison doesn't test it. Leave it out and treat that case like the others that have no valid check. Don't keep it with softer wording.
-8. **Don't pass on phrasing unchecked.** Wording from an agent report, a handover or your own earlier summary gets the same check as anything else.
-9. **A task is a means to a question.** If doing an agreed action literally gives an invalid test, say so rather than reporting it as done.
+7. **Back it up or leave it out.** Every factual statement is either supported or not brought up at all. There's no half way: a claim mentioned but not supported ("reproduces part of the effect") is worse than silence.
+8. **Be specific with results.** Give the actual values ("2.1 % against 2.2 % for a rescan"), not words like "faithful" or "most", and not derived figures that don't map onto the measurement (a ratio of two medians called "60 % of the effect"). If a clearer way to say it exists, use that.
+9. **Pitch it at the right level.** If supporting a statement would mean going into detail the reader doesn't care about, find a way to state it accurately at a higher level, or leave it out.
+10. **Is the comparison fair?** If two things differ in more than the one way you mean to test, the comparison doesn't test it. Leave it out and treat that case like the others that have no valid check. Don't keep it with softer wording.
+11. **Don't pass on phrasing unchecked.** Wording from an agent report, a handover or your own earlier summary gets the same check as anything else.
+12. **A task is a means to a question.** If doing an agreed action literally gives an invalid test, say so rather than reporting it as done.
 
 ## 3. Size and shape
 
-10. **Size caveats by how much they matter.** One that changes nothing gets a clause; one that could change the answer goes up front.
-11. **Fit the medium:**
+13. **Size caveats by how much they matter.** One that changes nothing gets a clause; one that could change the answer goes up front.
+14. **Fit the medium:**
     - email: one screen, with the answer in the first paragraph;
     - slides: one message per slide;
     - abstract: question, method, result and conclusion, one or two sentences each;
     - report back to the person: the answer first, then only what they need to act on.
-12. **Re-read as the reader.** Is the answer near the top? Would they stop and ask "what does this mean?" anywhere? Rewrite that sentence.
+15. **Re-read as the reader.** Is the answer near the top? Would they stop and ask "what does this mean?" anywhere? Rewrite that sentence.
 
 ## Example
 
