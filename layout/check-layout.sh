@@ -25,7 +25,8 @@
 #   PROJECT_ALLOWED  what may sit in projects/<p>/
 #   HOME_ROOT        optional: a home folder to check too (a cluster home, say).
 #   HOME_ALLOWED     what may sit at the top of HOME_ROOT (dotfiles are not checked);
-#                    anything else is loose-home, and a .git there is home-git
+#                    TOP_LEGACY entries count there too; anything else is loose-home,
+#                    and a .git there is home-git
 #   REQUIRE_SLURM    1 on a cluster: refuse to run outside a job
 #
 # An outbox/ at the top of a root holds items waiting to go to their backup (RDM,
@@ -249,7 +250,13 @@ done
 if [ -n "$HOME_ROOT" ]; then
     for item in "$HOME_ROOT"/*; do
         [ -e "$item" ] || [ -L "$item" ] || continue
-        in_list "$(basename "$item")" "$HOME_ALLOWED" || report loose-home "$item" ""
+        b=$(basename "$item")
+        in_list "$b" "$HOME_ALLOWED" && continue
+        if until=$(legacy_until "$b"); then
+            if [ "$until" = - ]; then report legacy-top "$item" "being emptied (no date)"
+            elif [[ $until < $today ]]; then report legacy-expired "$item" "was to be gone by $until"
+            else report legacy-top "$item" "until $until"; fi
+        else report loose-home "$item" ""; fi
     done
     [ -e "$HOME_ROOT/.git" ] && report home-git "$HOME_ROOT/.git" "every folder in home is inside this repo"
 fi
