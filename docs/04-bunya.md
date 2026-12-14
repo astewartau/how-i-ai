@@ -7,6 +7,7 @@ The full guide I give Claude is in this repo: [`bunya/BUNYA.md`](../bunya/BUNYA.
 ## How it works
 
 - **Claude never runs on Bunya.** RCC does not permit commercial AI agents (such as Claude) on Bunya. Claude runs on my own machine and drives Bunya over SSH.
+- **The address.** Bunya's login address is `bunya.rcc.uq.edu.au`. An entry in `~/.ssh/config` ([`bunya/ssh-config.example`](../bunya/ssh-config.example)) gives it the short name `bunya`, with your username and connection sharing, so commands can say `ssh bunya`.
 - **Login without a terminal.** Bunya uses an Okta Verify push with number matching. `bunya-connect` opens an SSH master connection in the background and prints the number Okta shows. Claude tells me the number; I approve it on my phone; Claude runs `bunya-connect ok`. The connection lasts about 12 hours, and every later `ssh bunya '...'`, `scp` and `rsync` reuses it.
 - **Only the main session logs in.** Agents that Claude starts must not run `bunya-connect` or kill SSH processes: that drops everyone's connection. Say this in every brief for an agent that uses Bunya.
 - **The human approves every login.** The helper never answers a password prompt and never approves anything by itself; it only presses Enter after I have approved the push.

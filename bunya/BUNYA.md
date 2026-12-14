@@ -8,7 +8,7 @@ Bunya is used for heavy compute and research data. It is reached over SSH from `
 
 ## Connecting
 
-Bunya uses an Okta Verify push with number matching, so I approve each login on my phone. A connection lasts about 12 hours through an SSH master. RCC allows SSH multiplexing; keep the master on this user account only, close it when done (`ssh -O exit bunya`), and never relay or automate MFA approval.
+Bunya's login address is `bunya.rcc.uq.edu.au`. `bunya` is only a short name for it, defined in `~/.ssh/config` (see `ssh-config.example`); every command here relies on that entry. Bunya uses an Okta Verify push with number matching, so I approve each login on my phone. A connection lasts about 12 hours through an SSH master. RCC allows SSH multiplexing; keep the master on this user account only, close it when done (`ssh -O exit bunya`), and never relay or automate MFA approval.
 
 1. Run `~/.local/bin/bunya-connect`. It prints something like `Push code 82 sent`.
 2. **Tell me the code, clearly and immediately.** I choose that number on my phone. Use a push notification if I may not be watching the chat.

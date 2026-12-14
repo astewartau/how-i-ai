@@ -97,7 +97,7 @@ If they want to reach Claude from their phone, set up Claude Remote Control on t
 If they use Bunya:
 
 1. Check they can log in to Bunya by SSH with a key (RCC's documentation covers this). If not, stop and point them to it.
-2. Add the `Host bunya` block from `bunya/ssh-config.example` to `~/.ssh/config`, with their username. Create `~/.ssh/sockets`.
+2. Add the `Host bunya` block from `bunya/ssh-config.example` to `~/.ssh/config`, with their username. It makes `bunya` a short name for the real address, `bunya.rcc.uq.edu.au`; `ssh bunya` only works once this entry exists. Create `~/.ssh/sockets`. Test with `ssh -G bunya | grep -i hostname`.
 3. Install `bunya/bunya-connect` and `bunya/bunya-askpass` to `~/.local/bin`, and the `bunya-login` skill from `templates/skills/`.
 4. Copy `bunya/BUNYA.md` to where they keep private guides, fill in the placeholders (username, Slurm account, project space, `<work machine>`), and add a one-line pointer to it in `CLAUDE.md`.
 5. Do a first login together with the skill: you run `bunya-connect`, tell them the number, they approve it on their phone.
