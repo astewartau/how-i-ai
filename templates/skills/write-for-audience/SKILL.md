@@ -14,26 +14,27 @@ After a long session the context is full of source material: handovers, agent re
 3. **What's the story?** Usually: the question, what we did, whether it can be trusted, the answer, and what it means for them. That isn't the order things happened in, the task list or the structure of the source notes.
 4. **What goes in?** For each thing in context, ask whether it changes the reader's answer or decision. If it doesn't, leave it out: fixed bugs, detours, tooling, internal checks that changed nothing. Keep them ready in case someone asks.
 5. **What will they ask first?** Answer it briefly: coverage (all of the data?), how things were chosen, known confounds. A careful reader asks these before anything else.
-6. **If you're unsure what they care about, ask.** Otherwise state your assumptions when you show the draft: who you took the reader to be, what you took them to care about, and what you left out because of it. Make the choice visible so it can be corrected.
+6. **Assume the reader is forgetful.** They don't remember the last meeting, the earlier paragraph or what a label stands for. When you refer back to a result, restate what it was in a few words. Define a measure where it first matters. Say why a check was done, not just that it was.
+7. **If you're unsure what they care about, ask.** Otherwise state your assumptions when you show the draft: who you took the reader to be, what you took them to care about, and what you left out because of it. Make the choice visible so it can be corrected.
 
 ## 2. Check every claim
 
-7. **Explain it or leave it out.** Every factual statement is either explained clearly enough for the reader to follow and trust (with values where they help) or not brought up at all. There's no half way: a claim mentioned but not supported ("reproduces part of the effect") is worse than silence.
-8. **Be specific with results.** Where a number carries the point, give the actual value ("2.1 % against 2.2 % for a rescan"), not words like "faithful" or "most", and not derived figures that don't map onto the measurement (a ratio of two medians called "60 % of the effect"). If a clearer way to say it exists, use that.
-9. **Pitch it at the right level.** If supporting a statement would mean going into detail the reader doesn't care about, find a way to state it accurately at a higher level, or leave it out.
-10. **Is the comparison fair?** If two things differ in more than the one way you mean to test, the comparison doesn't test it. Leave it out and treat that case like the others that have no valid check. Don't keep it with softer wording.
-11. **Don't pass on phrasing unchecked.** Wording from an agent report, a handover or your own earlier summary gets the same check as anything else.
-12. **A task is a means to a question.** If doing an agreed action literally gives an invalid test, say so rather than reporting it as done.
+8. **Explain it or leave it out.** Every factual statement is either explained clearly enough for the reader to follow and trust (with values where they help) or not brought up at all. There's no half way: a claim mentioned but not supported ("reproduces part of the effect") is worse than silence.
+9. **Be specific with results.** Where a number carries the point, give the actual value ("2.1 % against 2.2 % for a rescan"), not words like "faithful" or "most", and not derived figures that don't map onto the measurement (a ratio of two medians called "60 % of the effect"). If a clearer way to say it exists, use that.
+10. **Pitch it at the right level.** If supporting a statement would mean going into detail the reader doesn't care about, find a way to state it accurately at a higher level, or leave it out.
+11. **Is the comparison fair?** If two things differ in more than the one way you mean to test, the comparison doesn't test it. Leave it out and treat that case like the others that have no valid check. Don't keep it with softer wording.
+12. **Don't pass on phrasing unchecked.** Wording from an agent report, a handover or your own earlier summary gets the same check as anything else.
+13. **A task is a means to a question.** If doing an agreed action literally gives an invalid test, say so rather than reporting it as done.
 
 ## 3. Size and shape
 
-13. **Size caveats by how much they matter.** One that changes nothing gets a clause; one that could change the answer goes up front.
-14. **Fit the medium:**
+14. **Size caveats by how much they matter.** One that changes nothing gets a clause; one that could change the answer goes up front.
+15. **Fit the medium:**
     - email: one screen, with the answer in the first paragraph;
     - slides: one message per slide;
     - abstract: question, method, result and conclusion, one or two sentences each;
     - report back to the person: the answer first, then only what they need to act on.
-15. **Re-read as the reader.** Is the answer near the top? Would they stop and ask "what does this mean?" anywhere? Rewrite that sentence.
+16. **Re-read as the reader.** Is the answer near the top? Would they stop and ask "what does this mean?" anywhere? Rewrite that sentence.
 
 ## Example
 
