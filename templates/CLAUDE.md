@@ -45,6 +45,7 @@
 
 - Bunya: read `<path>/BUNYA.md` before doing anything on Bunya.
 - Briefing an agent or worker: use the `brief` skill.
+- Writing anything for a reader (email, report, slides, abstract, paper, a report back after a long task): use the `write-for-audience` skill. Decide what they need; don't pass on what happens to be in context.
 - <other guides>
 
 ## Memory
