@@ -75,12 +75,18 @@ def in_use(path, busy):
 
 
 def touched_within(path, hours, prune=("target", "node_modules", ".git")):
-    """True when any file under path (outside build/dependency folders) changed in the last `hours`."""
-    expr = []
-    for name in prune:
-        expr += ["-name", name, "-prune", "-o"]
-    r = run(["find", str(path), *expr, "-newermt", f"-{int(hours * 60)} minutes", "-print", "-quit"])
-    return bool(r.stdout.strip())
+    """True when any file under path (outside build/dependency folders) changed in the last `hours`.
+    Plain Python: `find -newermt` takes different date forms in GNU find and bfs."""
+    cutoff = time.time() - hours * 3600
+    for root, dirs, files in os.walk(path):
+        dirs[:] = [d for d in dirs if d not in prune]
+        for name in files:
+            try:
+                if os.lstat(os.path.join(root, name)).st_mtime > cutoff:
+                    return True
+            except OSError:
+                pass
+    return False
 
 
 def target_idle_hours(target):
