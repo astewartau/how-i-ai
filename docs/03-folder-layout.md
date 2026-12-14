@@ -64,6 +64,8 @@ Recommended for every project, because it carries the privacy class for everythi
 One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is one long-lived folder.
 
 - Write the README first, from [`templates/work-README.md`](../templates/work-README.md).
+- One piece of work keeps one folder. Coming back to it later, carry on in that folder (and update `updated:`) instead of starting a copy.
+- No old copies: when a newer version exists, delete the older copy of data, code, drafts or figures. Keep the final version, the code (in git) and the inputs. Results of an experiment are outcomes, not old copies: keep those, small.
 - Required: `goal`, `status`, `updated`, `kind`. Once a consequential piece of work is `done`, `backup` is required too.
 - Optional: `inputs`, `code` (repo@commit), `outputs`, `owner` (so others leave it alone), `privacy`.
 - `kind` is one of two:

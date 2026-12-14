@@ -16,7 +16,8 @@ Work in the piece's folder, `~/work/projects/<project>/work/YYYY-MM-DD-slug/` (o
 4. **README.** Set `status: done` (or `abandoned`), `updated:` today (check `date`), and add a few lines of text: what was found, where the figures and numbers are, what is left.
 5. **Delete what is no longer needed**, made for this work only:
    - temporary files, caches, logs nobody will read, build outputs (`cargo clean`), worktrees whose branch is merged or pushed;
-   - for throwaway work, the bulk data: keep the README, numbers, figures and the scripts that made them.
+   - for throwaway work, the bulk data: keep the README, numbers, figures and the scripts that made them;
+   - old copies: drafts, earlier versions of figures or tables that later ones replaced, earlier copies of data or code from a point in time, and duplicates of files kept elsewhere. Keep the final version, the code (in git), the inputs, and the results of experiments (those are outcomes, not old copies).
    Before deleting anything a job or service could use, check running processes and jobs (on a cluster, every running and pending job, including paths reached through variables in sourced scripts). Anything you didn't create, or that is shared: list it and ask.
 6. **Stop** the dev servers, browsers and background jobs you started.
 7. **Check:** `~/code/how-i-ai/layout/check-layout.sh --serious` and fix anything it reports for this folder.
