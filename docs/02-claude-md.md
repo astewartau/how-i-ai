@@ -43,6 +43,14 @@ and the machine file imports the shared one with a line `@~/code/<private-repo>/
 
 The general parts (scripts, templates, skills) stay in a clone of this repo at `~/code/how-i-ai`, and the private repo points to them. `git pull` there brings in fixes.
 
+## Other AI tools: AGENTS.md
+
+Claude Code reads `CLAUDE.md`; most other coding agents (Codex, Copilot, Cursor, Gemini CLI) read `AGENTS.md`. So that a repo works for everyone in the group, whatever tool they use:
+
+- Put the repo's instructions in `AGENTS.md` (start from [`templates/project-AGENTS.md`](../templates/project-AGENTS.md)).
+- Add a `CLAUDE.md` next to it holding one line, `@AGENTS.md`. Claude Code then loads the same file.
+- For the machine file, point each tool's own location at the same file in your private repo (for Claude Code `~/.claude/CLAUDE.md`, for Codex `~/.codex/AGENTS.md`). Only Claude Code follows `@` imports, so with other tools keep the machine file self-contained or accept that they see less.
+
 ## Size
 
 Aim for under about 200 lines in everything loaded at session start, all files together: every `CLAUDE.md`, what they import, and the memory index (see [Memory](09-memory.md)). Shorter files are followed more reliably and cost less context in every session and every agent.

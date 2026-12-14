@@ -2,14 +2,16 @@
 
 Some work is too big for one session: a release across several repos, a benchmark campaign, a cluster-wide tidy-up. For those I use one chat as the **orchestrator**. It does little of the work itself. It plans, hands pieces out, checks results, and keeps track.
 
-## Two files
+## Three files
 
-The orchestrator keeps two short files in a fixed place (mine are in `~/work/handovers/`):
+The orchestrator keeps three files in a fixed place (mine are in `~/work/handovers/`):
 
 - **`STATE.md`**: what is running, what is done, what is next. At most a page. It is rewritten each time, so it always describes now. A check that finds nothing new writes nothing.
 - **`DECISIONS.md`**: things waiting on me, each with the options and a recommendation, and decisions I have made with their date. Kept to about 40 entries; finished ones move to an archive folder.
 
-Any new session can read these two files and carry on. That matters, because sessions end, machines restart and context runs out.
+- **`LOG.md`**: one dated line each time a worker, agent or check finishes something, gets blocked or changes a plan: `2026-12-14 16:20 ukb worker: re-score done, results in projects/ukb/work/...`. Lines are only ever added, never edited; past months move to the archive folder. `STATE.md` is rebuilt from it, so a rewrite can't silently drop anything.
+
+Any new session can read these files and carry on. That matters, because sessions end, machines restart and context runs out.
 
 ## Workers and agents
 

@@ -1,3 +1,4 @@
+<!-- Save as AGENTS.md in the repo root, and add a CLAUDE.md there holding one line: @AGENTS.md -->
 # <Project or repo name>
 
 <What this is, in one or two lines, and who it is for.>

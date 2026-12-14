@@ -25,6 +25,7 @@ Standing rules:
 - Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.
 - Research data stays out of the chat: work on it through scripts and report summaries.
 - Stop the servers, browsers and background jobs you start.
+- When you finish, get blocked or change the plan, append one dated line to <the orchestrator's LOG.md, if there is one>: `YYYY-MM-DD HH:MM <who>: <what>, <where the detail is>`. Never edit earlier lines.
 
 Report: <what to send back: e.g. a short summary, the PR link, the paths of results, what is left open>
 ```
