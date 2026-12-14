@@ -159,6 +159,7 @@ Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only
 - New work goes in a new `projects/<p>/work/YYYY-MM-DD-slug/` (no project: `projects/admin/work/`), with its README written first. New data copies go in `projects/<p>/data/YYYY-MM-DD-slug/`, README written and `chmod -R a-w` done. Never create top-level folders or loose files in `~`, `$SCR` or `$PROJ`.
 - Code changes go in `~/code` on `<work machine>` and get pushed (or saved as a `git bundle`) before the session ends.
 - When done:
+  - keep the final version, the code (in git) and the inputs; delete drafts and old copies that newer versions replaced (results of experiments are outcomes: keep them);
   - delete the caches, build targets, work folders and logs you created;
   - promote consequential results to `data/` and copy them to RDM (tar + verify);
   - set the README's `status: done`, `updated:` and `backup:` (the RDM path);

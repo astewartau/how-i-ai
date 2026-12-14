@@ -31,6 +31,7 @@
 - Each project's README sets its privacy class. Private classes are owner-only.
 - Nothing loose at the top of `~/work`. Never put code in `data/`.
 - When work ends, follow the `finish-work` skill: back up what matters, then delete what isn't needed.
+- No old copies: when there is a newer version, the old copy of data, code, drafts or figures goes. Results of experiments are outcomes: keep them. Return to a piece of work in its own folder instead of copying it.
 - Ask before deleting anything you didn't create, or that isn't clearly temporary or rebuildable.
 - Check: `~/code/how-i-ai/layout/check-layout.sh` (`--serious` for the serious problems only).
 
