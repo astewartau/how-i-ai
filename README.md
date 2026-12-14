@@ -5,7 +5,7 @@ How I set up my computers and files so that Claude Code can do a large share of 
 > **To use it:** open Claude Code and say
 > *"Read https://github.com/astewartau/how-i-ai and help me set this up. Start with SETUP.md."*
 >
-> Claude will ask you a few questions, show you each file before it writes it, and set up only the parts you want.
+> Claude will ask you questions, look through what is on your machines, and agree a plan with you for reorganising your files. It moves things in batches you approve, keeps a log so any move can be undone, and sets up only the parts you want. Expect it to take a few sessions.
 
 ## The idea
 

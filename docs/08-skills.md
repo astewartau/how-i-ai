@@ -21,3 +21,4 @@ In [`templates/skills/`](../templates/skills/), general enough to use as they ar
 | `new-work` | Starts a new piece of work: creates the dated `work/` folder and writes its README first |
 | `where-does-this-go` | Given a file or folder, works out where it belongs in the layout and proposes the move |
 | `tidy-check` | Runs the layout check and proposes fixes, deleting nothing without asking |
+| `bunya-login` | Logs in to Bunya: tells you the Okta number to approve, then confirms the connection |
