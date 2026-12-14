@@ -11,7 +11,7 @@ Every kind of thing has one documented place, the same on every machine and on B
 | Data | `~/work/projects/<project>/data/YYYY-MM-DD-slug/` | Copies of data and promoted results. Read-only, README required. |
 | Environments | `~/work/projects/<project>/env/` | One per project, rebuildable from a lock file in the project's repo. |
 | One-offs, admin | `~/work/projects/admin/work/YYYY-MM-DD-slug/` | Tidy-ups, audits, support cases. |
-| Documents | OneDrive, in a documented folder structure | Papers, grants, talks, PDFs, reviews. For example `research/{grants,presentations,projects,reference}`, `teaching/`, `supervision/`. |
+| Documents | OneDrive, in a documented folder structure | Papers, grants, talks, PDFs, reviews. For example `research/{grants,presentations,projects,reference}`, `teaching/`, `supervision/`. Results and figures copied here get a README beside them (see below). |
 | Notes, to-do | OneDrive `notes/` (an Obsidian vault) | See [Notes vault](07-notes-vault.md). |
 | Waiting to be backed up | `~/work/outbox/YYYY-MM-DD-slug/` (on Bunya `$SCR/outbox/`) | Copies waiting for RDM or another backup that isn't available yet. README required: what, where it goes, what it waits on. Emptied once the copy is verified. |
 | Temporary | `~/work/scratch-large/` or the cluster's temp space | May be deleted any time. |
@@ -89,6 +89,7 @@ Untouched copies of external data, and results promoted from `work/`.
 
 - New work goes in a new dated `work/` folder, README written first. Nothing loose at the top of `~/work`.
 - When work ends: follow the `finish-work` skill. Update the README, promote and back up consequential results, push code, and delete temporary files, caches and the bulk of throwaway work.
+- Results or figures copied to a documents folder (OneDrive or similar) get a `README.md` in that folder, written at the moment of copying, from [`templates/results-README.md`](../templates/results-README.md): the question, the answer in plain words, how it was made (data, code commit, seed, software versions), the key numbers, the limits, what each file is, and where the work folder and its `run.sh` are. A parent folder gets a short README pointing to its subfolders. These copies are what people open later, away from the work folder, so they must make sense on their own.
 - To move something other scripts use: move it, leave a symlink at the old path, update the references, then remove the symlink.
 - Before deleting anything on a cluster, check that no running or pending job uses it, including through variables in sourced scripts.
 
