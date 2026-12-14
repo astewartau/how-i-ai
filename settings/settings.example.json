@@ -9,12 +9,24 @@
     ]
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/code/how-i-ai/settings/guard-commands",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "~/.local/bin/<health-check script that prints memory and disk use>",
+            "command": "~/code/how-i-ai/guards/vm-health --hook",
             "timeout": 20
           }
         ]

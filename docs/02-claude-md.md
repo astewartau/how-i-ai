@@ -13,7 +13,7 @@ Start from [`templates/CLAUDE.md`](../templates/CLAUDE.md).
 
 1. **Which machine this is**, and what it is for. If you have several machines, a table of all of them: name, what it is for, which may connect to which.
 2. **Where things live**: code, analyses, data, environments, documents, notes. Paths, and what each holds.
-3. **The folder layout** for analyses and data, and where the README templates are.
+3. **The folder layout** for analyses and data, and where the README templates are (`~/code/how-i-ai/templates/`).
 4. **Rules that must never bend**: a short list.
 5. **Pointers** to guides read only when needed ("For Bunya, read `~/guides/BUNYA.md` first").
 
@@ -23,10 +23,26 @@ Start from [`templates/CLAUDE.md`](../templates/CLAUDE.md).
 - Secrets. API keys live in a file with mode 600 (`~/.secrets.env`), sourced by the shell; `CLAUDE.md` may say the file exists, never what is in it.
 - Long histories. Dated decisions and past incidents go in the relevant guide, kept short.
 
-## Several machines
+## Keeping it in a private repo
 
-I keep the shared part (the machine table, where things live, the rules) in one file in a private Git repo, checked out on every machine and imported from each machine's `~/.claude/CLAUDE.md`. A user timer pulls the repo hourly, so a change made on one machine reaches the others within the hour. Each machine's own `~/.claude/CLAUDE.md` holds only what is specific to it.
+I keep these files in a private Git repo of my own, checked out at the same path on every machine:
+
+```
+machines/<machine>.md   one per machine: which machine this is, and what only it needs
+SHARED.md               the machine table, where things live, the rules: the same everywhere
+BUNYA.md                guides read only when needed
+```
+
+On each machine, `~/.claude/CLAUDE.md` is a symlink to that machine's file:
+
+```
+ln -s ~/code/<private-repo>/machines/<machine>.md ~/.claude/CLAUDE.md
+```
+
+and the machine file imports the shared one with a line `@~/code/<private-repo>/SHARED.md`. Editing a file in the repo changes what every session reads, with nothing to copy. A user timer runs `git pull --ff-only` on the repo every hour, so a change made on one machine reaches the others within the hour.
+
+The general parts (scripts, templates, skills) stay in a clone of this repo at `~/code/how-i-ai`, and the private repo points to them. `git pull` there brings in fixes.
 
 ## Size
 
-Aim for under 200 lines in everything loaded at session start, all files together. Shorter files are followed more reliably and cost less context in every session and every agent.
+Aim for under about 200 lines in everything loaded at session start, all files together: every `CLAUDE.md`, what they import, and the memory index (see [Memory](09-memory.md)). Shorter files are followed more reliably and cost less context in every session and every agent.

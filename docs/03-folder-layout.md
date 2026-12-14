@@ -21,43 +21,85 @@ On Bunya the same shape lives under scratch: `$SCR/projects/<project>/{data,work
 
 ```
 ~/work/projects/<project>/
-  README.md               optional: what the project is, owner, status
+  README.md               what the project is, its status and privacy class
   work/YYYY-MM-DD-slug/   one piece of work; README required
   data/YYYY-MM-DD-slug/   copies of data and promoted results; read-only; README required
   env/                    the project's Python environment, if it has one
 ```
 
-The date is the start or copy date. The slug says what the work is: `2026-11-26-phantom-sweep`, not `pr-123`.
+The slug says what the work is: `2026-11-26-phantom-sweep`, not `pr-123`.
+
+## READMEs
+
+Every README starts with a short header of `key: value` lines between `---` lines, the same format as the notes vault, followed by free text. The templates are in [`templates/`](../templates/) (read from `~/code/how-i-ai/templates/` once the repo is cloned). A header for a piece of work:
+
+```
+---
+goal: find why run-2's susceptibility map saturates
+status: done
+updated: 2026-12-04
+kind: throwaway
+code: QSM.rs@f685cc2; scripts in scripts/
+---
+# 2026-12-04-run2-saturation
+
+The first stage that goes wrong is phase unwrapping...
+```
+
+**Dates.** The date in the folder name is when the work started or the data was copied. It never changes. `updated:` is the last time anything in the folder changed, the same key as in the notes vault.
+
+**Status**, the same words as the notes vault: `active`, `waiting` (on someone or something), `parked` (set aside for now), `done`, `abandoned`.
+
+**Privacy class:** `public`, `cleared`, `patient`, `ukb`, or `private-<name>`. Set it once in the project README; a folder only needs its own `privacy:` when it differs. Private classes (`patient`, `ukb`, `private-*`) are owner-only: `chmod -R go-rwx`, and jobs that write them start with `umask 077`.
+
+## Project README
+
+Recommended for every project, because it carries the privacy class for everything inside.
+
+- Required: `purpose`, `status`, `privacy`.
+- Optional: `owner`, `repos`, `updated`.
 
 ## work/
 
 One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is one long-lived folder.
 
-- Write the README first, from [`templates/work-README.md`](../templates/work-README.md): goal, inputs, code (repo@commit), status (`running`, `finished` or `abandoned`), last updated, outputs, kind, backup, what to keep, when it can be deleted.
-- Outputs are one of two kinds:
+- Write the README first, from [`templates/work-README.md`](../templates/work-README.md).
+- Required: `goal`, `status`, `updated`, `kind`. Once a consequential piece of work is `done`, `backup` is required too.
+- Optional: `inputs`, `code` (repo@commit), `outputs`, `owner` (so others leave it alone), `privacy`.
+- `kind` is one of two:
   - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive or GitHub), and record where in both READMEs.
-  - **throwaway**: bug hunts, test runs. Keep the README, numbers and figures; the bulk data can go.
+  - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
+
+There are no "keep" or "delete" fields. Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.
 
 ## data/
 
 Untouched copies of external data, and results promoted from `work/`.
 
 - Make it read-only straight after copying: `chmod -R a-w <dir>`.
-- README from [`templates/data-README.md`](../templates/data-README.md): what it is, source, date, who, manifest (file list and checksums), privacy class, whether it changed, backup.
-- The privacy class sets permissions: private classes (patient data, UK Biobank, anything marked `private-*`) are owner-only (`chmod -R go-rwx`).
+- README from [`templates/data-README.md`](../templates/data-README.md). Required: `what`, `source`, `manifest` (file list and checksums, or the manifest file's name), `backup` (or "not needed: copy of <source>"), `updated`. Optional: `by`, `changed` (only if it changed since it was copied), `privacy`.
 - Shared data lives in one project's `data/`; other projects refer to it by path. Never keep a second copy.
 
 ## Rules I give agents
 
 - New work goes in a new dated `work/` folder, README written first. Nothing loose at the top of `~/work`.
-- When work ends: delete caches and temporary files you made, promote consequential results to `data/` and back them up, mark the README `finished` with the backup location.
+- When work ends: follow the `finish-work` skill. Update the README, promote and back up consequential results, push code, and delete temporary files, caches and the bulk of throwaway work.
 - To move something other scripts use: move it, leave a symlink at the old path, update the references, then remove the symlink.
 - Before deleting anything on a cluster, check that no running or pending job uses it, including through variables in sourced scripts.
 
 ## Checking it
 
-[`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It reports folders without a README, READMEs with missing or unfilled fields, writable `data/` folders, private folders with open permissions, finished consequential work with no backup, and loose items at the top. Run it weekly, or ask Claude to.
+[`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
+
+- **serious**: a folder with no README, private data that others can read, a `data/` folder that is writable, consequential work marked done with no backup, a missing root;
+- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, loose items at the top, leftover links.
+
+`check-layout.sh --serious` lists only the serious ones, and `--count` prints just their number. I show that number in the session-start health line (`guards/vm-health --hook`), so serious problems get noticed. Minor ones get fixed in batches during a weekly tidy-up (`tidy-check` skill).
+
+Settings live in `~/.config/work-layout/`: the first of `<host>.conf` (from `hostname -s`), `<slurm cluster>.conf` and `default.conf`. Start from [`layout/example.conf`](../layout/example.conf); on Bunya use [`layout/bunya.conf`](../layout/bunya.conf) as `default.conf`, since the check runs on a compute node whose name changes.
 
 ## Migrating
 
 Nothing has to move on day one. Start new work in the new layout, and move old folders as each piece of work finishes.
+
+READMEs written in the earlier format (`Goal: ...` lines under the title) still count, and are listed as `old-format`. [`layout/migrate-readmes`](../layout/migrate-readmes) converts them: run it on a root to see what would change, then with `--apply`.

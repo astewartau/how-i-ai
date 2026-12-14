@@ -11,7 +11,7 @@ This is not a one-step install. Most people have years of files in their own arr
 - **Never delete.** Reorganising means moving. Things that look like junk go on a list for the person to decide on, item by item.
 - **Moves can be undone.** Log every move (old path, new path, date) in the setup log (below), so any batch can be reversed.
 - **Don't break what runs.** Before moving a folder, check what refers to it (see "Moving safely").
-- **Keep the always-loaded file short.** The machine `CLAUDE.md` stays under about 150 lines; detail goes into guides read when needed.
+- **Keep the always-loaded files short.** Everything loaded at session start (every `CLAUDE.md`, what they import, and the memory index) stays under about 200 lines; detail goes into guides read when needed.
 - **Never run Claude on Bunya**, and never approve a login for the person (see `docs/04-bunya.md`).
 
 ## Keep a setup log
@@ -41,12 +41,14 @@ Ask these in one message, short and grouped, so the person can answer quickly (d
 
 ## Step 2: Survey (read-only)
 
-Look at what is on the machine, using their answers as a guide. Stay read-only and keep commands light:
+Look at what is on the machine, using their answers as a guide. Stay read-only and keep commands light.
 
-- Top-level folders in home and their sizes: `du -sh ~/* ~/.[!.]* 2>/dev/null | sort -h` (skip synced folders' contents if they are large; their top level is enough at first).
-- Git repositories: `find ~ -maxdepth 5 -name .git -type d -prune 2>/dev/null`. For each, note the remote and whether it has uncommitted or unpushed work (`git status -sb`).
+**First, list the mounts**: `findmnt -t nofuse.sshfs,fuse.rclone,fuse,nfs,nfs4,cifs,smb3 ; df -h -x tmpfs -x devtmpfs`, and look for cloud folders (OneDrive, Dropbox, Google Drive, Insync). Network drives and cloud folders must not be walked: a `du` or `find` over them can take hours and download every file that is only stored online. Keep every command below on the local disk (`du -x`, `find -xdev`), and look at a synced folder's top level only (`ls`), never recursively.
+
+- Top-level folders in home and their sizes: `du -xsh ~/* ~/.[!.]* 2>/dev/null | sort -h`.
+- Git repositories: `find ~ -xdev -maxdepth 5 -name .git -type d -prune 2>/dev/null`. For each, note the remote and whether it has uncommitted or unpushed work (`git status -sb`).
 - Environments: conda (`conda env list`), venvs (folders containing `pyvenv.cfg`), and what they are for.
-- Data: large files and folders, imaging and data formats (`.nii`, `.nii.gz`, `.dcm`, `.mat`, `.h5`, `.csv` and so on). Look at names, sizes and headers only; never print record-level data about people.
+- Data (with `find -xdev`): large files and folders, imaging and data formats (`.nii`, `.nii.gz`, `.dcm`, `.mat`, `.h5`, `.csv` and so on). Look at names, sizes and headers only; never print record-level data about people.
 - Documents: PDFs, slides, Word files, and where they cluster.
 - Anything that runs: cron jobs (`crontab -l`), user services (`systemctl --user list-unit-files`), scripts that hard-code paths.
 
@@ -62,21 +64,22 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 ## Step 4: Set up the base
 
 1. Create the setup log folder (above).
-2. Write the machine `CLAUDE.md` from `templates/CLAUDE.md`, filled in from the answers and the agreed plan. It goes in `~/.claude/CLAUDE.md`. If they have several machines, the shared part (machine table, where things live, rules) can go in one file in a private Git repo checked out on every machine and imported with `@path/to/file.md` (see `docs/02-claude-md.md`).
-3. Create the empty layout: `~/work/projects/<project>/{work,data}` for each agreed project, plus `admin`. Copy the README templates to `~/work/templates/`.
-4. Copy `layout/check-layout.sh` and a config made from `layout/example.conf` (named after `hostname -s`). Run it once.
-5. Copy the skills in `templates/skills/` that they want to `~/.claude/skills/`.
+2. Clone this repo to `~/code/how-i-ai`. Scripts, templates and skills are used from there, and `git pull` brings in fixes; nothing is copied out of it.
+3. Make a private Git repo for their own files (suggest `~/code/<name>-systems`, private on GitHub): `machines/<machine>.md`, and once there are two machines, a shared file for what they have in common. Write the machine file from `templates/CLAUDE.md`, filled in from the answers and the agreed plan, and link it into place: `ln -s ~/code/<private-repo>/machines/<machine>.md ~/.claude/CLAUDE.md` (move any existing `~/.claude/CLAUDE.md` into the repo first, after showing the merge). See `docs/02-claude-md.md`.
+4. Create the empty layout: `~/work/projects/<project>/{work,data}` for each agreed project, plus `admin`, each with a README from `templates/project-README.md` stating its privacy class.
+5. Make the check's config: copy `layout/example.conf` to `~/.config/work-layout/$(hostname -s).conf` (keep the original in the private repo and symlink it if they like) and adjust it. Run `~/code/how-i-ai/layout/check-layout.sh` once.
+6. Link the skills they want into `~/.claude/skills/`: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>`.
 
 ## Step 5: Reorganise, one batch at a time
 
 For each batch in the plan:
 
 1. Show the batch: each move, and the README you will write for each new `work/` or `data/` folder.
-2. After a yes, move it (see "Moving safely"), log it in `moves.md`, and write the READMEs. Fill README fields from the contents, file dates and git history; ask about anything you can't work out (status, whether results are backed up, privacy class). Make `data/` folders read-only.
-3. Run `check-layout.sh` and fix what it reports.
+2. After a yes, move it (see "Moving safely"), log it in `moves.md`, and write the READMEs from `~/code/how-i-ai/templates/`. Fill the header from the contents, file dates and git history; ask about anything you can't work out (status, kind, whether results are backed up, privacy class). Leave out optional lines you can't fill. Make `data/` folders read-only.
+3. Run `check-layout.sh --serious` and fix everything it reports; then look at the minor findings for this batch.
 4. Update `progress.md`.
 
-Code repos move into `~/code`, flat. Old analyses become dated `work/` folders (use the date the work started, from file dates or git history). Data copies become dated `data/` folders. Documents go into the agreed document structure.
+Code repos move into `~/code`, flat. Old analyses become dated `work/` folders (use the date the work started, from file dates or git history; `updated:` is the last change). Data copies become dated `data/` folders. Documents go into the agreed document structure.
 
 ## Moving safely
 
@@ -98,17 +101,18 @@ If they use Bunya:
 
 1. Check they can log in to Bunya by SSH with a key (RCC's documentation covers this). If not, stop and point them to it.
 2. Add the `Host bunya` block from `bunya/ssh-config.example` to `~/.ssh/config`, with their username. It makes `bunya` a short name for the real address, `bunya.rcc.uq.edu.au`; `ssh bunya` only works once this entry exists. Create `~/.ssh/sockets`. Test with `ssh -G bunya | grep -i hostname`.
-3. Install `bunya/bunya-connect` and `bunya/bunya-askpass` to `~/.local/bin`, and the `bunya-login` skill from `templates/skills/`.
+3. Link `bunya/bunya-connect` and `bunya/bunya-askpass` into `~/.local/bin`, and the `bunya-login` skill from `templates/skills/`.
 4. Copy `bunya/BUNYA.md` to where they keep private guides, fill in the placeholders (username, Slurm account, project space, `<work machine>`), and add a one-line pointer to it in `CLAUDE.md`.
 5. Do a first login together with the skill: you run `bunya-connect`, tell them the number, they approve it on their phone.
 6. Offer `bunya/bashrc-snippet.sh` for their Bunya `~/.bashrc`.
-7. Survey and reorganise their Bunya space the same way, with Bunya's rules: anything that reads many files (`du`, `find`) runs in a `debug` job, never on the login node; scratch is purged after 90 days idle, so precious data goes to RDM. Ask which RDM collections they use and what each holds, and write that into their private Bunya guide (never into this repo).
+7. Survey and reorganise their Bunya space the same way, with Bunya's rules: anything that reads many files (`du`, `find`) runs in a `debug` job, never on the login node; scratch is purged after 90 days idle, so precious data goes to RDM. Ask which RDM collections they use and what each holds, and write that into their private Bunya guide (never into this repo). For the layout check on Bunya, copy `layout/check-layout.sh` to `~/bin/` there and `layout/bunya.conf` to `~/.config/work-layout/default.conf`, and run it in a job as its header shows.
 
 ## Step 8: Notes and guard rails
 
 - **Notes vault** (optional): if they want one, set it up or adapt their existing notes with `templates/notes/Conventions.md`, and add a pointer from `CLAUDE.md` (`docs/07-notes-vault.md`).
-- **Guard rails:** turn the "never" answers from step 1 into deny rules in `~/.claude/settings.json` (`settings/settings.example.json`), as well as lines in `CLAUDE.md`.
+- **Guard rails:** turn the "never" answers from step 1 into lines in `CLAUDE.md`, and also into rules that are enforced (`settings/README.md`): the `guard-commands` hook with their synced folders, secrets file and blocked hosts; deny rules in `~/.claude/settings.json`; and, for machines that must never connect, a Tailscale access policy (`settings/tailscale-acl.example.hujson`).
+- **Resource guards** (for an always-on machine, or one running many sessions): offer what is in `guards/README.md`, and the SessionStart hook that runs `guards/vm-health --hook`.
 
 ## Finish
 
-When the plan is done on every machine, summarise what moved, what stayed and why, what is still open, and where the setup log is. Suggest a weekly tidy check (`tidy-check` skill), and starting new work with the `new-work` skill so the layout stays predictable from now on.
+When the plan is done on every machine, summarise what moved, what stayed and why, what is still open, and where the setup log is. Suggest a weekly tidy check (`tidy-check` skill), starting new work with the `new-work` skill and ending it with `finish-work`, so the layout stays predictable from now on. If they will run big multi-session work, point them to `docs/10-orchestration.md` and the `brief` skill.

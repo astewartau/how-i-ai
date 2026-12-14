@@ -1,0 +1,6 @@
+[Unit]
+Description=End leftover processes abandoned by Claude sessions (see ~/code/how-i-ai/guards/reap-orphans)
+
+[Service]
+Type=oneshot
+ExecStart=%h/code/how-i-ai/guards/reap-orphans --kill

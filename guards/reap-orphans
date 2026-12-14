@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""reap-orphans: end leftover processes that Claude sessions started and abandoned.
+
+A process counts as an orphan when its parent has died (it was re-parented to PID 1 or to
+`systemd --user`) and it lives in a Claude cgroup: an ssh login scope or a Remote Control
+service. Processes owned by other units (preview servers, insync, vm-browser) are left alone.
+
+It is killed only when it is also older than --min-age hours and has used no CPU across
+--idle-runs consecutive runs (the timer runs hourly, so 2 runs = idle for 2 hours).
+When less than 20% of memory is available, that drops to 1 hour old and 1 idle run.
+SIGTERM to the process and its descendants, then SIGKILL after 10 s.
+
+    reap-orphans            # list orphans and what would be killed (no changes)
+    reap-orphans --kill     # what the hourly timer runs
+Keep a process: add a regex matching its command line to ~/.config/reap-orphans/keep.
+"""
+import argparse, json, os, re, signal, sys, time
+from pathlib import Path
+
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "reap-orphans.json"
+KEEP_FILE = Path.home() / ".config/reap-orphans/keep"
+# Never touched, whatever their cgroup: ssh masters and agents, tmux/screen servers,
+# the Claude Remote Control and desktop-app daemons, shells' session leaders.
+ALWAYS_KEEP = [
+    r"^ssh: .*\[mux\]", r"^/usr/bin/ssh-agent", r"^ssh-agent", r"^tmux", r"^screen",
+    r"/\.claude/remote/srv/", r"/claude remote-control", r"^\(sd-pam\)",
+    r"systemd --user", r"^/usr/bin/dbus-daemon",
+]
+CLAUDE_CGROUP = re.compile(r"/(session-\d+\.scope|claude-remote[\w-]*\.service)$")
+TICK = os.sysconf("SC_CLK_TCK")
+
+
+def read_proc(pid):
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        rest = stat[stat.rindex(")") + 2:].split()
+        cmd = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+        cgroup = Path(f"/proc/{pid}/cgroup").read_text().strip().split("::")[-1]
+        rss_kb = int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE") // 1024
+        uid = os.stat(f"/proc/{pid}").st_uid
+    except (FileNotFoundError, ProcessLookupError, PermissionError, ValueError):
+        return None
+    return {
+        "pid": pid, "ppid": int(rest[1]), "cpu": int(rest[11]) + int(rest[12]),
+        "start": int(rest[19]), "cmd": cmd or stat[stat.index("(") : stat.rindex(")") + 1],
+        "cgroup": cgroup, "rss_kb": rss_kb, "uid": uid,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--kill", action="store_true", help="kill eligible orphans (default: report only)")
+    ap.add_argument("--min-age", type=float, default=24, help="hours (default 24)")
+    ap.add_argument("--idle-runs", type=int, default=2, help="consecutive runs with no CPU (default 2)")
+    args = ap.parse_args()
+
+    # Low memory: don't wait a day. Orphans idle since the last run (an hour) and at least 1 h old go.
+    mem = dict(l.split(":") for l in Path("/proc/meminfo").read_text().splitlines())
+    avail_pct = 100 * int(mem["MemAvailable"].split()[0]) / int(mem["MemTotal"].split()[0])
+    if avail_pct < 20:
+        args.min_age, args.idle_runs = min(args.min_age, 1), min(args.idle_runs, 1)
+        print(f"memory {avail_pct:.0f}% available: reaping orphans older than 1 h, idle 1 run")
+
+    uptime = float(Path("/proc/uptime").read_text().split()[0])
+    me = os.getuid()
+    procs = {p["pid"]: p for p in (read_proc(int(d)) for d in os.listdir("/proc") if d.isdigit()) if p and p["uid"] == me}
+    user_mgr = {pid for pid, p in procs.items() if p["cmd"].startswith("/usr/lib/systemd/systemd --user")}
+    keep = ALWAYS_KEEP + ([l.strip() for l in KEEP_FILE.read_text().splitlines() if l.strip() and not l.startswith("#")]
+                          if KEEP_FILE.exists() else [])
+    keep_re = re.compile("|".join(f"(?:{k})" for k in keep))
+
+    children = {}
+    for p in procs.values():
+        children.setdefault(p["ppid"], []).append(p["pid"])
+
+    def tree(pid):
+        out = [pid]
+        for c in children.get(pid, []):
+            out += tree(c)
+        return out
+
+    old = json.loads(STATE.read_text()) if STATE.exists() else {}
+    new, victims, report = {}, [], []
+    for p in procs.values():
+        if p["ppid"] not in ({1} | user_mgr) or not CLAUDE_CGROUP.search(p["cgroup"]) or keep_re.search(p["cmd"]):
+            continue
+        key = f"{p['pid']}:{p['start']}"
+        prev = old.get(key)
+        idle = prev["idle"] + 1 if prev and prev["cpu"] == p["cpu"] else 0
+        new[key] = {"cpu": p["cpu"], "idle": idle}
+        age_h = (uptime - p["start"] / TICK) / 3600
+        rss_mb = sum(procs[q]["rss_kb"] for q in tree(p["pid"]) if q in procs) // 1024
+        eligible = age_h >= args.min_age and idle >= args.idle_runs
+        report.append(f"{'KILL' if eligible else 'keep'} pid={p['pid']} age={age_h:.0f}h idle_runs={idle} "
+                      f"rss={rss_mb}MB {p['cgroup'].rsplit('/', 1)[-1]} {p['cmd'][:120]}")
+        if eligible:
+            victims.append((p["pid"], tree(p["pid"]), rss_mb))
+
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(new))
+    print("\n".join(report) if report else "no orphaned processes")
+    if not args.kill or not victims:
+        return
+    for _, pids, _ in victims:
+        for q in pids:
+            try: os.kill(q, signal.SIGTERM)
+            except ProcessLookupError: pass
+    time.sleep(10)
+    for _, pids, _ in victims:
+        for q in pids:
+            try: os.kill(q, signal.SIGKILL)
+            except ProcessLookupError: pass
+    print(f"killed {len(victims)} orphan trees, ~{sum(v[2] for v in victims)} MB", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

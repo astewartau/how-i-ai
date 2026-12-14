@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly vm-cleanup check (acts at 85% disk, routine pass once a day)
+
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

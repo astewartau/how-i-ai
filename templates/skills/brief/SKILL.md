@@ -1,0 +1,32 @@
+---
+name: brief
+description: Write the brief for an agent or a worker session, so the standing rules travel with every task. Use whenever you hand work to an agent (Agent tool) or start a worker session.
+---
+
+# Brief for an agent or worker
+
+Fill in this template and send it as the brief. Leave out a line only if it can't apply. The agent knows only what the brief says.
+
+```
+Goal: <what to do and why, in two or three lines>
+Owner: <who owns this work: the session or person the agent reports to; others leave its folders alone>
+Work folder: <~/work/projects/<p>/work/YYYY-MM-DD-slug/ (create it with the new-work skill if it doesn't exist)>
+Repos: <repo, branch or worktree to use; for a new branch, its name>
+Inputs: <data folders, files, issues, PRs to read first>
+Done or ruled out: <what has been tried, what is already known, so it isn't repeated>
+Scope: <what is in; what is out; files or folders not to touch>
+Stop and report if: <the conditions to come back instead of carrying on, e.g. a decision that is the person's, a failing test you can't explain>
+
+Standing rules:
+- Push early and often; never leave work only on this machine.
+- Run heavy builds through buildq if this machine has it (~/code/how-i-ai/guards/buildq).
+- Don't touch other people's or sessions' folders, branches or running jobs.
+- Never run bunya-connect or kill ssh processes: that drops everyone's cluster connection.
+- Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.
+- Research data stays out of the chat: work on it through scripts and report summaries.
+- Stop the servers, browsers and background jobs you start.
+
+Report: <what to send back: e.g. a short summary, the PR link, the paths of results, what is left open>
+```
+
+Add any project rules the agent must follow (from the repo's `CONTRIBUTING.md` or `CLAUDE.md`) by pointing to the file, not by copying it.

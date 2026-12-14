@@ -1,6 +1,9 @@
 #!/bin/bash
-# One job in a work folder: ~/projects/<project>/work/YYYY-MM-DD-slug/ on scratch.
+# One job in a work folder on scratch: /scratch/user/$USER/projects/<project>/work/YYYY-MM-DD-slug/
 # State every resource. Size them from a test run (seff <jobid>).
+# Slurm does not create the log folder, and a job whose log can't be opened fails
+# without a trace. Create logs/ first, then submit:
+#   mkdir -p /scratch/user/$USER/projects/<project>/work/<YYYY-MM-DD-slug>/logs && sbatch job.slurm
 #SBATCH --job-name=<name>
 #SBATCH --account=<your Slurm account>
 #SBATCH --partition=general
@@ -8,7 +11,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --time=02:00:00
-#SBATCH --output=logs/%x-%j.out
+#SBATCH --output=/scratch/user/%u/projects/<project>/work/<YYYY-MM-DD-slug>/logs/%x-%j.out
 # For a GPU: --partition=gpu_cuda --qos=gpu --gres=gpu:1. Never gpu_viz or the viz QoS.
 set -euo pipefail
 

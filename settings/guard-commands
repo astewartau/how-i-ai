@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# guard-commands: a Claude Code PreToolUse hook for Bash that refuses commands
+# which must never run, whatever words they use. Deny rules in settings.json
+# match command text only; this looks at what the command touches.
+# Wire it up in ~/.claude/settings.json (see settings.example.json).
+# Claude Code passes the tool call as JSON on stdin. Exit 2 blocks the command,
+# and what is printed on stderr is shown to Claude as the reason.
+
+# Folders synced to other devices: nothing in them may be deleted from here.
+SYNCED=("$HOME/onedrive")
+# The secrets file: never read or printed.
+SECRETS="$HOME/.secrets.env"
+# Hosts this machine must never reach (names, ssh aliases or IP addresses).
+BLOCKED_HOSTS=("<personal-machine>" "<personal-machine-ip>")
+
+cmd=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
+[ -n "$cmd" ] || exit 0
+
+block() { echo "guard-commands: $1. Ask the person instead." >&2; exit 2; }
+
+# Paths may be written with ~, $HOME or in full.
+norm=${cmd//\$HOME/$HOME}
+norm=${norm//\~/$HOME}
+
+deletes='(^|[;&|(` ])(rm|rmdir|unlink|shred|trash|trash-put|gio trash)([[:space:]]|$)|-delete([[:space:]]|$)|--delete|--remove-source-files|truncate[[:space:]]'
+for dir in "${SYNCED[@]}"; do
+  name=$(basename "$dir")
+  if [[ $norm =~ $deletes ]] && { [[ $norm == *"$dir"* ]] || [[ $norm == *"$name/"* ]] || [[ $norm == *"cd $name"* ]]; }; then
+    block "deleting inside the synced folder $dir deletes it on every device"
+  fi
+done
+
+if [[ $norm == *"$SECRETS"* || $norm == *".secrets.env"* ]] && [[ ! $norm =~ (^|[[:space:]])(source|\.)[[:space:]] ]]; then
+  block "commands may not read or print the secrets file"
+fi
+
+for host in "${BLOCKED_HOSTS[@]}"; do
+  [[ $host == "<"* ]] && continue
+  [[ $norm == *"$host"* ]] && block "this machine must never connect to $host"
+done
+exit 0

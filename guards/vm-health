@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# vm-health: memory, disk, leftover-process and layout check (how-i-ai repo, guards/README.md).
+# Named for the VM it was written for; it works on any Linux machine.
+#   vm-health          # full report, including the biggest folders to clean up (slow: runs du)
+#   vm-health --hook   # short version, run by Claude's SessionStart hook; its output goes into the session
+# Limits: disk under 90%, available memory over 15%. Change them with the variables below.
+set -uo pipefail
+
+DISK_WARN=${DISK_WARN:-85} DISK_STOP=${DISK_STOP:-90} MEM_WARN=${MEM_WARN:-30} MEM_STOP=${MEM_STOP:-15} SESS_WARN=${SESS_WARN:-8}
+here=$(dirname "$(readlink -f "$0")")
+WORKTREES=${WORKTREES:-$HOME/code/.worktrees}
+
+disk=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+read -r mem_total mem_avail swap_total swap_free < <(awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} /^SwapTotal/{st=$2} /^SwapFree/{sf=$2} END{print t, a, st, sf}' /proc/meminfo)
+mem_pct=$((100 * mem_avail / mem_total))
+swap_used_gb=$(((swap_total - swap_free) / 1048576))
+tmp_pct=$(df --output=pcent /tmp | tail -1 | tr -dc 0-9)
+# One stream-json claude process per open session, however it was started.
+sessions=$(pgrep -u "$USER" -fc -- '--output-format stream-json' || true)
+orphans=$("$here"/reap-orphans 2>/dev/null | grep -c '^\(KILL\|keep\) ' || true)
+
+echo "$(uname -n) resources: disk ${disk}% used, memory ${mem_pct}% available ($((mem_avail / 1048576)) of $((mem_total / 1048576)) GB), swap ${swap_used_gb} GB used, /tmp (RAM) ${tmp_pct}%, ${sessions} Claude sessions open, ${orphans} orphaned processes."
+
+problems=()
+# Over a limit, start the automatic fixes first (they run in the background), then say what is left to decide.
+if ((disk >= DISK_WARN)); then
+  systemctl --user start --no-block vm-cleanup.service 2>/dev/null
+  problems+=("Disk is at ${disk}% (limit ${DISK_STOP}%). Automatic cleanup (vm-cleanup: idle build outputs, merged worktrees, caches, images) has been started; \`journalctl --user -u vm-cleanup\` shows what it did.")
+fi
+((disk >= DISK_STOP)) && problems+=("Until the disk is under ${DISK_STOP}%, do not start builds, downloads or large outputs. If the cleanup is not enough, propose the items below to the user as the first thing in this session, with what each is and whether it is kept elsewhere, and delete only what the user approves.")
+if ((mem_pct < MEM_WARN)); then
+  systemctl --user start --no-block reap-orphans.service 2>/dev/null
+  problems+=("Memory is low (${mem_pct}% available). Leftover processes from ended sessions are being reaped. Keep subagents and dev servers to a minimum, and stop the ones you started when done.")
+fi
+((mem_pct < MEM_STOP)) && problems+=("Memory is critical: do not start heavy work or more agents. Tell the user which sessions are open (${sessions}) and suggest closing idle ones; earlyoom will kill the largest Claude, node or browser process if it gets worse.")
+
+# What the last cleanup could not fix: it needs a person.
+state=${XDG_STATE_HOME:-$HOME/.local/state}/vm-cleanup/last.json
+if [[ -f $state ]] && ((disk >= DISK_WARN)); then
+  attention=$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print("\n".join("  - " + a for a in s.get("attention", [])))' "$state" 2>/dev/null)
+  [[ -n $attention ]] && problems+=("Left after the last cleanup, for the user to decide:
+$attention")
+fi
+((sessions > SESS_WARN)) && problems+=("${sessions} Claude sessions are open (guideline: at most ${SESS_WARN}). Suggest the user close idle ones.")
+((tmp_pct >= 50)) && problems+=("/tmp is a RAM disk and is ${tmp_pct}% full; that memory is not available to programs. Move or delete large files there.")
+((swap_used_gb >= 3)) && problems+=("${swap_used_gb} GB of swap is in use, so memory has been tight.")
+# Serious layout problems (layout/check-layout.sh), when this machine has a layout config.
+layout=$(timeout 10 "$here"/../layout/check-layout.sh --count 2>/dev/null)
+[[ ${layout:-0} -gt 0 ]] && problems+=("The work layout has ${layout} serious problems (no README, private data readable by others, writable data, important results with no backup). \`check-layout.sh --serious\` lists them; propose fixes to the user.")
+
+if [[ ${1:-} == --hook ]]; then
+  for p in "${problems[@]}"; do echo "- $p"; done
+  exit 0
+fi
+
+for p in "${problems[@]}"; do echo "- $p"; done
+echo
+echo "Biggest memory users (MB, by command):"
+ps -u "$USER" -o rss=,comm= | awk '{a[$2]+=$1; n[$2]++} END {for (k in a) printf "%8.0f %4d %s\n", a[k]/1024, n[k], k}' | sort -rn | head -8
+echo
+echo "Orphaned processes (reap-orphans):"
+"$here"/reap-orphans | head -20
+echo
+echo "Biggest folders under ~ (GB):"
+timeout 120 du -xd2 --block-size=1G ~ 2>/dev/null | sort -rn | awk '$1 >= 2' | head -15
+echo
+echo "Worktrees in $WORKTREES: $(find "$WORKTREES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)"
+docker system df 2>/dev/null | sed 's/^/docker: /'

@@ -2,8 +2,8 @@
 
 How I set up my computers and files so that Claude Code can do a large share of my research work: software development, HPC jobs on Bunya, data management and admin. Written for my research group at UQ, and usable by anyone.
 
-> **To use it:** open Claude Code and say
-> *"Read https://github.com/astewartau/how-i-ai and help me set this up. Start with SETUP.md."*
+> **To use it:** clone this repo to `~/code/how-i-ai`, open Claude Code and say
+> *"Read ~/code/how-i-ai and help me set this up. Start with SETUP.md."*
 >
 > Claude will ask you questions, look through what is on your machines, and agree a plan with you for reorganising your files. It moves things in batches you approve, keeps a log so any move can be undone, and sets up only the parts you want. Expect it to take a few sessions.
 
@@ -28,11 +28,13 @@ On top of that, optional and independent of the above:
 |---|---|
 | [`SETUP.md`](SETUP.md) | Instructions for Claude: how to set this up for a new person, step by step |
 | [`docs/`](docs/) | The reasoning and details behind each part |
-| [`templates/`](templates/) | `CLAUDE.md` templates, README templates, a notes-vault conventions file, example skills |
-| [`layout/`](layout/) | The folder layout rules and a read-only check script |
+| [`templates/`](templates/) | `CLAUDE.md` templates, README templates, a notes-vault conventions file, skills |
+| [`layout/`](layout/) | A read-only layout check script, its configs, and a converter for old-format READMEs |
 | [`bunya/`](bunya/) | Working with UQ's Bunya cluster through Claude: login helper, RCC rules, job template, environment settings |
 | [`remote/`](remote/) | Running Claude Remote Control as an always-on service |
-| [`settings/`](settings/) | Example Claude Code settings: deny rules for things that must never happen |
+| [`settings/`](settings/) | Claude Code settings, a hook that refuses commands that must never run, and a Tailscale policy example |
+| [`guards/`](guards/) | Memory and disk guards for a machine running many sessions: health check, cleanup, leftover-process reaper, build queue |
+| [`tests/`](tests/) | Tests for the scripts, run by GitHub on every change |
 
 ## Docs
 
@@ -44,6 +46,8 @@ On top of that, optional and independent of the above:
 6. [Always on](docs/06-always-on.md): Remote Control, Tailscale, secrets
 7. [Notes vault](docs/07-notes-vault.md): notes and a to-do list Claude can keep current
 8. [Skills](docs/08-skills.md): routines I use every day
+9. [Memory](docs/09-memory.md): what Claude remembers between sessions, and keeping it small
+10. [Running big pieces of work](docs/10-orchestration.md): an orchestrator chat, worker sessions and briefs
 
 ## This is my setup
 

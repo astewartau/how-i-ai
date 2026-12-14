@@ -19,11 +19,11 @@ With that in place, a session that has never seen a folder can work out what it 
 
 ## Small files loaded always, big files loaded when needed
 
-Everything in `CLAUDE.md` is loaded into every session and every agent, so it costs context every time, and long files are followed less reliably. I keep the always-loaded files under about 200 lines in total, and put detail into guides that are read only when a task needs them (the Bunya guide, for example), with a one-line pointer from `CLAUDE.md`.
+Everything in `CLAUDE.md` is loaded into every session and every agent, so it costs context every time, and long files are followed less reliably. I keep everything loaded at session start (all `CLAUDE.md` files, their imports and the memory index) under about 200 lines in total, and put detail into guides that are read only when a task needs them (the Bunya guide, for example), with a one-line pointer from `CLAUDE.md`.
 
-## Rules that must never bend go in settings too
+## Rules that must never bend go outside the markdown too
 
-A rule in a markdown file is followed most of the time. A deny rule in Claude Code's settings is enforced every time. For things that must never happen (for example, connecting to a machine that holds personal data from a work machine), I write the rule in `CLAUDE.md` and also add a deny rule. See `settings/`.
+A rule in a markdown file is followed most of the time. For things that must never happen (for example, a work machine connecting to a machine that holds personal data), I also put the rule where it is enforced: on the network (a Tailscale access policy), and in a hook that checks every shell command before it runs. Deny rules in Claude Code's settings help too, but they match command text, so `rm -r` slips past a rule written for `rm -rf`. See [`settings/`](../settings/).
 
 ## Write the institution's rules where Claude reads them
 

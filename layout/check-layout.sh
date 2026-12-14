@@ -1,58 +1,127 @@
 #!/bin/bash
 # check-layout.sh: report folders that break the projects/<p>/{data,work,env}
 # layout (how-i-ai repo, docs/03-folder-layout.md). Read-only: it never changes,
-# moves or deletes anything. Portable: what each machine allows comes from a
-# config file, <machine>.conf next to this script (or $CHECK_LAYOUT_CONF).
+# moves or deletes anything.
 #
-#   check-layout.sh            # roots from the config
-#   check-layout.sh <root>...  # just these roots
+#   check-layout.sh                # all findings, serious first, then a summary
+#   check-layout.sh --serious      # only the serious findings, then the summary
+#   check-layout.sh --count        # just the number of serious findings
+#   check-layout.sh [opts] <root>  # check these roots instead of the config's
 #
-# Each finding is one line, KIND<TAB>path<TAB>detail, then a count per kind.
+# Each finding is one line: SEVERITY<TAB>KIND<TAB>path<TAB>detail.
+#   serious: no-readme, private-open-perms, data-writable, no-backup, no-root
+#   minor:   everything else (blank or placeholder fields, names, loose items, links)
 # Exit 0 unless the script itself fails.
 #
-# Config variables (bash):
+# Settings come from a config file: $CHECK_LAYOUT_CONF if set, otherwise the first of
+# <host>.conf, <slurm cluster>.conf, default.conf in ~/.config/work-layout/
+# (or $CHECK_LAYOUT_CONF_DIR). Variables (bash):
 #   ROOTS            roots to check, e.g. ("$HOME/work")
 #   TOP_ALLOWED      what may sit at the top of a root
 #   TOP_LEGACY       allowed for now, reported as legacy-top (being emptied)
 #   PROJECT_ALLOWED  what may sit in projects/<p>/
-#   REQUIRE_SLURM    1 on Bunya: refuse to run outside a job
+#   REQUIRE_SLURM    1 on a cluster: refuse to run outside a job
 set -u
 
-here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-conf=${CHECK_LAYOUT_CONF:-$here/$(hostname -s).conf}
-[ -f "$conf" ] || { echo "check-layout.sh: no config $conf" >&2; exit 2; }
-ROOTS=(); TOP_ALLOWED=""; TOP_LEGACY=""; REQUIRE_SLURM=0
+mode=all
+case "${1:-}" in --serious) mode=serious; shift ;; --count) mode=count; shift ;; esac
+
+ROOTS=(); TOP_ALLOWED="projects README.md"; TOP_LEGACY=""; REQUIRE_SLURM=0
 PROJECT_ALLOWED="data work env README.md"
-# shellcheck source=/dev/null
-. "$conf"
+conf=${CHECK_LAYOUT_CONF:-}
+if [ -z "$conf" ]; then
+    dir=${CHECK_LAYOUT_CONF_DIR:-$HOME/.config/work-layout}
+    for name in "$(hostname -s)" "${SLURM_CLUSTER_NAME:-}" default; do
+        [ -n "$name" ] && [ -f "$dir/$name.conf" ] && { conf=$dir/$name.conf; break; }
+    done
+fi
+if [ -n "$conf" ]; then
+    # shellcheck source=/dev/null
+    . "$conf"
+elif [ $# -eq 0 ]; then
+    echo "check-layout.sh: no config (see the header) and no roots given" >&2; exit 2
+fi
 
 if [ "$REQUIRE_SLURM" = 1 ] && [ -z "${SLURM_JOB_ID:-}" ] && [ "${CHECK_LAYOUT_ALLOW_LOCAL:-0}" != 1 ]; then
     echo "check-layout.sh: run this inside a Slurm job, not on the login node" >&2
     exit 2
 fi
 [ $# -gt 0 ] && ROOTS=("$@")
-[ ${#ROOTS[@]} -gt 0 ] || { echo "check-layout.sh: no roots" >&2; exit 2; }
 
-DATA_FIELDS="What Source Date By Manifest Privacy Changed Backup"
-WORK_FIELDS="Goal Inputs Code Status Updated Outputs Kind Keep Delete"
+WORK_FIELDS="goal status updated kind"
+DATA_FIELDS="what source manifest backup updated"
+PROJECT_FIELDS="purpose status privacy"
+STATUSES="active waiting parked done abandoned"
+SERIOUS="no-readme private-open-perms data-writable no-backup no-root"
 
 declare -A count=()
+serious_lines=(); minor_lines=()
+in_list() { local w=$1; shift; for x in $1; do [ "$x" = "$w" ] && return 0; done; return 1; }
 report() { # kind path detail
-    printf '%s\t%s\t%s\n' "$1" "$2" "$3"
+    local line
+    if in_list "$1" "$SERIOUS"; then line="serious	$1	$2	$3"; serious_lines+=("$line")
+    else line="minor	$1	$2	$3"; minor_lines+=("$line"); fi
     count[$1]=$(( ${count[$1]:-0} + 1 ))
 }
-in_list() { local w=$1; shift; for x in $1; do [ "$x" = "$w" ] && return 0; done; return 1; }
-field() { sed -n "s/^$2:[[:space:]]*//p" "$1" | head -n 1 | sed 's/[[:space:]]*$//'; }
-is_private() { case "${1,,}" in patient*|ukb*|private*) return 0 ;; *) return 1 ;; esac; }
+
+# read_readme FILE: fill F (lower-case keys) from the README's front matter
+# (key: value lines between --- lines). READMEs from before the front matter
+# (Key: value lines under the title) are read too and reported as old-format.
+declare -A F=()
+FORMAT=none
+read_readme() {
+    F=(); FORMAT=none
+    local k v
+    while IFS=$'\t' read -r k v; do
+        if [ "$k" = "@format" ]; then FORMAT=$v; else F[$k]=$v; fi
+    done < <(awk '
+        function put(line,   k, v) {
+            if (!match(line, /^[A-Za-z_][A-Za-z_ ]*:/)) return
+            k = tolower(substr(line, 1, RLENGTH - 1)); v = substr(line, RLENGTH + 1)
+            gsub(/^[ \t]+|[ \t]+$/, "", v)
+            if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
+            if (!(k in seen)) { seen[k] = 1; out[++n] = k "\t" v }
+        }
+        NR == 1 && /^---[ \t]*$/ { fm = 1; next }
+        fm && /^---[ \t]*$/ { done = 1; exit }
+        fm { put($0); next }
+        /^(Goal|What|Purpose):/ { old = 1 }
+        /^[A-Z][A-Za-z]*:/ { put($0) }
+        END {
+            fmt = done ? "new" : (old ? "old" : "none")
+            if (fmt == "none") n = 0
+            print "@format\t" fmt
+            for (i = 1; i <= n; i++) print out[i]
+        }' "$1")
+    if [ "$FORMAT" = old ]; then  # old names: RDM is now backup, Date is now updated
+        [ -z "${F[backup]:-}" ] && [ -n "${F[rdm]:-}" ] && F[backup]=${F[rdm]}
+        [ -z "${F[updated]:-}" ] && [ -n "${F[date]:-}" ] && F[updated]=${F[date]}
+    fi
+}
 
 check_fields() { # readme fields
     local f v
     for f in $2; do
-        v=$(field "$1" "$f")
+        v=${F[$f]:-}
         if [ -z "$v" ]; then report missing-field "$1" "$f"
         elif [ "${v#<}" != "$v" ]; then report unfilled-field "$1" "$f"; fi
     done
+    v=${F[status]:-}
+    if [ "$FORMAT" = new ] && [ -n "$v" ] && [ "${v#<}" = "$v" ] && ! in_list "${v%% *}" "$STATUSES"; then
+        report bad-status "$1" "$v (want one of: $STATUSES)"
+    fi
+    v=${F[kind]:-}
+    if [ "$FORMAT" = new ] && [ -n "$v" ] && [ "${v#<}" = "$v" ] && ! in_list "${v%% *}" "consequential throwaway"; then
+        report bad-kind "$1" "$v (want consequential or throwaway)"
+    fi
 }
+check_format() { # readme
+    case $FORMAT in
+        none) report no-fields "$1" "no front matter: not a layout README" ;;
+        old)  report old-format "$1" "Key: value lines; convert with migrate-readmes" ;;
+    esac
+}
+is_private() { case "${1,,}" in patient*|ukb*|private*) return 0 ;; *) return 1 ;; esac; }
 check_private_perms() { # dir privacy
     is_private "$2" || return 0
     local hit
@@ -62,28 +131,36 @@ check_private_perms() { # dir privacy
 check_name() {
     [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
 }
-check_data() {
-    local d=$1 hit
+check_data() { # dir project-privacy
+    local d=$1 hit privacy
     check_name "$d"
     if [ ! -f "$d/README.md" ]; then report no-readme "$d" data
     else
+        read_readme "$d/README.md"
+        check_format "$d/README.md"
         check_fields "$d/README.md" "$DATA_FIELDS"
-        check_private_perms "$d" "$(field "$d/README.md" Privacy)"
+        privacy=${F[privacy]:-$2}
+        [ -z "$privacy" ] && report missing-field "$d/README.md" "privacy (here or in the project README)"
+        check_private_perms "$d" "$privacy"
     fi
     hit=$(find "$d" -perm /222 ! -type l -print -quit 2>/dev/null)
     [ -n "$hit" ] && report data-writable "$d" "e.g. $hit"
 }
-check_work() {
+check_work() { # dir project-privacy
     local d=$1 status kind backup
     check_name "$d"
-    [ -f "$d/README.md" ] || { report no-readme "$d" work; return; }
+    if [ ! -f "$d/README.md" ]; then
+        report no-readme "$d" work
+        check_private_perms "$d" "$2"
+        return
+    fi
+    read_readme "$d/README.md"
+    check_format "$d/README.md"
     check_fields "$d/README.md" "$WORK_FIELDS"
-    check_private_perms "$d" "$(field "$d/README.md" Privacy)"
-    status=$(field "$d/README.md" Status); kind=$(field "$d/README.md" Kind)
-    # Bunya calls this field RDM; elsewhere Backup (RDM, OneDrive or GitHub).
-    backup=$(field "$d/README.md" RDM); [ -n "$backup" ] || backup=$(field "$d/README.md" Backup)
-    if [[ ${status,,} == finished* && ${kind,,} == consequential* ]]; then
-        case "${backup,,}" in ""|none*|"<"*|tbd*|todo*) report no-backup "$d" "finished + consequential" ;; esac
+    check_private_perms "$d" "${F[privacy]:-$2}"
+    status=${F[status]:-}; kind=${F[kind]:-}; backup=${F[backup]:-}
+    if [[ ${status,,} =~ ^(done|finished) && ${kind,,} == consequential* ]]; then
+        case "${backup,,}" in ""|none*|"<"*|tbd*|todo*) report no-backup "$d" "done + consequential" ;; esac
     fi
 }
 
@@ -102,18 +179,34 @@ for root in "${ROOTS[@]}"; do
     for proj in "$root"/projects/*/; do
         [ -d "$proj" ] || continue
         proj=${proj%/}
+        project_privacy=""
+        if [ -f "$proj/README.md" ]; then
+            read_readme "$proj/README.md"
+            check_format "$proj/README.md"
+            check_fields "$proj/README.md" "$PROJECT_FIELDS"
+            project_privacy=${F[privacy]:-}
+            [ "${project_privacy#<}" != "$project_privacy" ] && project_privacy=""
+            is_private "$project_privacy" && [ -n "$(find "$proj" -maxdepth 0 -perm /077)" ] &&
+                report private-open-perms "$proj" "project class $project_privacy"
+        else
+            report no-project-readme "$proj" "say the project's purpose, status and privacy class"
+        fi
         for item in "$proj"/*; do
             [ -e "$item" ] || [ -L "$item" ] || continue
             in_list "$(basename "$item")" "$PROJECT_ALLOWED" ||
                 report legacy-in-project "$item" "not data/, work/, env/ or README.md"
         done
-        for d in "$proj"/data/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_data "$d"; done
-        for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d"; done
+        for d in "$proj"/data/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_data "$d" "$project_privacy"; done
+        for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d" "$project_privacy"; done
     done
 done
 
+if [ "$mode" = count ]; then echo "${#serious_lines[@]}"; exit 0; fi
+[ ${#serious_lines[@]} -gt 0 ] && printf '%s\n' "${serious_lines[@]}"
+[ "$mode" = all ] && [ ${#minor_lines[@]} -gt 0 ] && printf '%s\n' "${minor_lines[@]}"
 echo "--- summary"
-total=0
-for k in "${!count[@]}"; do printf '%s\t%s\n' "$k" "${count[$k]}"; done | sort
-for k in "${!count[@]}"; do total=$(( total + count[$k] )); done
-echo "findings: $total"
+for k in "${!count[@]}"; do
+    if in_list "$k" "$SERIOUS"; then printf 'serious\t%s\t%s\n' "$k" "${count[$k]}"
+    else printf 'minor\t%s\t%s\n' "$k" "${count[$k]}"; fi
+done | sort
+echo "serious: ${#serious_lines[@]}  minor: ${#minor_lines[@]}"

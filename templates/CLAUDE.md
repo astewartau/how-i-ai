@@ -26,12 +26,13 @@
 
 ## Layout rules
 
-- New work: a new `projects/<p>/work/YYYY-MM-DD-slug/`, README written first from `~/work/templates/work-README.md`. No project: `projects/admin/work/`.
-- New data copies: `projects/<p>/data/YYYY-MM-DD-slug/`, README from `~/work/templates/data-README.md`, then `chmod -R a-w`.
+- New work: a new `projects/<p>/work/YYYY-MM-DD-slug/`, README written first from `~/code/how-i-ai/templates/work-README.md` (`new-work` skill). No project: `projects/admin/work/`.
+- New data copies: `projects/<p>/data/YYYY-MM-DD-slug/`, README from `~/code/how-i-ai/templates/data-README.md`, then `chmod -R a-w`.
+- Each project's README sets its privacy class. Private classes are owner-only.
 - Nothing loose at the top of `~/work`. Never put code in `data/`.
-- When work ends: promote consequential results to `data/` and back them up; mark the README `finished` with the backup location; delete caches and temporary files you made.
-- Ask before deleting anything that isn't clearly temporary or rebuildable.
-- Check: `~/work/check-layout.sh`.
+- When work ends, follow the `finish-work` skill: back up what matters, then delete what isn't needed.
+- Ask before deleting anything you didn't create, or that isn't clearly temporary or rebuildable.
+- Check: `~/code/how-i-ai/layout/check-layout.sh` (`--serious` for the serious problems only).
 
 ## Rules that never bend
 
@@ -42,4 +43,9 @@
 ## Guides (read when needed)
 
 - Bunya: read `<path>/BUNYA.md` before doing anything on Bunya.
+- Briefing an agent or worker: use the `brief` skill.
 - <other guides>
+
+## Memory
+
+One fact per file; the index stays under about 100 lines. Update a memory before adding a new one; delete ones that turn out wrong. Everything loaded at session start stays under about 200 lines.

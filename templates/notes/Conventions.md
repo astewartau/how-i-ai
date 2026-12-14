@@ -35,7 +35,7 @@ Every note except templates starts with:
 ```yaml
 ---
 type: project | area | meeting | reference | draft | log | moc
-status: active | waiting | parked | done
+status: active | waiting | parked | done | abandoned
 tags: [topic, topic]
 updated: YYYY-MM-DD
 ---

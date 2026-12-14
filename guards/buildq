@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# buildq: run a command once one of N machine-wide build slots is free.
+#   buildq cargo test --workspace     # waits for a slot, then runs in the foreground
+#   buildq status                     # who holds each slot, who is waiting
+# Slots: BUILDQ_SLOTS (default 2). Locks are released when the command exits, even if it is killed.
+set -euo pipefail
+
+SLOTS=${BUILDQ_SLOTS:-2}
+DIR=${XDG_RUNTIME_DIR:-/tmp}/buildq
+mkdir -p "$DIR"
+
+if [[ ${1:-} == status ]]; then
+  for ((i = 0; i < SLOTS; i++)); do
+    f=$DIR/slot$i
+    if [[ -f $f ]] && ! flock -n "$f" true 2>/dev/null; then
+      echo "slot $i: busy  $(cat "$f.info" 2>/dev/null)"
+    else
+      echo "slot $i: free"
+    fi
+  done
+  shopt -s nullglob
+  for w in "$DIR"/wait.*; do
+    pid=${w##*.}
+    kill -0 "$pid" 2>/dev/null && echo "waiting: $(cat "$w")" || rm -f "$w"
+  done
+  exit 0
+fi
+[[ $# -gt 0 ]] || { echo "usage: buildq <command...> | buildq status" >&2; exit 2; }
+
+# Disk limit: 90%. BUILDQ_FORCE=1 overrides it, only with the user's go-ahead.
+disk=$(df --output=pcent "$PWD" | tail -1 | tr -dc 0-9)
+if ((disk >= 90)) && [[ -z ${BUILDQ_FORCE:-} ]]; then
+  echo "buildq: disk is at ${disk}% (limit 90%). Clean up first; run vm-health for the biggest folders." >&2
+  exit 3
+fi
+
+wait_file=$DIR/wait.$$
+trap 'rm -f "$wait_file"' EXIT
+announced=
+while :; do
+  for ((i = 0; i < SLOTS; i++)); do
+    exec {fd}>>"$DIR/slot$i"
+    if flock -n "$fd"; then
+      rm -f "$wait_file"
+      echo "pid $$ since $(date +%T) in $PWD: $*" >"$DIR/slot$i.info"
+      # The child inherits the locked fd, so the slot stays held until the command exits.
+      "$@"
+      exit $?
+    fi
+    exec {fd}>&-
+  done
+  if [[ -z $announced ]]; then
+    echo "buildq: all $SLOTS slots busy, waiting..." >&2
+    echo "pid $$ since $(date +%T) in $PWD: $*" >"$wait_file"
+    announced=1
+  fi
+  sleep 3
+done

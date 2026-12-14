@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""migrate-readmes: convert layout READMEs from the old `Key: value` lines under the title
+to front matter (key: value lines between --- lines), as in templates/*-README.md.
+
+    migrate-readmes <root>...           # show what would change (no changes)
+    migrate-readmes --apply <root>...   # rewrite the READMEs
+
+<root> is a layout root such as ~/work or $SCR; it reads <root>/projects/<p>/README.md and
+<root>/projects/<p>/{work,data}/*/README.md. Only READMEs in the old format are touched.
+
+- Field names become lower case. RDM becomes backup; a data README's Date becomes updated.
+- Status words become the notes vault's: running -> active, finished -> done. Any text
+  after the status word moves to a line in the text below.
+- Keep and Delete are dropped (when work ends, delete what isn't needed once the
+  important parts are backed up). A real value is kept as a line in the text below.
+- Optional fields still holding a <placeholder>, and "Changed: unchanged since copied",
+  are dropped. Required fields keep their placeholder, so check-layout.sh still lists them.
+- `updated` is left as it was: a change of format is not a change to the work.
+- File modes are kept (read-only data READMEs are made writable just for the rewrite).
+Run it on a cluster inside a job, like check-layout.sh.
+"""
+import os, re, stat, sys
+from pathlib import Path
+
+REQUIRED = {
+    "work": ["goal", "status", "updated", "kind"],
+    "data": ["what", "source", "manifest", "backup", "updated"],
+    "project": ["purpose", "status", "privacy"],
+}
+ORDER = {
+    "work": ["goal", "status", "updated", "kind", "backup", "inputs", "code", "outputs", "owner", "privacy"],
+    "data": ["what", "source", "manifest", "backup", "updated", "by", "changed", "privacy"],
+    "project": ["purpose", "status", "privacy", "owner", "repos", "updated"],
+}
+STATUS = {"running": "active", "finished": "done"}
+KEY = re.compile(r"^([A-Z][A-Za-z ]*):\s*(.*)$")
+PLAIN = re.compile(r"^[^-?:,\[\]{}#&*!|>'\"%@`\s][^#]*$")
+
+
+def yaml_value(v):
+    """The value as written in front matter: plain when that is valid YAML, else single-quoted."""
+    if v == "" or (PLAIN.match(v) and ": " not in v and not v.endswith(":")):
+        return v
+    return "'" + v.replace("'", "''") + "'"
+
+
+def convert(text, kind):
+    lines = text.splitlines()
+    if not lines or lines[0].strip() == "---":
+        return None
+    i = 0
+    title = []
+    if lines[0].startswith("# "):
+        title, i = [lines[0]], 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    fields, start = [], i
+    while i < len(lines) and (m := KEY.match(lines[i])):
+        fields.append((m.group(1).strip().lower().replace(" ", "-"), m.group(2).strip()))
+        i += 1
+    if not any(k in ("goal", "what", "purpose") for k, _ in fields) or i == start:
+        return None
+    body = lines[i:]
+
+    f, extra, notes = {}, [], []
+    for k, v in fields:
+        if k == "rdm":
+            k = "backup"
+        if k == "date" and kind == "data":
+            k = "updated"
+        if k == "status" and v and not v.startswith("<"):
+            word = re.match(r"[A-Za-z]*", v).group(0)
+            rest = v[len(word):].strip(" :;,.-()")
+            if rest:
+                notes.append(f"Status (from the old README): {v}")
+            v = STATUS.get(word.lower(), word.lower())
+        if k == "kind":
+            v = re.sub(r"\s*\(consequential if any output is\)\s*$", "", v)
+        placeholder = v.startswith("<") or v == ""
+        if k in ("keep", "delete"):
+            if not placeholder:
+                notes.append(f"{k.capitalize()} (from the old README): {v}")
+            continue
+        if k == "changed" and v.lower().startswith("unchanged"):
+            continue
+        if placeholder and k not in REQUIRED[kind]:
+            continue
+        if k in f:
+            continue
+        f[k] = v
+        if k not in ORDER[kind]:
+            extra.append(k)
+
+    out = ["---"]
+    for k in ORDER[kind] + extra:
+        if k in f:
+            out.append(f"{k}: {yaml_value(f[k])}")
+        elif k in REQUIRED[kind]:
+            out.append(f"{k}: <to check>")
+    out.append("---")
+    out += title
+    rest = notes + ([""] if notes and body and body[0].strip() else []) + body
+    if title and rest:
+        out.append("")
+    out += rest
+    while out and not out[-1].strip():
+        out.pop()
+    return "\n".join(out) + "\n"
+
+
+def readmes(root):
+    for proj in sorted((root / "projects").glob("*/")):
+        yield proj / "README.md", "project"
+        for kind in ("work", "data"):
+            for d in sorted((proj / kind).glob("*/")):
+                if not d.is_symlink():
+                    yield d / "README.md", kind
+
+
+def main():
+    args = sys.argv[1:]
+    apply = "--apply" in args
+    roots = [Path(a).expanduser() for a in args if a != "--apply"]
+    if not roots or any(a.startswith("-") and a != "--apply" for a in args):
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+    changed = 0
+    for root in roots:
+        for path, kind in readmes(root):
+            if not path.is_file():
+                continue
+            new = convert(path.read_text(), kind)
+            if new is None:
+                continue
+            changed += 1
+            if not apply:
+                print(f"would convert ({kind}): {path}")
+                continue
+            mode = stat.S_IMODE(path.stat().st_mode)
+            os.chmod(path, mode | stat.S_IWUSR)
+            try:
+                path.write_text(new)
+            finally:
+                os.chmod(path, mode)
+            print(f"converted ({kind}): {path}")
+    print(f"{changed} README(s) {'converted' if apply else 'to convert'}")
+
+
+if __name__ == "__main__":
+    main()

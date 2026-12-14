@@ -21,7 +21,7 @@ notes/
 
 - Folders and what goes in each.
 - Note names: sentence case, unique across the vault, no dates except daily notes.
-- Frontmatter on every note: `type`, `status` (`active`, `waiting`, `parked`, `done`), `tags` from a fixed list, `updated`.
+- Frontmatter on every note: `type`, `status` (`active`, `waiting`, `parked`, `done`, `abandoned`: the same words as the work READMEs), `tags` from a fixed list, `updated`.
 - Tasks live only in `Todo.md`, each linking the note with its context, with due and planned dates in a fixed format.
 - Bugs in software you maintain go in the repo's GitHub issues, not the vault.
 - No passwords, keys or 2FA codes, ever.

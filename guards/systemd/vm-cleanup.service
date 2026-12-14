@@ -1,0 +1,9 @@
+[Unit]
+Description=Lossless disk cleanup (see ~/code/how-i-ai/guards/vm-cleanup)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.cargo/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/code/how-i-ai/guards/vm-cleanup --auto
+Nice=10
+IOSchedulingClass=idle

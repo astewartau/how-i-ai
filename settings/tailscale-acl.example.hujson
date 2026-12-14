@@ -1,0 +1,23 @@
+// A minimal Tailscale access policy: work machines and personal machines share
+// one tailnet, but a work machine can never open a connection to a personal one.
+// Paste into the admin console (Access controls), replace the <placeholders>,
+// and tag each machine (Machines > ... > Edit ACL tags).
+// Tailscale denies everything that no rule allows, so the rule to keep out is
+// simply never written: there is no tag:work -> tag:personal entry.
+{
+  "tagOwners": {
+    "tag:work":     ["<you@example.org>"],
+    "tag:personal": ["<you@example.org>"],
+  },
+  "acls": [
+    // Your own devices (laptop, phone) may reach everything.
+    {"action": "accept", "src": ["<you@example.org>"], "dst": ["*:*"]},
+    // Work machines may reach each other.
+    {"action": "accept", "src": ["tag:work"], "dst": ["tag:work:*"]},
+    // Personal machines may reach each other and the work machines.
+    {"action": "accept", "src": ["tag:personal"], "dst": ["tag:personal:*", "tag:work:*"]},
+  ],
+  "ssh": [
+    {"action": "check", "src": ["<you@example.org>"], "dst": ["tag:work", "tag:personal"], "users": ["autogroup:nonroot"]},
+  ],
+}

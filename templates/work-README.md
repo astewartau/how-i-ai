@@ -1,14 +1,15 @@
+---
+goal: <one or two lines: what this work is for>
+status: <active | waiting | parked | done | abandoned>
+updated: <YYYY-MM-DD, the last time anything here changed>
+kind: <throwaway | consequential (consequential if any output is publishable or backs a figure)>
+backup: <where the promoted results are kept: RDM path, OneDrive folder or GitHub repo; needed once kind is consequential and status is done>
+inputs: <optional: data/ folders of this project, or other projects' data by full path>
+code: <optional: repo@commit, and the scripts here that ran>
+outputs: <optional: what this produces, where in this folder>
+owner: <optional: who works here, so others leave it alone>
+privacy: <optional: only if it differs from the project's class>
+---
 # <YYYY-MM-DD-slug>
 
-Goal: <one or two lines>
-Inputs: <data/ folders of this project, or other projects' data by full path>
-Code: <repo@commit, and the scripts here that ran>
-Status: <running | finished | abandoned>
-Updated: <YYYY-MM-DD>
-Outputs: <what this produces, where in this folder>
-Kind: <consequential | throwaway>  (consequential if any output is)
-Backup: <where promoted data is kept: RDM path, OneDrive folder, GitHub repo; or none yet>
-Keep: <what to keep when the work ends>
-Delete: <when this folder can be deleted>
-Owner: <optional: who works here, so others leave it alone>
-Privacy: <optional: patient | ukb | private, if it holds such data>
+<Anything else worth knowing: how to rerun it, what was found, what is left.>

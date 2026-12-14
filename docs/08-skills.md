@@ -19,6 +19,10 @@ In [`templates/skills/`](../templates/skills/), general enough to use as they ar
 | Skill | What it does |
 |---|---|
 | `new-work` | Starts a new piece of work: creates the dated `work/` folder and writes its README first |
+| `finish-work` | Ends a piece of work: updates the README, promotes and backs up consequential results, pushes code, deletes what is no longer needed |
 | `where-does-this-go` | Given a file or folder, works out where it belongs in the layout and proposes the move |
-| `tidy-check` | Runs the layout check and proposes fixes, deleting nothing without asking |
+| `tidy-check` | Runs the layout check, fixes serious problems first and minor ones in batches, deleting nothing without asking |
+| `brief` | A fill-in template for briefing an agent or worker session, with the standing rules in it |
 | `bunya-login` | Logs in to Bunya: tells you the Okta number to approve, then confirms the connection |
+
+Copy the ones you want to `~/.claude/skills/<name>/`, or symlink them from your clone of this repo so `git pull` updates them.

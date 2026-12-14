@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""vm-cleanup: free disk without losing anything that cannot be rebuilt or re-downloaded.
+Named for the VM it was written for; it works on any Linux machine.
+
+Each level includes the ones before it:
+  routine  (daily)          cargo targets idle 7 days; old copies of test binaries (2 newest kept per name);
+                            worktrees already in main or identical to a merged PR
+                            (clean, untouched for a day; the branch is kept); container images unused for 14 days
+  pressure (disk >= 85%)    cargo targets idle 1 day; all unused container images; pip/uv/npm/pnpm caches;
+                            system journal down to 500 MB
+  emergency (disk >= 90%)   cargo targets idle 2 hours
+Never deletes source, data, results, scratch-large or the Trash: what is left over goes in the
+"needs attention" list that `vm-health --hook` shows each new Claude session, to propose to the user.
+
+    vm-cleanup                  # dry run at the level the disk calls for
+    vm-cleanup --apply          # do it
+    vm-cleanup --auto           # what the hourly timer and the session hook run: apply when the disk calls
+                                # for pressure/emergency, otherwise the routine level once a day
+    vm-cleanup --level pressure # force a level (with or without --apply)
+"""
+import argparse, json, os, shutil, subprocess, sys, time
+from pathlib import Path
+
+HOME = Path.home()
+# Where to look. Override with environment variables (e.g. Environment= in the systemd unit).
+CODE = Path(os.environ.get("CODE_DIR", HOME / "code"))
+WORKTREES = Path(os.environ.get("WORKTREES_DIR", CODE / ".worktrees"))
+SCRATCH = Path(os.environ.get("SCRATCH_DIR", HOME / "work/scratch-large"))
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "vm-cleanup"
+LEVELS = ["routine", "pressure", "emergency"]
+TARGET_IDLE_H = {"routine": 24 * 7, "pressure": 24, "emergency": 2}
+CARGO = shutil.which("cargo") or str(HOME / ".cargo/bin/cargo")
+GiB = 1 << 30
+
+
+def disk_pct():
+    st = os.statvfs("/")
+    return 100 * (1 - st.f_bavail / st.f_blocks)
+
+
+def run(cmd, cwd=None, check=False):
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if check and r.returncode:
+        raise RuntimeError(f"{' '.join(cmd)}: {r.stderr.strip()[:200]}")
+    return r
+
+
+def size(path):
+    r = run(["du", "-sb", str(path)])
+    return int(r.stdout.split()[0]) if r.returncode == 0 and r.stdout else 0
+
+
+def busy_paths():
+    """Working directories and executables of my running processes (a build is running there, or a
+    service runs its binary straight from target/)."""
+    out = set()
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            for link in ("cwd", "exe"):
+                try:
+                    out.add(os.readlink(f"/proc/{d}/{link}").removesuffix(" (deleted)"))
+                except OSError:
+                    pass
+    return out
+
+
+UNIT_TEXT = "\n".join(p.read_text(errors="replace") for p in (HOME / ".config/systemd/user").glob("*.service"))
+
+
+def in_use(path, busy):
+    """Something runs in or from path, or one of my systemd units refers to it."""
+    p = str(path)
+    return any(b == p or b.startswith(p + "/") for b in busy) or p in UNIT_TEXT \
+        or p.replace(str(HOME), "%h") in UNIT_TEXT
+
+
+def touched_within(path, hours, prune=("target", "node_modules", ".git")):
+    """True when any file under path (outside build/dependency folders) changed in the last `hours`."""
+    expr = []
+    for name in prune:
+        expr += ["-name", name, "-prune", "-o"]
+    r = run(["find", str(path), *expr, "-newermt", f"-{int(hours * 60)} minutes", "-print", "-quit"])
+    return bool(r.stdout.strip())
+
+
+def target_idle_hours(target):
+    """Hours since cargo last wrote to this target dir (profile, deps, fingerprint and incremental dirs)."""
+    newest = target.stat().st_mtime
+    for prof in target.iterdir():
+        if prof.is_dir():
+            for sub in (prof, prof / "deps", prof / ".fingerprint", prof / "incremental"):
+                try:
+                    newest = max(newest, sub.stat().st_mtime)
+                except FileNotFoundError:
+                    pass
+    return (time.time() - newest) / 3600
+
+
+def cargo_targets():
+    for cargo_toml in CODE.glob("*/Cargo.toml"):
+        yield cargo_toml.parent / "target"
+    for cargo_toml in WORKTREES.glob("*/Cargo.toml"):
+        yield cargo_toml.parent / "target"
+
+
+def worktree_in_main(wt):
+    """Why removing this worktree loses nothing, or None. The branch itself is always kept."""
+    if run(["git", "status", "--porcelain"], cwd=wt).stdout.strip():
+        return None
+    head = run(["git", "rev-parse", "HEAD"], cwd=wt).stdout.strip()
+    base = run(["git", "rev-parse", "--abbrev-ref", "origin/HEAD"], cwd=wt).stdout.strip() or "origin/main"
+    run(["git", "fetch", "-q", "origin"], cwd=wt)
+    if run(["git", "merge-base", "--is-ancestor", "HEAD", base], cwd=wt).returncode == 0:
+        return f"already in {base}"
+    branch = run(["git", "branch", "--show-current"], cwd=wt).stdout.strip()
+    if branch:
+        r = run(["gh", "pr", "list", "--head", branch, "--state", "merged", "--json", "number,headRefOid"], cwd=wt)
+        for pr in json.loads(r.stdout or "[]"):
+            if pr["headRefOid"] == head:
+                return f"identical to merged PR #{pr['number']}"
+    return None
+
+
+def plan(level):
+    """Actions as (description, bytes, function). Bytes are estimates for the report."""
+    busy = busy_paths()
+    actions = []
+    rank = LEVELS.index(level)
+
+    for t in cargo_targets():
+        if not t.is_dir() or in_use(t.parent, busy):
+            continue
+        idle = target_idle_hours(t)
+        if idle >= TARGET_IDLE_H[level]:
+            actions.append((f"cargo clean {t.parent.relative_to(HOME)} (idle {idle / 24:.1f} days)", size(t),
+                            lambda t=t: run([CARGO, "clean", "-q"], cwd=t.parent, check=True)))
+
+    # Old copies of test and binary executables: every code change links a new `name-<hash>` (about 1 GB
+    # each for QSMxT's tests) and cargo never removes the old ones. Keep the 2 newest per name; cargo
+    # relinks a missing one if it is ever needed again.
+    for t in cargo_targets():
+        for deps in t.glob("*/deps"):
+            groups = {}
+            for f in deps.iterdir():
+                if f.is_file() and "." not in f.name and os.access(f, os.X_OK) and "-" in f.name:
+                    groups.setdefault(f.name.rsplit("-", 1)[0], []).append(f)
+            stale = [f for fs in groups.values()
+                     for f in sorted(fs, key=lambda f: f.stat().st_mtime, reverse=True)[2:]
+                     if time.time() - f.stat().st_mtime > 24 * 3600]
+            if stale:
+                actions.append((f"{len(stale)} old test/binary copies in {deps.relative_to(HOME)}",
+                                sum(f.stat().st_size for f in stale),
+                                lambda s=stale: [f.unlink(missing_ok=True) for f in s]))
+
+    if WORKTREES.is_dir():
+        for wt in sorted(WORKTREES.iterdir()):
+            if not (wt / ".git").exists() or in_use(wt, busy) or touched_within(wt, 24):
+                continue
+            why = worktree_in_main(wt)
+            if why:
+                actions.append((f"remove worktree {wt.name} ({why}; branch kept)", size(wt),
+                                lambda wt=wt: run(["git", "worktree", "remove", str(wt)], cwd=wt, check=True)))
+
+    if shutil.which("podman"):
+        prune = ["podman", "image", "prune", "-a", "-f"] + ([] if rank >= 1 else ["--filter", "until=336h"])
+        actions.append(("unused container images" + ("" if rank >= 1 else " older than 14 days"), 0,
+                        lambda p=prune: run(p, check=True)))
+
+    if rank >= 1:
+        # Plain download caches are deleted outright; the pnpm store only through pnpm, since
+        # projects' node_modules link into it.
+        for name, path in [("pip cache", ".cache/pip"), ("uv cache", ".cache/uv"),
+                           ("npm cache", ".npm/_cacache"), ("pnpm cache", ".cache/pnpm")]:
+            if (HOME / path).exists():
+                actions.append((name, size(HOME / path), lambda p=HOME / path: shutil.rmtree(p)))
+        if shutil.which("paccache"):  # Arch: keep the 2 newest versions of each package
+            actions.append(("pacman package cache, all but 2 versions", 0,
+                            lambda: run(["sudo", "-n", "paccache", "-rqk2"], check=True)))
+        if (HOME / ".local/share/pnpm").exists() and shutil.which("pnpm"):
+            actions.append(("pnpm store, unreferenced packages", 0,
+                            lambda: run(["pnpm", "store", "prune"], check=True)))
+        actions.append(("system journal down to 500 MB", 0,
+                        lambda: run(["sudo", "-n", "journalctl", "--vacuum-size=500M"], check=True)))
+    return actions
+
+
+def leftovers():
+    """Biggest things this script will not delete, for a person to decide on."""
+    out = []
+    sl = SCRATCH
+    if sl.is_dir():
+        dirs = [(size(d), d) for d in sl.iterdir() if d.is_dir() and not d.is_symlink()]
+        for b, d in sorted(dirs, reverse=True)[:6]:
+            if b >= GiB:
+                age = (time.time() - d.stat().st_mtime) / 86400
+                out.append(f"{b / GiB:.0f} GB  {d.relative_to(HOME)} (changed {age:.0f} days ago)")
+    trash = HOME / ".local/share/Trash"
+    if trash.exists() and (b := size(trash)) >= GiB:
+        out.append(f"{b / GiB:.0f} GB  {trash.relative_to(HOME)}")
+    if WORKTREES.is_dir():
+        n = sum(1 for w in WORKTREES.iterdir() if (w / ".git").exists())
+        out.append(f"{n} worktrees in {WORKTREES} not in main: push, merge or drop the finished ones")
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--auto", action="store_true")
+    ap.add_argument("--level", choices=LEVELS)
+    args = ap.parse_args()
+
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    state_file = STATE_DIR / "last.json"
+    state = json.loads(state_file.read_text()) if state_file.exists() else {}
+    before = disk_pct()
+    level = args.level or ("emergency" if before >= 90 else "pressure" if before >= 85 else "routine")
+    apply = args.apply or args.auto
+    if args.auto and level == "routine" and time.time() - state.get("routine_at", 0) < 20 * 3600:
+        return
+
+    done, failed, freed = [], [], 0
+    for desc, nbytes, fn in plan(level):
+        if not apply:
+            print(f"would: {desc}" + (f" ({nbytes / GiB:.1f} GB)" if nbytes >= GiB / 10 else ""))
+            continue
+        try:
+            fn()
+            done.append(desc)
+            freed += nbytes
+            print(f"done: {desc}")
+        except Exception as e:  # keep going: one failure should not stop the rest
+            failed.append(f"{desc}: {e}")
+            print(f"failed: {desc}: {e}", file=sys.stderr)
+    if not apply:
+        return
+
+    after = disk_pct()
+    state.update({"at": time.time(), "level": level, "disk_before": round(before), "disk_after": round(after),
+                  "done": len(done), "failed": failed[:5]})
+    if level == "routine":
+        state["routine_at"] = time.time()
+    state["attention"] = leftovers() if after >= 85 else []
+    state_file.write_text(json.dumps(state, indent=1))
+    print(f"vm-cleanup ({level}): disk {before:.0f}% -> {after:.0f}%, {len(done)} actions, {len(failed)} failed")
+
+
+if __name__ == "__main__":
+    main()
