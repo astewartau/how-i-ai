@@ -5,7 +5,9 @@ UQ's Research Data Manager (RDM) collections are long-term storage for research 
 ## Rules I give Claude
 
 - **RDM is a write-once archive.** Never submit jobs from it, stream from it, or write job output or logs to it. Stage inputs to scratch once, in a job, and write results back once.
-- **Pack before writing.** Don't rsync file trees into RDM or unpack archives there. Write one tar per item, with a `SHA256SUMS` file and a README, and verify the checksums after the copy.
+- **Pack before writing.** Don't rsync file trees into RDM or unpack archives there.
+- **One dated folder per item, with the README outside the archives.** Each item goes in `<area>/YYYY-MM-DD-slug/` with a `README.md` (what, source, date, privacy, how it is split, how to restore), a `CONTENTS.txt` file list (`tar -tvf`), `SHA256SUMS`, and the archives. Archives are chunked so parts can be restored alone: one per subject or session, or one for the whole item if it is under about 10 GB. Plain `tar` for data that is already compressed, `tar.gz` for data that compresses well. Verify the checksums on the RDM copy.
+- **Why outside:** a tar has no index, so reading one file means reading through the archive, and a file that has gone to tape is recalled whole before anything can be read. A README and a file list next to the archive can be read at once.
 - **Copies to and from RDM run in a job**, never on a login node.
 - **Tape recall.** Some collections keep files on tape. A file that shows 0 or 512 bytes on disk (`ls -salh`) is on tape. Before a big job array, recall the inputs in a small job first (`/usr/local/bin/recall_medici <path>`, at most 4 at a time), then requeue anything that still fails.
 - **Research data stays out of the chat.** Claude summarises data through scripts. It doesn't print or sample record-level data about people unless the data's classification allows it.

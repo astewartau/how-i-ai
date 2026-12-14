@@ -63,6 +63,13 @@ Check quotas with `rquota`.
 
 **RDM is a write-once archive:** never submit jobs from it, stream from it or write job output or logs to it. Stage inputs to scratch once and write results once. Don't unpack archives in it, and don't rsync file trees into it: tar first.
 
+**How an item is archived on RDM.** Each item gets its own dated folder, `/QRISdata/Qxxxx/<area>/YYYY-MM-DD-slug/`, holding:
+- `README.md` beside the archives, never only inside them: what the item is, where it came from (source and repo@commit), date, who, privacy class, how the archives are split, and how to restore it. Use the data README template; the README in the scratch `data/` folder usually serves as it is.
+- `CONTENTS.txt`: the file list of each archive (`tar -tvf`), so finding a file never needs the archive itself.
+- `SHA256SUMS` for the archives, checked again on the RDM copy before the scratch copy is deleted.
+- The archives, in sensible chunks: one per subject (or per session) for datasets, so one subject can be restored on its own; a single archive when the whole item is under about 10 GB. Plain `.tar` when the files are already compressed (`.nii.gz`, images, zips); `.tar.gz` (or `.tar.zst`) when they compress well (DICOM, text, raw arrays).
+Never put a loose archive at the top of a collection or area. Reading a file inside an archive means reading through the archive, and on RDM a file on tape is recalled whole first, so a README or file list that exists only inside an archive is slow to reach.
+
 ## Layout (where things go)
 
 Code in `~/code`; everything else in a project, as `data/` and `work/`; one cache folder. `$SCR` and `$PROJ` are set in `~/.bashrc` (see `bashrc-snippet.sh` next to this file).
@@ -130,7 +137,7 @@ READMEs written before the front matter (`Key: value` lines under the title, wit
 | Python envs | one per project, built with uv from a lock file in the project's repo: `$SCR/projects/<p>/env` (big: `$PROJ/projects/<p>/env`) | Rebuildable after a purge, so scratch is fine. |
 | Job logs | `<work dir>/logs/%x-%j.out`; ad-hoc jobs `$SCR/logs/YYYY-MM/` | Never `--output` into a repo, into home or into RDM. |
 | Temp | in jobs `/scratch/temp/$SLURM_JOB_ID` (Slurm's `$TMPDIR`); on the login node `$SCR/tmp` | Never `~/tmp`. |
-| Finished / precious | a new `data/` folder, then RDM as one tar + SHA256SUMS + README per item | Copy out of scratch before 90 days idle. Stage tars in `$SCR/outbox/`. |
+| Finished / precious | a new `data/` folder, then RDM: one dated folder per item with README, CONTENTS.txt, SHA256SUMS and the archives (see Storage) | Copy out of scratch before 90 days idle. Stage tars in `$SCR/outbox/`. |
 
 Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only `projects/`, `cache/`, `logs/`, `tmp/`, `outbox/` and `README.md`. The top of `$PROJ` holds only `projects/` and `README.md`.
 
