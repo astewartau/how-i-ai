@@ -7,6 +7,7 @@ backup: <where the promoted results are kept: RDM path, OneDrive folder or GitHu
 inputs: <optional: data/ folders of this project, or other projects' data by full path>
 code: <optional: repo@commit, and the scripts here that ran>
 outputs: <optional: what this produces, where in this folder>
+run: <optional: how to reproduce the outputs, normally `./run.sh`; it writes job IDs and the code commit to logs/>
 owner: <optional: who works here, so others leave it alone>
 privacy: <optional: only if it differs from the project's class>
 ---

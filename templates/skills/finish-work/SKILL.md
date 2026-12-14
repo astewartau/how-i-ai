@@ -12,11 +12,12 @@ Work in the piece's folder, `~/work/projects/<project>/work/YYYY-MM-DD-slug/` (o
    - copy them to a new `projects/<project>/data/YYYY-MM-DD-slug/` with a README from `~/code/how-i-ai/templates/data-README.md` (`source:` is this work folder + repo@commit), then `chmod -R a-w` it;
    - back it up (RDM as one tar + `SHA256SUMS`, a OneDrive folder, or a GitHub repo) and verify the copy;
    - write where in `backup:` in both READMEs.
-3. **README.** Set `status: done` (or `abandoned`), `updated:` today (check `date`), and add a few lines of text: what was found, where the figures and numbers are, what is left.
-4. **Delete what is no longer needed**, made for this work only:
+3. **Rerun script.** If the work produced results anyone may need again (always for consequential work), check there is a `run.sh` that reproduces them from the inputs in one command: running the scripts, submitting the cluster jobs, and executing any notebook from start to end (`jupyter nbconvert --execute`). It writes job IDs and the code commit to `logs/`. Write it if it's missing, and name it in the README's `run:`.
+4. **README.** Set `status: done` (or `abandoned`), `updated:` today (check `date`), and add a few lines of text: what was found, where the figures and numbers are, what is left.
+5. **Delete what is no longer needed**, made for this work only:
    - temporary files, caches, logs nobody will read, build outputs (`cargo clean`), worktrees whose branch is merged or pushed;
    - for throwaway work, the bulk data: keep the README, numbers, figures and the scripts that made them.
    Before deleting anything a job or service could use, check running processes and jobs (on a cluster, every running and pending job, including paths reached through variables in sourced scripts). Anything you didn't create, or that is shared: list it and ask.
-5. **Stop** the dev servers, browsers and background jobs you started.
-6. **Check:** `~/code/how-i-ai/layout/check-layout.sh --serious` and fix anything it reports for this folder.
-7. **Report** in a few lines: what was kept and where it is backed up, what was deleted (and roughly how much space it freed), what is still open.
+6. **Stop** the dev servers, browsers and background jobs you started.
+7. **Check:** `~/code/how-i-ai/layout/check-layout.sh --serious` and fix anything it reports for this folder.
+8. **Report** in a few lines: what was kept and where it is backed up, what was deleted (and roughly how much space it freed), what is still open.

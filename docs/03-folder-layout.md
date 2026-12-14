@@ -72,6 +72,8 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 
 There are no "keep" or "delete" fields. Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.
 
+A work folder that produces results anyone may need again has a `run.sh` that reproduces them in one command: it runs the scripts, submits the cluster jobs and executes any notebook from start to end, and writes job IDs and the code commit to `logs/`. Notebooks are fine for exploring and for figures; `run.sh` is what makes the folder rerunnable, and agents can run and check it easily.
+
 ## data/
 
 Untouched copies of external data, and results promoted from `work/`.
