@@ -2,7 +2,7 @@
 
 Bunya is UQ's HPC cluster, run by RCC (Research Computing Centre). I haven't used it by hand in weeks: Claude writes, submits and checks my jobs from my work machine, and I approve the Okta login on my phone.
 
-The full guide I give Claude is in this repo: [`bunya/BUNYA.md`](../bunya/BUNYA.md), complete, with placeholders where my own details were. This page is a summary. Copy it, fill it in, and point to it from your `CLAUDE.md`.
+The full guide I give Claude is in this repo: [`bunya/BUNYA.md`](../bunya/BUNYA.md), complete, with placeholders where my own details were. This page is a summary. Copy the guide, fill it in, and point to it from your `CLAUDE.md`.
 
 ## How it works
 
