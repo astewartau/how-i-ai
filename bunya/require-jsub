@@ -7,7 +7,7 @@
 # stderr is shown to Claude as the reason.
 
 # ssh names of the clusters this applies to.
-CLUSTERS=(${JSUB_CLUSTERS:-bunya})
+read -r -a CLUSTERS <<< "${JSUB_CLUSTERS:-bunya}"
 
 cmd=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
 [ -n "$cmd" ] || exit 0
