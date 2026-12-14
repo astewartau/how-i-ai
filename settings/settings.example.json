@@ -19,6 +19,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/code/how-i-ai/bunya/require-jsub",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SessionStart": [

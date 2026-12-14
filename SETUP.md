@@ -105,6 +105,7 @@ If they use Bunya:
 4. Copy `bunya/BUNYA.md` to where they keep private guides, fill in the placeholders (username, Slurm account, project space, `<work machine>`), and add a one-line pointer to it in `CLAUDE.md`.
 5. Do a first login together with the skill: you run `bunya-connect`, tell them the number, they approve it on their phone.
 6. Offer `bunya/bashrc-snippet.sh` for their Bunya `~/.bashrc`.
+6b. Copy `bunya/jsub` to `~/bin/jsub` on Bunya, add the `require-jsub` hook to `~/.claude/settings.json` on the work machine (`settings/settings.example.json`), and link the `submit-job` skill. List any old job folders that still run jobs in `~/.config/jsub/legacy` on Bunya until they are moved.
 7. Survey and reorganise their Bunya space the same way, with Bunya's rules: anything that reads many files (`du`, `find`) runs in a `debug` job, never on the login node; scratch is purged after 90 days idle, so precious data goes to RDM. Ask which RDM collections they use and what each holds, and write that into their private Bunya guide (never into this repo). For the layout check on Bunya, copy `layout/check-layout.sh` to `~/bin/` there and `layout/bunya.conf` to `~/.config/work-layout/default.conf`, and run it in a job as its header shows.
 
 ## Step 8: Notes and guard rails

@@ -16,7 +16,7 @@ jobs:
           shellcheck -x --severity=warning $files
       - name: Python scripts (compile)
         run: |
-          for f in $(grep -lE '^#!.*python' -r layout guards 2>/dev/null); do
+          for f in $(grep -lE '^#!.*python' -r layout guards bunya 2>/dev/null); do
             echo "$f"; python3 -m py_compile "$f"
           done
       - name: Layout tests

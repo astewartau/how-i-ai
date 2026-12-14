@@ -134,4 +134,50 @@ expect "idempotent" "0 README(s) converted" "$("$migrate" --apply "$root" | tail
 [ "$before" = "$(cat "$f")" ] && ok "second run changes nothing" || bad "second run changes nothing"
 grep -q "old-format" <<<"$("$check" "$root")" && bad "no old format left" || ok "no old format left"
 
+
+# jsub: submit only jobs that follow the layout and the cluster rules.
+jsub=$repo/bunya/jsub
+jroot=$tmp/scratch; wf=$jroot/projects/p/work/2026-01-01-run
+mkdir -p "$wf" && printf -- '---\ngoal: test\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\n---\n' > "$wf/README.md"
+good() { cat <<X
+#!/bin/bash
+#SBATCH --account=acct --partition=general --qos=normal
+#SBATCH --cpus-per-task=2 --mem=4G --time=00:10:00
+#SBATCH --output=$wf/logs/%x-%j.out
+export TMPDIR=/scratch/temp/\$SLURM_JOB_ID
+echo hi
+X
+}
+good > "$wf/job.slurm"
+export JSUB_ROOTS=$jroot JSUB_SBATCH="echo Submitted batch job 4242"
+"$jsub" --check "$wf/job.slurm" >/dev/null 2>&1 && ok "jsub accepts a good job" || bad "jsub accepts a good job"
+"$jsub" "$wf/job.slurm" >/dev/null 2>&1
+grep -q "	4242	" "$wf/logs/jobs.tsv" 2>/dev/null && [ -f "$wf/logs/4242.sbatch" ] && ok "jsub records the job" || bad "jsub records the job"
+refuse() { # name script-transform
+    good | sed "$2" > "$wf/bad.slurm"
+    if "$jsub" --check "$wf/bad.slurm" >/dev/null 2>&1; then bad "jsub refuses $1"; else ok "jsub refuses $1"; fi
+}
+refuse "no account" 's/--account=acct //'
+refuse "no time" 's/ --time=00:10:00//'
+refuse "gpu_viz" 's/--partition=general/--partition=gpu_viz/'
+refuse "no TMPDIR" '/TMPDIR/d'
+refuse "TMPDIR in home" 's#TMPDIR=.*#TMPDIR=$HOME/tmp#'
+refuse "log outside the work folder" "s#--output=.*#--output=$jroot/logs/%j.out#"
+refuse "no output" '/--output/d'
+printf 'export TMPDIR=/scratch/temp/$SLURM_JOB_ID\n' > "$wf/common.sh"
+good | sed "s#^export TMPDIR=.*#source $wf/common.sh#" > "$wf/src.slurm"
+"$jsub" --check "$wf/src.slurm" >/dev/null 2>&1 && ok "jsub finds TMPDIR in a sourced file" || bad "jsub finds TMPDIR in a sourced file"
+good > "$jroot/loose.slurm"
+"$jsub" --check "$jroot/loose.slurm" >/dev/null 2>&1 && bad "jsub refuses a script outside a work folder" || ok "jsub refuses a script outside a work folder"
+"$jsub" --check --wrap="echo hi" >/dev/null 2>&1 && bad "jsub refuses --wrap" || ok "jsub refuses --wrap"
+mv "$wf/README.md" "$wf/R"; "$jsub" --check "$wf/job.slurm" >/dev/null 2>&1 && bad "jsub needs a README" || ok "jsub needs a README"; mv "$wf/R" "$wf/README.md"
+(cd "$wf" && "$jsub" --check --output=logs/x-%j.out job.slurm >/dev/null 2>&1) && ok "jsub accepts a relative logs/ path from the work folder" || bad "jsub accepts a relative logs/ path from the work folder"
+
+# require-jsub hook: blocks direct sbatch on the cluster only.
+hook=$repo/bunya/require-jsub
+h() { python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$1" | "$hook" 2>/dev/null; echo $?; }
+expect "hook blocks ssh bunya sbatch" 2 "$(h "ssh -o BatchMode=yes bunya 'cd x && sbatch job.slurm'")"
+expect "hook allows jsub" 0 "$(h "ssh -o BatchMode=yes bunya '~/bin/jsub job.slurm'")"
+expect "hook ignores other commands" 0 "$(h "grep -rn sbatch .")"
+
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

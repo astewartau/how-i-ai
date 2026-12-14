@@ -28,6 +28,7 @@ Source: RCC's documentation, https://docs.hpc.rcc.uq.edu.au/ (formerly github.co
 
 ## Jobs
 
+- **Submit every job with `~/bin/jsub <script>`** (from this repo's `bunya/jsub`; copy it to `~/bin/` on Bunya). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On `<work machine>` a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub. The `submit-job` skill has the steps. Scripts in older folders that predate the layout can be allowed for now in `~/.config/jsub/legacy` (one path prefix per line), until they are moved.
 - Every job states all its resources: `--account=<account> --partition --qos --cpus-per-task --mem --time`. Default walltime is 30 min; maximum 14 days on `general`, 7 days on GPU partitions. GPUs default to zero.
 - QoS (checked 2026-11-16): `normal` (CPU only, 1536 CPUs per user), `debug` (1 h, 2 running / 20 submitted), `short` (12 h, 2 running / 20 submitted), `gpu` (1 week, 4 GPUs, at most 4 H100s, 4 running / 100 submitted). There is no `mig` or `sxm` QoS any more. Arrays: at most 1000 tasks; throttle with `%n`. A group CPU quota can make big arrays queue. Check current limits in RCC's documentation.
 - Fair share charges what you request, not what you use. Size requests from a test run (`seff <id>`, `jobstats <id>`). Past 15M billing minutes, jobs stop with `AssocGrpBillingMinutes`; check usage with `sshare` (usage has a 28-day half-life).
@@ -121,7 +122,7 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 
 1. Copy the scripts: `scp check-layout.sh migrate-readmes bunya:bin/`.
 2. Copy `layout/bunya.conf` to `~/.config/work-layout/default.conf` on Bunya. The check runs on a compute node, whose name changes from job to job, so it reads `default.conf`.
-3. Run it only in a job (it refuses to run outside Slurm): `sbatch --account=<account> --partition=general --qos=debug --cpus-per-task=1 --mem=2G --time=00:30:00 --output="$SCR/logs/%x-%j.out" --wrap "$HOME/bin/check-layout.sh"`.
+3. Run it only in a job (it refuses to run outside Slurm). Keep one long-lived work folder for the checks, `$SCR/projects/admin/work/YYYY-MM-DD-layout-checks/`, with a README and a `check.slurm` made from the job template (`--qos=debug`, 1 CPU, 2G, 30 min, `--output` into its `logs/`, running `$HOME/bin/check-layout.sh`), and submit it with `~/bin/jsub`.
 
 READMEs written before the front matter (`Key: value` lines under the title, with `RDM:` for the backup) are still read, and reported as `old-format`. Convert them with `migrate-readmes --apply $SCR $PROJ`, also in a debug job. Without `--apply` it only lists what it would change.
 
@@ -135,7 +136,7 @@ READMEs written before the front matter (`Key: value` lines under the title, wit
 | One piece of work | `projects/<p>/work/YYYY-MM-DD-slug/`; no project: `projects/admin/work/` | |
 | Caches | `$SCR/cache/{apptainer,apptainer-tmp,pip,uv,huggingface,conda-pkgs,xdg,npm,pw-browsers}` | Set by the env vars in `bashrc-snippet.sh`. Safe to delete any time. |
 | Python envs | one per project, built with uv from a lock file in the project's repo: `$SCR/projects/<p>/env` (big: `$PROJ/projects/<p>/env`) | Rebuildable after a purge, so scratch is fine. |
-| Job logs | `<work dir>/logs/%x-%j.out`; ad-hoc jobs `$SCR/logs/YYYY-MM/` | Never `--output` into a repo, into home or into RDM. |
+| Job logs | `<work dir>/logs/%x-%j.out`, always in the work folder the job belongs to; one-off jobs get a work folder under `projects/admin/work/` | Never `--output` into a repo, into home or into RDM. |
 | Temp | in jobs `/scratch/temp/$SLURM_JOB_ID` (Slurm's `$TMPDIR`); on the login node `$SCR/tmp` | Never `~/tmp`. |
 | Finished / precious | a new `data/` folder, then RDM: one dated folder per item with README, CONTENTS.txt, SHA256SUMS and the archives (see Storage) | Copy out of scratch before 90 days idle. Stage tars in `$SCR/outbox/`. |
 

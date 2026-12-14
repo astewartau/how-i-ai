@@ -30,7 +30,7 @@ On top of that, optional and independent of the above:
 | [`docs/`](docs/) | The reasoning and details behind each part |
 | [`templates/`](templates/) | `CLAUDE.md` templates, README templates, a notes-vault conventions file, skills |
 | [`layout/`](layout/) | A read-only layout check script, its configs, and a converter for old-format READMEs |
-| [`bunya/`](bunya/) | Working with UQ's Bunya cluster through Claude: login helper, RCC rules, job template, environment settings |
+| [`bunya/`](bunya/) | Working with UQ's Bunya cluster through Claude: login helper, RCC rules, job template, `jsub` (checks and records every job), environment settings |
 | [`remote/`](remote/) | Running Claude Remote Control as an always-on service |
 | [`settings/`](settings/) | Claude Code settings, a hook that refuses commands that must never run, and a Tailscale policy example |
 | [`guards/`](guards/) | Memory and disk guards for a machine running many sessions: health check, cleanup, leftover-process reaper, build queue |

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# require-jsub: a Claude Code PreToolUse hook for Bash. It refuses commands that
+# submit cluster jobs with sbatch directly, so every job goes through jsub, which
+# checks the job against the layout and the cluster rules first.
+# Wire it up in ~/.claude/settings.json (see settings/settings.example.json).
+# Claude Code passes the tool call as JSON on stdin; exit 2 blocks the command and
+# stderr is shown to Claude as the reason.
+
+# ssh names of the clusters this applies to.
+CLUSTERS=(${JSUB_CLUSTERS:-bunya})
+
+cmd=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
+[ -n "$cmd" ] || exit 0
+
+on_cluster=0
+for c in "${CLUSTERS[@]}"; do
+  [[ $cmd =~ (^|[^[:alnum:]_.-])(ssh|srun|sbatch)([^;|&]*)[[:space:]]$c([[:space:]:\'\"]|$) || $cmd == *"ssh"*" $c "* || $cmd == *"ssh"*" $c" ]] && on_cluster=1
+done
+[ $on_cluster = 1 ] || exit 0
+
+# sbatch as a command word (not inside a word like jsub's own name or a path to a .sbatch copy).
+if [[ $cmd =~ (^|[[:space:]\'\"\;\&\|\(\`])sbatch([[:space:]]|$) ]]; then
+  echo "require-jsub: submit cluster jobs with ~/bin/jsub <script> instead of sbatch. jsub checks that the script is in a dated work folder with a README, states every resource, logs to that folder's logs/ and sets TMPDIR, then calls sbatch and records the job. See the submit-job skill." >&2
+  exit 2
+fi
+exit 0

@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""jsub: submit a Slurm job only if it follows the layout and the cluster rules.
+
+    jsub [sbatch options] <script> [script args]   check, then submit with sbatch
+    jsub --check [sbatch options] <script>         check only
+
+The script must live in a dated work folder, <root>/projects/<project>/work/YYYY-MM-DD-slug/,
+which has a README.md. The job (its #SBATCH lines plus the options given here) must:
+  - state --account, --partition, --qos, CPUs (--cpus-per-task, --cpus-per-gpu or --ntasks),
+    memory (--mem, --mem-per-cpu or --mem-per-gpu) and --time;
+  - not use the gpu_viz partition or the viz QoS;
+  - send --output (and --error, if given) into that work folder's logs/ (created if missing);
+  - not run in or write its log to /home or /QRISdata;
+  - set TMPDIR to the job's own space, /scratch/temp/$SLURM_JOB_ID (in the script or a file it sources).
+--wrap is refused: write the command into a script in the work folder.
+
+After a successful submission it appends a line to logs/jobs.tsv (time, job ID, script,
+sha256 of the script, arguments) and keeps a copy of the script as logs/<jobid>.sbatch.
+
+Settings (environment): JSUB_ROOTS, the folders work folders may be under (default
+/scratch/); JSUB_SBATCH, the sbatch command. Scripts in older folders that predate the
+layout can be allowed for now by listing a path prefix per line in ~/.config/jsub/legacy;
+only the resource, partition, TMPDIR and home/RDM rules apply to them.
+"""
+import hashlib, os, re, shlex, shutil, subprocess, sys, time
+from pathlib import Path
+
+SHORT = {"-A": "account", "-p": "partition", "-q": "qos", "-t": "time", "-c": "cpus-per-task",
+         "-o": "output", "-e": "error", "-D": "chdir", "-J": "job-name", "-a": "array",
+         "-d": "dependency", "-n": "ntasks", "-N": "nodes", "-G": "gpus", "-C": "constraint",
+         "-w": "nodelist", "-x": "exclude", "-M": "clusters", "-L": "licenses", "-b": "begin"}
+NO_ARG = {"--parsable", "--hold", "--test-only", "--exclusive", "--requeue", "--no-requeue",
+          "--wait", "--quiet", "--verbose", "--overcommit", "--contiguous", "-H", "-W", "-Q", "-v",
+          "-O", "-s", "--oversubscribe", "--spread-job", "--use-min-nodes", "--ignore-pbs"}
+WORK = re.compile(r"^(?P<work>.*/projects/[^/]+/work/\d{4}-\d{2}-\d{2}-[^/]+)(/|$)")
+
+
+def parse(tokens, stop_at_positional):
+    """Options from sbatch-style tokens -> ({name: value}, index of the first positional)."""
+    opts, i = {}, 0
+    while i < len(tokens):
+        t = tokens[i]
+        if t == "--":
+            return opts, i + 1
+        if t.startswith("--"):
+            if "=" in t:
+                k, v = t[2:].split("=", 1)
+            elif t in NO_ARG or i + 1 >= len(tokens):
+                k, v = t[2:], ""
+            else:
+                k, v = t[2:], tokens[i + 1]
+                i += 1
+        elif t.startswith("-") and len(t) > 1:
+            flag = t[:2]
+            if flag in NO_ARG:
+                k, v = flag, ""
+            else:
+                k = SHORT.get(flag, flag)
+                if len(t) > 2:
+                    v = t[2:].lstrip("=")
+                elif i + 1 < len(tokens):
+                    v = tokens[i + 1]
+                    i += 1
+                else:
+                    v = ""
+        else:
+            if stop_at_positional:
+                return opts, i
+            i += 1
+            continue
+        opts[k] = v
+        i += 1
+    return opts, i
+
+
+def sbatch_lines(text):
+    """#SBATCH options from the top of a script (sbatch stops at the first command)."""
+    tokens = []
+    for line in text.splitlines()[1:]:
+        s = line.strip()
+        if s.startswith("#SBATCH"):
+            tokens += shlex.split(s[len("#SBATCH"):].split(" #", 1)[0])
+        elif s and not s.startswith("#"):
+            break
+    return parse(tokens, False)[0]
+
+
+def main():
+    argv = sys.argv[1:]
+    check_only = bool(argv) and argv[0] == "--check"
+    if check_only:
+        argv = argv[1:]
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        sys.exit(0 if argv else 2)
+    cli, pos = parse(argv, True)
+    if "wrap" in cli:
+        sys.exit("jsub: refused: --wrap. Write the command into a script in the work folder and submit that.")
+    if pos >= len(argv):
+        sys.exit("jsub: no job script given")
+    script = Path(argv[pos])
+    if not script.is_file():
+        sys.exit(f"jsub: no such script: {script}")
+    real = script.resolve()
+    text = real.read_text(errors="replace")
+    opts = {**sbatch_lines(text), **cli}
+
+    problems = []
+    roots = [r for r in os.environ.get("JSUB_ROOTS", "/scratch/").split(":") if r]
+    legacy_file = Path.home() / ".config/jsub/legacy"
+    legacy = [l.strip() for l in legacy_file.read_text().splitlines()
+              if l.strip() and not l.startswith("#")] if legacy_file.exists() else []
+    m = WORK.match(str(real))
+    work = Path(m.group("work")) if m and any(str(real).startswith(r) for r in roots) else None
+    is_legacy = work is None and any(str(real).startswith(p) for p in legacy)
+    if work is None and not is_legacy:
+        problems.append(f"the script is not in a dated work folder (<root>/projects/<project>/work/YYYY-MM-DD-slug/): {real}. "
+                        "Put it in the work folder for this piece of work (new-work skill); one-off jobs go in projects/admin/work/.")
+    elif work is not None and not (work / "README.md").is_file():
+        problems.append(f"{work} has no README.md: write it first (templates/work-README.md).")
+
+    need = [("account", ["account"]), ("partition", ["partition"]), ("qos", ["qos"]), ("time", ["time"]),
+            ("CPUs", ["cpus-per-task", "cpus-per-gpu", "ntasks"]), ("memory", ["mem", "mem-per-cpu", "mem-per-gpu"])]
+    for label, keys in need:
+        if not any(opts.get(k) for k in keys):
+            problems.append(f"no {label}: add #SBATCH --{keys[0]}=... (every job states account, partition, qos, CPUs, memory and time).")
+    if any(p.strip() == "gpu_viz" for p in opts.get("partition", "").split(",")):
+        problems.append("partition gpu_viz is for onBunya desktops only: use gpu_cuda (or gpu_sxm with CUDA >= 12.2).")
+    if opts.get("qos", "").strip() == "viz":
+        problems.append("QoS viz is for onBunya desktops only: use gpu, debug or short.")
+
+    submit_dir = Path(opts["chdir"]).expanduser() if opts.get("chdir") else Path.cwd()
+    for bad in ("/home", "/QRISdata"):
+        if str(submit_dir.resolve()).startswith(bad) and opts.get("chdir"):
+            problems.append(f"--chdir is under {bad}: jobs run on scratch.")
+    user = os.environ.get("USER", "")
+    for key in ("output", "error"):
+        val = opts.get(key)
+        if key == "output" and not val:
+            problems.append("no --output: add #SBATCH --output=<work folder>/logs/%x-%j.out (absolute path).")
+            continue
+        if not val:
+            continue
+        d = os.path.dirname(val.replace("%u", user))
+        if "%" in d:
+            problems.append(f"--{key} folder contains a % pattern ({d}): keep patterns in the file name only.")
+            continue
+        logdir = (submit_dir / d).resolve() if not os.path.isabs(d) else Path(d).resolve()
+        if str(logdir).startswith(("/home", "/QRISdata")):
+            problems.append(f"--{key} goes to {logdir}: job logs go in the work folder's logs/, never home or RDM.")
+        elif work is not None and not (logdir == work / "logs" or str(logdir).startswith(str(work / "logs") + "/")):
+            problems.append(f"--{key} goes to {logdir}: it must be {work}/logs/ (relative paths count from {submit_dir}).")
+        elif work is not None and not check_only:
+            logdir.mkdir(parents=True, exist_ok=True)
+
+    # TMPDIR may be set in a file the script sources (two levels deep).
+    seen, todo, body = set(), [(real, text, 0)], ""
+    while todo:
+        path, t, depth = todo.pop()
+        body += t + "\n"
+        if depth >= 2:
+            continue
+        for src in re.findall(r"^\s*(?:source|\.)\s+([^\s;&|]+)", t, re.M):
+            q = Path(os.path.expandvars(os.path.expanduser(src.strip("\"'"))))
+            q = q if q.is_absolute() else path.parent / q
+            if q.is_file() and q not in seen:
+                seen.add(q)
+                todo.append((q, q.read_text(errors="replace"), depth + 1))
+    tmp = re.findall(r"^\s*(?:export\s+)?TMPDIR=(\S+)", body, re.M)
+    if not tmp:
+        problems.append("TMPDIR is not set: add `export TMPDIR=/scratch/temp/$SLURM_JOB_ID` near the top of the script.")
+    elif not any("/scratch/temp" in t for t in tmp) or any(t.strip("\"'").startswith(("/home", "~", "$HOME")) for t in tmp):
+        problems.append(f"TMPDIR is set to {tmp[0]}: use /scratch/temp/$SLURM_JOB_ID (the job's own space, never home).")
+
+    if problems:
+        print(f"jsub: refused {real}, {len(problems)} problem(s):", file=sys.stderr)
+        for p in problems:
+            print(f"  - {p}", file=sys.stderr)
+        sys.exit(3)
+    if is_legacy:
+        print(f"jsub: {real} is in a legacy folder ({legacy_file}); move it into a work folder when you can.", file=sys.stderr)
+    if check_only:
+        print(f"jsub: ok {real}")
+        return
+
+    cmd = shlex.split(os.environ.get("JSUB_SBATCH", "sbatch")) + argv
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    sys.stderr.write(r.stderr)
+    m = re.search(r"(?:Submitted batch job |^)(\d+)", r.stdout.strip(), re.M)
+    if r.returncode == 0 and m and work is not None:
+        jobid = m.group(1)
+        logs = work / "logs"
+        logs.mkdir(exist_ok=True)
+        sha = hashlib.sha256(real.read_bytes()).hexdigest()[:16]
+        with open(logs / "jobs.tsv", "a") as f:
+            f.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S"), jobid, str(real), sha, shlex.join(argv)]) + "\n")
+        shutil.copy2(real, logs / f"{jobid}.sbatch")
+    sys.exit(r.returncode)
+
+
+if __name__ == "__main__":
+    main()

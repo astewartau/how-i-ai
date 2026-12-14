@@ -1,9 +1,9 @@
 #!/bin/bash
 # One job in a work folder on scratch: /scratch/user/$USER/projects/<project>/work/YYYY-MM-DD-slug/
 # State every resource. Size them from a test run (seff <jobid>).
-# Slurm does not create the log folder, and a job whose log can't be opened fails
-# without a trace. Create logs/ first, then submit:
-#   mkdir -p /scratch/user/$USER/projects/<project>/work/<YYYY-MM-DD-slug>/logs && sbatch job.slurm
+# Submit it with jsub, which checks it against the rules, creates logs/ and records the job:
+#   ~/bin/jsub /scratch/user/$USER/projects/<project>/work/<YYYY-MM-DD-slug>/job.slurm
+# (Slurm itself does not create the log folder: a job whose log can't be opened fails without a trace.)
 #SBATCH --job-name=<name>
 #SBATCH --account=<your Slurm account>
 #SBATCH --partition=general

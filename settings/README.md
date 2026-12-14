@@ -12,8 +12,9 @@ Deny rules in `settings.json` (the `permissions.deny` list) are worth having as 
 
 | File | What it is |
 |---|---|
-| `settings.example.json` | Deny rules, the `guard-commands` hook on every Bash command, and a SessionStart hook that runs `guards/vm-health --hook` (memory, disk, open sessions, and the layout check's serious count) |
+| `settings.example.json` | Deny rules, the `guard-commands` and `require-jsub` hooks on every Bash command, and a SessionStart hook that runs `guards/vm-health --hook` (memory, disk, open sessions, and the layout check's serious count) |
 | `guard-commands` | The PreToolUse hook. Set the synced folders, the secrets file and the blocked hosts at the top |
+| `../bunya/require-jsub` | A second PreToolUse hook, for cluster users: blocks `sbatch` sent over ssh, so every job goes through `jsub`, which checks it first |
 | `tailscale-acl.example.hujson` | A minimal Tailscale policy: `tag:work` machines cannot reach `tag:personal` ones |
 
 Merge what you need into `~/.claude/settings.json`; don't replace the file. Claude Code's documentation lists the full permission and hook syntax. Test the hook after installing it: ask Claude to run `ls ~/onedrive` (allowed) and `rm -r ~/onedrive/test` (refused).
