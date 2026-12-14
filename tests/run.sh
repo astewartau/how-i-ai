@@ -137,7 +137,7 @@ grep -q "old-format" <<<"$("$check" "$root")" && bad "no old format left" || ok 
 
 # Outbox items, dated legacy items, a pending backup and a cluster home.
 r2=$tmp/scr; h2=$tmp/home
-mkdir -p "$h2/oldenv" "$r2/projects/p/work/2026-01-01-pend" "$r2/outbox/2026-01-01-unlabelled" "$r2/outbox/2026-01-02-labelled" "$r2/old" "$r2/older" "$h2/code" "$h2/stray" "$h2/.git"
+mkdir -p "$h2/oldenv" "$r2/old/stuff" "$r2/projects/p/work/2026-01-01-pend" "$r2/outbox/2026-01-01-unlabelled" "$r2/outbox/2026-01-02-labelled" "$r2/old" "$r2/older" "$h2/code" "$h2/stray" "$h2/.git"
 printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r2/projects/p/README.md"
 printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\nbackup: pending: RDM\n---\n' > "$r2/projects/p/work/2026-01-01-pend/README.md"
 printf -- '---\nwhat: a tar\ndestination: RDM\nstatus: waiting\nupdated: 2026-01-02\n---\n' > "$r2/outbox/2026-01-02-labelled/README.md"
@@ -157,6 +157,7 @@ grep -q "labelled	" <<<"$(grep -v unlabelled <<<"$out2")" && bad "labelled outbo
 grep -q "^minor	loose-outbox	.*loose.tar" <<<"$out2" && ok "loose file in outbox" || bad "loose file in outbox"
 grep -q "^minor	legacy-top	.*/old	until 2999-01-01" <<<"$out2" && ok "legacy item before its date" || bad "legacy item before its date"
 grep -q "^minor	legacy-expired	.*/older	" <<<"$out2" && ok "legacy item past its date" || bad "legacy item past its date"
+grep -q "^minor	legacy-item	.*/old/stuff	inside exception old" <<<"$out2" && ok "items inside an exception are listed" || bad "items inside an exception are listed"
 grep -q "^minor	loose-home	.*/stray" <<<"$out2" && ok "loose item in home" || bad "loose item in home"
 grep -q "loose-home	.*/code" <<<"$out2" && bad "allowed item in home" || ok "allowed item in home"
 grep -q "^minor	legacy-top	.*/home/oldenv	until" <<<"$out2" && ok "dated exception in home" || bad "dated exception in home"

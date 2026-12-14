@@ -97,7 +97,7 @@ Untouched copies of external data, and results promoted from `work/`.
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
 - **serious**: a folder with no README, private data that others can read, a `data/` folder that is writable, consequential work marked done with no backup, a missing root;
-- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, loose items at the top, leftover links, exceptions past their date, items in a cluster home that don't belong there.
+- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, loose items at the top, leftover links, exceptions past their date and every item inside an exception folder, items in a cluster home that don't belong there.
 
 An outbox item with no README is serious, like any other folder. `backup: pending: <where>` labels work that waits on the outbox, but it still counts as no backup.
 

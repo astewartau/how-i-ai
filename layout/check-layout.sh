@@ -22,6 +22,8 @@
 #   TOP_LEGACY       allowed for now, reported as legacy-top. Each entry is a name
 #                    or name:YYYY-MM-DD, the date it should be gone by; after that
 #                    date it is reported as legacy-expired. Links can be listed too.
+#                    Everything inside a legacy folder is listed as legacy-item, so
+#                    an exception can't hide what piles up in it.
 #   PROJECT_ALLOWED  what may sit in projects/<p>/
 #   HOME_ROOT        optional: a home folder to check too (a cluster home, say).
 #   HOME_ALLOWED     what may sit at the top of HOME_ROOT (dotfiles are not checked);
@@ -216,6 +218,12 @@ for root in "${ROOTS[@]}"; do
             if [ "$until" = - ]; then report legacy-top "$item" "being emptied (no date)"
             elif [[ $until < $today ]]; then report legacy-expired "$item" "was to be gone by $until"
             else report legacy-top "$item" "until $until"; fi
+            if [ -d "$item" ] && [ ! -L "$item" ]; then
+                for sub in "$item"/* "$item"/.[!.]*; do
+                    { [ -e "$sub" ] || [ -L "$sub" ]; } && [ "$(basename "$sub")" != README.md ] &&
+                        report legacy-item "$sub" "inside exception $b"
+                done
+            fi
         elif [ -L "$item" ]; then
             if [ -e "$item" ]; then report link-top "$item" "-> $(readlink "$item")"
             else report dangling-link "$item" "-> $(readlink "$item")"; fi
