@@ -54,12 +54,22 @@ def convert(text, kind):
         title, i = [lines[0]], 1
     while i < len(lines) and not lines[i].strip():
         i += 1
+    # The header runs to the first blank line. A line that doesn't start a field continues
+    # the one before it (old fields sometimes ran over several lines).
     fields, start = [], i
-    while i < len(lines) and (m := KEY.match(lines[i])):
-        fields.append((m.group(1).strip().lower().replace(" ", "-"), m.group(2).strip()))
+    while i < len(lines) and lines[i].strip():
+        if m := KEY.match(lines[i]):
+            fields.append((m.group(1).strip().lower().replace(" ", "-"), m.group(2).strip()))
+        elif fields:
+            k, v = fields[-1]
+            fields[-1] = (k, (v + " " + lines[i].strip()).strip())
+        else:
+            break
         i += 1
     if not any(k in ("goal", "what", "purpose") for k, _ in fields) or i == start:
         return None
+    while i < len(lines) and not lines[i].strip():
+        i += 1
     body = lines[i:]
 
     f, extra, notes = {}, [], []

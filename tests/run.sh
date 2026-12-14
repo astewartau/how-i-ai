@@ -39,6 +39,7 @@ cat > "$root/projects/open/work/2026-01-01-old/README.md" <<'X'
 # 2026-01-01-old
 
 Goal: an old analysis
+  whose goal ran over two lines
 Inputs: <to check>
 Code: scripts here
 Status: finished 2026-01-03: merged
@@ -126,6 +127,8 @@ grep -qx "kind: throwaway" "$f" && ok "kind cleaned" || bad "kind cleaned"
 grep -q "^keep:\|^delete:" "$f" && bad "keep/delete dropped" || ok "keep/delete dropped"
 grep -q "^Keep (from the old README): figures" "$f" && ok "real keep value kept as text" || bad "real keep value kept as text"
 grep -q "Notes below the fields." "$f" && ok "body kept" || bad "body kept"
+grep -qx "goal: an old analysis whose goal ran over two lines" "$f" && ok "multi-line field joined" || bad "multi-line field joined"
+grep -qx "code: scripts here" "$f" && ok "fields after a multi-line one kept" || bad "fields after a multi-line one kept"
 before=$(cat "$f")
 expect "idempotent" "0 README(s) converted" "$("$migrate" --apply "$root" | tail -1)"
 [ "$before" = "$(cat "$f")" ] && ok "second run changes nothing" || bad "second run changes nothing"
