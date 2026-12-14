@@ -13,6 +13,7 @@ Every kind of thing has one documented place, the same on every machine and on B
 | One-offs, admin | `~/work/projects/admin/work/YYYY-MM-DD-slug/` | Tidy-ups, audits, support cases. |
 | Documents | OneDrive, in a documented folder structure | Papers, grants, talks, PDFs, reviews. For example `research/{grants,presentations,projects,reference}`, `teaching/`, `supervision/`. |
 | Notes, to-do | OneDrive `notes/` (an Obsidian vault) | See [Notes vault](07-notes-vault.md). |
+| Waiting to be backed up | `~/work/outbox/YYYY-MM-DD-slug/` (on Bunya `$SCR/outbox/`) | Copies waiting for RDM or another backup that isn't available yet. README required: what, where it goes, what it waits on. Emptied once the copy is verified. |
 | Temporary | `~/work/scratch-large/` or the cluster's temp space | May be deleted any time. |
 
 On Bunya the same shape lives under scratch: `$SCR/projects/<project>/{data,work,env}`. See [Bunya](04-bunya.md).
@@ -96,7 +97,11 @@ Untouched copies of external data, and results promoted from `work/`.
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
 - **serious**: a folder with no README, private data that others can read, a `data/` folder that is writable, consequential work marked done with no backup, a missing root;
-- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, loose items at the top, leftover links.
+- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, loose items at the top, leftover links, exceptions past their date, items in a cluster home that don't belong there.
+
+An outbox item with no README is serious, like any other folder. `backup: pending: <where>` labels work that waits on the outbox, but it still counts as no backup.
+
+Exceptions (an old top-level folder or link kept while scripts still use it) go in the config's `TOP_LEGACY` as `name:YYYY-MM-DD`, the date by which it should be gone, with an owner in your notes. Without a date, an exception never gets cleared.
 
 `check-layout.sh --serious` lists only the serious ones, and `--count` prints just their number. I show that number in the session-start health line (`guards/vm-health --hook`), so serious problems get noticed. Minor ones get fixed in batches during a weekly tidy-up (`tidy-check` skill).
 

@@ -135,6 +135,33 @@ expect "idempotent" "0 README(s) converted" "$("$migrate" --apply "$root" | tail
 grep -q "old-format" <<<"$("$check" "$root")" && bad "no old format left" || ok "no old format left"
 
 
+# Outbox items, dated legacy items, a pending backup and a cluster home.
+r2=$tmp/scr; h2=$tmp/home
+mkdir -p "$r2/projects/p/work/2026-01-01-pend" "$r2/outbox/2026-01-01-unlabelled" "$r2/outbox/2026-01-02-labelled" "$r2/old" "$r2/older" "$h2/code" "$h2/stray" "$h2/.git"
+printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r2/projects/p/README.md"
+printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\nbackup: pending: RDM\n---\n' > "$r2/projects/p/work/2026-01-01-pend/README.md"
+printf -- '---\nwhat: a tar\ndestination: RDM\nstatus: waiting\nupdated: 2026-01-02\n---\n' > "$r2/outbox/2026-01-02-labelled/README.md"
+touch "$r2/outbox/loose.tar"
+cat > "$tmp/c2.conf" <<X
+ROOTS=("$r2")
+TOP_ALLOWED="projects outbox"
+TOP_LEGACY="old:2999-01-01 older:2000-01-01"
+HOME_ROOT="$h2"
+HOME_ALLOWED="code"
+X
+out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
+expect "outbox + pending serious count" 2 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
+grep -q "^serious	no-backup	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "pending backup is still no-backup" || bad "pending backup is still no-backup"
+grep -q "^serious	no-readme	.*2026-01-01-unlabelled	outbox" <<<"$out2" && ok "unlabelled outbox item is serious" || bad "unlabelled outbox item is serious"
+grep -q "labelled	" <<<"$(grep -v unlabelled <<<"$out2")" && bad "labelled outbox item passes" || ok "labelled outbox item passes"
+grep -q "^minor	loose-outbox	.*loose.tar" <<<"$out2" && ok "loose file in outbox" || bad "loose file in outbox"
+grep -q "^minor	legacy-top	.*/old	until 2999-01-01" <<<"$out2" && ok "legacy item before its date" || bad "legacy item before its date"
+grep -q "^minor	legacy-expired	.*/older	" <<<"$out2" && ok "legacy item past its date" || bad "legacy item past its date"
+grep -q "^minor	loose-home	.*/stray" <<<"$out2" && ok "loose item in home" || bad "loose item in home"
+grep -q "loose-home	.*/code" <<<"$out2" && bad "allowed item in home" || ok "allowed item in home"
+grep -q "^minor	home-git	" <<<"$out2" && ok "git repo at home" || bad "git repo at home"
+
+
 # jsub: submit only jobs that follow the layout and the cluster rules.
 jsub=$repo/bunya/jsub
 jroot=$tmp/scratch; wf=$jroot/projects/p/work/2026-01-01-run

@@ -55,7 +55,7 @@ Check quotas with `rquota`.
 
 | Path | Quota | Use |
 |---|---|---|
-| `/home/<username>` | 50 GB, 1M files | Code, config, notes. Not purged, not backed up. Caches and temp do not belong here. |
+| `/home/<username>` | 50 GB, 1M files | Code, config, small scripts. Not purged, not backed up. Caches, temp, envs and notes do not belong here. |
 | `/scratch/user/<username>` (`$SCR`) | soft limit set per user (RCC can raise it on request), 3M files | Working data: `projects/`, `cache/`, `logs/`, `tmp/`, `outbox/`. Over the soft quota for two weeks blocks writes (`mmlsquota -u $USER --block-size=auto scratch:user`). |
 | `/scratch/project/<project-space>` (`$PROJ`) | per project | Larger shared project space, laid out the same way under `projects/`. |
 | `/QRISdata/Qxxxx` | per collection (1M files, hard limit at +10%) | RDM, long-term. Anything precious goes here. |
@@ -140,7 +140,11 @@ READMEs written before the front matter (`Key: value` lines under the title, wit
 | Temp | in jobs `/scratch/temp/$SLURM_JOB_ID` (Slurm's `$TMPDIR`); on the login node `$SCR/tmp` | Never `~/tmp`. |
 | Finished / precious | a new `data/` folder, then RDM: one dated folder per item with README, CONTENTS.txt, SHA256SUMS and the archives (see Storage) | Copy out of scratch before 90 days idle. Stage tars in `$SCR/outbox/`. |
 
-Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only `projects/`, `cache/`, `logs/`, `tmp/`, `outbox/` and `README.md`. The top of `$PROJ` holds only `projects/` and `README.md`.
+Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only `projects/`, `cache/`, `logs/`, `tmp/`, `outbox/` and `README.md`. The top of `$PROJ` holds only `projects/` and `README.md`. Home holds only `code/` (repos, flat), `bin/` (your scripts), `archive/` (read-only history), `README.md`, links to `$SCR`, `$PROJ` and RDM, and what RCC's tools make (`Desktop/` and `ondemand/` from Open OnDemand). Notes go in the project's READMEs or your notes vault, envs in `projects/<p>/env`. No git repository at the top of home: every folder under it would count as inside that repo.
+
+**Outbox:** anything that should go to RDM but can't yet (RDM is down, the collection isn't approved yet) waits in `$SCR/outbox/` as a dated folder with a README (`what`, `destination`, `status: waiting`, `updated`, and what it waits on). Results that stay in their work folder until then get `backup: pending: <destination>` in their README, which the layout check still counts as no backup. Empty the outbox once each RDM copy is verified.
+
+**Exceptions** (old top-level names kept while scripts still use them, old envs): list each with an owner and a date by which it should be gone, in your private notes and as `name:YYYY-MM-DD` in the check's `TOP_LEGACY`. The check reports one that is past its date, and the weekly tidy-up removes it or sets a new date.
 
 **Environment variables** (`~/.bashrc`; `bashrc-snippet.sh` has them): `SCR`, `PROJ`; `TMPDIR=/scratch/temp/$SLURM_JOB_ID` (and `APPTAINER_TMPDIR=$TMPDIR`) when that folder exists, else `TMPDIR=$SCR/tmp` and `APPTAINER_TMPDIR=$SCR/cache/apptainer-tmp`; `APPTAINER_CACHEDIR`, `PIP_CACHE_DIR`, `UV_CACHE_DIR`, `HF_HOME`, `CONDA_PKGS_DIRS`, `XDG_CACHE_HOME`, `npm_config_cache` and `PLAYWRIGHT_BROWSERS_PATH`, all under `$SCR/cache/`. API tokens live in `~/.secrets.env` (mode 600), sourced at the end of `~/.bashrc`, never in `~/.bashrc` itself. Job scripts read these variables instead of hard-coding paths.
 

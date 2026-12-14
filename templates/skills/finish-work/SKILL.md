@@ -12,8 +12,9 @@ Work in the piece's folder, `~/work/projects/<project>/work/YYYY-MM-DD-slug/` (o
    - copy them to a new `projects/<project>/data/YYYY-MM-DD-slug/` with a README from `~/code/how-i-ai/templates/data-README.md` (`source:` is this work folder + repo@commit), then `chmod -R a-w` it;
    - back it up (RDM: a dated folder with `README.md` and `CONTENTS.txt` beside the archives, chunked per subject or one archive under ~10 GB, and `SHA256SUMS`; or a OneDrive folder, or a GitHub repo) and verify the copy;
    - write where in `backup:` in both READMEs.
+   - If the backup can't be made yet (RDM down, say), stage the copy in the outbox (`~/work/outbox/YYYY-MM-DD-slug/` or `$SCR/outbox/`) with a README (`what`, `destination`, `status: waiting`, `updated`, what it waits on), and write `backup: pending: <destination>, staged in <outbox path>`. The check keeps counting it as no backup until it's done.
 3. **Rerun script.** If the work produced results anyone may need again (always for consequential work), check there is a `run.sh` that reproduces them from the inputs in one command: running the scripts, submitting the cluster jobs, and executing any notebook from start to end (`jupyter nbconvert --execute`). It writes job IDs and the code commit to `logs/`. Write it if it's missing, and name it in the README's `run:`.
-4. **README.** Set `status: done` (or `abandoned`), `updated:` today (check `date`), and add a few lines of text: what was found, where the figures and numbers are, what is left.
+4. **README.** Set `status: done` (or `abandoned`), `updated:` today (check `date`), and add a few lines of text: what was found, where the figures and numbers are, what is left. If the folder is private, check it is still owner-only (`chmod -R go-rwx`).
 5. **Delete what is no longer needed**, made for this work only:
    - temporary files, caches, logs nobody will read, build outputs (`cargo clean`), worktrees whose branch is merged or pushed;
    - for throwaway work, the bulk data: keep the README, numbers, figures and the scripts that made them;

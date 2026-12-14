@@ -10,7 +10,8 @@
 #
 # Each finding is one line: SEVERITY<TAB>KIND<TAB>path<TAB>detail.
 #   serious: no-readme, private-open-perms, data-writable, no-backup, no-root
-#   minor:   everything else (blank or placeholder fields, names, loose items, links)
+#   minor:   everything else (blank or placeholder fields, names, loose items, links,
+#            legacy items past their date, items in home that don't belong there)
 # Exit 0 unless the script itself fails.
 #
 # Settings come from a config file: $CHECK_LAYOUT_CONF if set, otherwise the first of
@@ -18,15 +19,25 @@
 # (or $CHECK_LAYOUT_CONF_DIR). Variables (bash):
 #   ROOTS            roots to check, e.g. ("$HOME/work")
 #   TOP_ALLOWED      what may sit at the top of a root
-#   TOP_LEGACY       allowed for now, reported as legacy-top (being emptied)
+#   TOP_LEGACY       allowed for now, reported as legacy-top. Each entry is a name
+#                    or name:YYYY-MM-DD, the date it should be gone by; after that
+#                    date it is reported as legacy-expired. Links can be listed too.
 #   PROJECT_ALLOWED  what may sit in projects/<p>/
+#   HOME_ROOT        optional: a home folder to check too (a cluster home, say).
+#   HOME_ALLOWED     what may sit at the top of HOME_ROOT (dotfiles are not checked);
+#                    anything else is loose-home, and a .git there is home-git
 #   REQUIRE_SLURM    1 on a cluster: refuse to run outside a job
+#
+# An outbox/ at the top of a root holds items waiting to go to their backup (RDM,
+# say). Each item is a folder with a README saying what it is, where it goes and
+# what it waits on (fields: what destination status updated).
 set -u
 
 mode=all
 case "${1:-}" in --serious) mode=serious; shift ;; --count) mode=count; shift ;; esac
 
 ROOTS=(); TOP_ALLOWED="projects README.md"; TOP_LEGACY=""; REQUIRE_SLURM=0
+HOME_ROOT=""; HOME_ALLOWED="README.md"
 PROJECT_ALLOWED="data work env README.md"
 conf=${CHECK_LAYOUT_CONF:-}
 if [ -z "$conf" ]; then
@@ -51,6 +62,7 @@ fi
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status privacy"
+OUTBOX_FIELDS="what destination status updated"
 STATUSES="active waiting parked done abandoned"
 SERIOUS="no-readme private-open-perms data-writable no-backup no-root"
 
@@ -160,8 +172,37 @@ check_work() { # dir project-privacy
     check_private_perms "$d" "${F[privacy]:-$2}"
     status=${F[status]:-}; kind=${F[kind]:-}; backup=${F[backup]:-}
     if [[ ${status,,} =~ ^(done|finished) && ${kind,,} == consequential* ]]; then
-        case "${backup,,}" in ""|none*|"<"*|tbd*|todo*) report no-backup "$d" "done + consequential" ;; esac
+        case "${backup,,}" in
+            ""|none*|"<"*|tbd*|todo*) report no-backup "$d" "done + consequential" ;;
+            pending*) report no-backup "$d" "done + consequential, backup $backup" ;;
+        esac
     fi
+}
+
+today=$(date +%F)
+# legacy_until NAME: print the TOP_LEGACY date for NAME ("-" if it has none);
+# fail if NAME isn't listed.
+legacy_until() {
+    local e
+    for e in $TOP_LEGACY; do
+        [ "${e%%:*}" = "$1" ] || continue
+        if [ "$e" = "${e#*:}" ]; then echo -; else echo "${e#*:}"; fi
+        return 0
+    done
+    return 1
+}
+check_outbox() { # dir
+    local item
+    for item in "$1"/*; do
+        [ -e "$item" ] || continue
+        [ "$(basename "$item")" = README.md ] && continue
+        if [ ! -d "$item" ]; then report loose-outbox "$item" "put it in a dated folder with a README"; continue; fi
+        check_name "$item"
+        if [ ! -f "$item/README.md" ]; then report no-readme "$item" outbox; continue; fi
+        read_readme "$item/README.md"
+        check_format "$item/README.md"
+        check_fields "$item/README.md" "$OUTBOX_FIELDS"
+    done
 }
 
 for root in "${ROOTS[@]}"; do
@@ -170,12 +211,16 @@ for root in "${ROOTS[@]}"; do
         [ -e "$item" ] || [ -L "$item" ] || continue
         b=$(basename "$item")
         in_list "$b" "$TOP_ALLOWED" && continue
-        if [ -L "$item" ]; then
+        if until=$(legacy_until "$b"); then
+            if [ "$until" = - ]; then report legacy-top "$item" "being emptied (no date)"
+            elif [[ $until < $today ]]; then report legacy-expired "$item" "was to be gone by $until"
+            else report legacy-top "$item" "until $until"; fi
+        elif [ -L "$item" ]; then
             if [ -e "$item" ]; then report link-top "$item" "-> $(readlink "$item")"
             else report dangling-link "$item" "-> $(readlink "$item")"; fi
-        elif in_list "$b" "$TOP_LEGACY"; then report legacy-top "$item" "being emptied"
         else report loose-top "$item" ""; fi
     done
+    [ -d "$root/outbox" ] && check_outbox "$root/outbox"
     for proj in "$root"/projects/*/; do
         [ -d "$proj" ] || continue
         proj=${proj%/}
@@ -200,6 +245,14 @@ for root in "${ROOTS[@]}"; do
         for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d" "$project_privacy"; done
     done
 done
+
+if [ -n "$HOME_ROOT" ]; then
+    for item in "$HOME_ROOT"/*; do
+        [ -e "$item" ] || [ -L "$item" ] || continue
+        in_list "$(basename "$item")" "$HOME_ALLOWED" || report loose-home "$item" ""
+    done
+    [ -e "$HOME_ROOT/.git" ] && report home-git "$HOME_ROOT/.git" "every folder in home is inside this repo"
+fi
 
 if [ "$mode" = count ]; then echo "${#serious_lines[@]}"; exit 0; fi
 [ ${#serious_lines[@]} -gt 0 ] && printf '%s\n' "${serious_lines[@]}"

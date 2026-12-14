@@ -18,6 +18,7 @@ Scope: <what is in; what is out; files or folders not to touch>
 Stop and report if: <the conditions to come back instead of carrying on, e.g. a decision that is the person's, a failing test you can't explain>
 
 Standing rules:
+- Files outside a repo go in a work folder made with the new-work skill (README first). When the work ends, follow the finish-work skill; never set `status: done` without it.
 - Push early and often; never leave work only on this machine.
 - Run heavy builds through buildq if this machine has it (~/code/how-i-ai/guards/buildq).
 - Don't touch other people's or sessions' folders, branches or running jobs.
