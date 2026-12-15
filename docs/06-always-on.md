@@ -20,7 +20,7 @@ My work VM once stopped responding for two and a half hours: 16 Remote Control s
 
 - **A memory cap** on everything my user runs (a systemd slice), so the machine stays reachable over SSH when sessions use too much.
 - **earlyoom**, which ends the largest Claude, node, browser or Python process first when memory runs out.
-- **`vm-health`**: memory, disk, open sessions and leftover processes. Its `--hook` form runs at the start of every session, so Claude sees the numbers (and the layout check's serious count) before it starts anything heavy, and starts the fixes below when a limit is passed.
+- **`vm-health`**: memory, disk and leftover processes. Its `--hook` form runs at the start of every session, so Claude sees the numbers (and the layout check's serious count) before it starts anything heavy, and starts the fixes below when a limit is passed.
 - **`vm-cleanup`** (hourly): frees disk without losing anything that can't be rebuilt: idle build folders, merged worktrees, old container images, and caches when the disk is nearly full. It lists what it would not delete for me to decide.
 - **`reap-orphans`** (hourly): ends processes whose Claude session has gone and that have sat idle for hours.
 - **`buildq`**: lets only two heavy builds run at once; the rest wait their turn.

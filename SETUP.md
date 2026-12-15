@@ -10,7 +10,7 @@ This is not a one-step install. Most people have years of files in their own arr
 
 - **Read first, change later.** Steps 1 and 2 only read. Nothing is created, moved or changed until the person has agreed the plan.
 - **Ask before every change.** Show each file you will write and each batch of moves, and wait for a yes. Never overwrite an existing file: propose a merged version and show the difference.
-- **Never delete.** Reorganising means moving. Things that look like junk go on a list for the person to decide on, item by item.
+- **Never delete.** Reorganising means moving. Things that look like junk go on a list for the person to decide on; one OK can cover the whole list.
 - **Moves can be undone.** Log every move (old path, new path, date) in the setup log (below), so any batch can be reversed.
 - **Don't break what runs.** Before moving a folder, check what refers to it (see "Moving safely").
 - **Keep the always-loaded files short.** Everything loaded at session start (every `CLAUDE.md`, what they import, and the memory index) stays under about 200 lines; detail goes into guides read when needed.
@@ -39,7 +39,7 @@ Ask these in one message, short and grouped, so the person can answer quickly (d
 6. **Notes and to-do.** Do you keep notes or a to-do list? Where, in what format?
 7. **Bunya and RDM.** Do you use Bunya? Which RDM collections?
 8. **Always on.** Would you like to start and follow Claude sessions from your phone (Claude Remote Control)? On which machine?
-9. **Never.** Anything that must never happen? (Personal data on a work machine, deleting from a synced folder, data leaving Bunya.)
+9. **Never.** Anything that must never happen? (Personal data on a work machine, data leaving Bunya.)
 10. **Accounts.** Which Claude accounts do you use, on which machines? Your GitHub user or organisations?
 
 ## Step 2: Survey (read-only)
@@ -95,7 +95,7 @@ Code repos move into `~/code`, flat. Old analyses become dated `work/` folders (
 - Before moving a git repo, make sure its work is committed and pushed, or note that it isn't.
 - Before moving a folder, find what refers to it (`docs/03-folder-layout.md`, "Moving things"): running processes (`/proc/*/cwd`), cron and services, scripts and configs that name the path (`grep -r` in their code), symlinks into it, and environments (venvs and conda envs store absolute paths, and editable installs leave the source path in `.pth`, `__editable__*finder.py` and `direct_url.json`; rebuild them from a lock file).
 - Fix every reference in the same batch as the move, and list the fixes in `moves.md`. Never leave a link at the old path. If something can't be fixed yet, leave that item where it is and say so in the plan.
-- Synced folders (OneDrive and the like) sync moves and deletes to every device. Move inside them in small batches, and never delete in bulk.
+- Synced folders (OneDrive and the like) sync moves and deletes to every device. Move inside them in small batches.
 
 ## Step 6: Other machines
 

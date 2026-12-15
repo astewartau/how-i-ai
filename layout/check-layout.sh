@@ -9,13 +9,14 @@
 #   check-layout.sh [opts] <root>  # check these roots instead of the config's
 #
 # Each finding is one line: SEVERITY<TAB>KIND<TAB>path<TAB>detail.
-#   serious: no-readme, private-open, data-writable, no-backup, no-root,
-#            loose-top, loose-home, loose-code, loose-project (only the person keeps
-#            things outside the layout, and what they keep is listed in OWNER_KEEPS;
-#            there are no other exceptions, and a link is loose like anything else)
-#   minor:   everything else (blank or placeholder fields, names, envs inside work
-#            folders, previews without a README, tmp/ left in finished work, settings
-#            that are no longer read)
+#   serious: no-readme, private-open, no-backup, no-root, loose-top, loose-home,
+#            loose-code, loose-project (only the person keeps things outside the
+#            layout, and what they keep is listed in OWNER_KEEPS; there are no other
+#            exceptions, and a link at one of these tops is loose like anything else)
+#   minor:   everything else (blank or placeholder fields, names, a writable data/
+#            folder, backup: pending, broken links, envs inside work folders, previews
+#            without a README, tmp/ left in finished work, settings that are no longer read)
+# Working links inside a project's folders are fine; broken ones are reported.
 # Exit 0 unless the script itself fails.
 #
 # Settings come from a config file: $CHECK_LAYOUT_CONF if set, otherwise the first of
@@ -85,7 +86,7 @@ WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status privacy"
 STATUSES="active waiting parked done abandoned"
-SERIOUS="no-readme private-open data-writable no-backup no-root loose-top loose-home loose-code loose-project"
+SERIOUS="no-readme private-open no-backup no-root loose-top loose-home loose-code loose-project"
 
 declare -A count=()
 serious_lines=(); minor_lines=()
@@ -196,7 +197,7 @@ check_data() { # dir project-privacy
         [ "$privacy" != "$2" ] && check_private "$d" "$privacy"
     fi
     hit=$(find "$d" -perm /222 ! -type l -print -quit 2>/dev/null)
-    [ -n "$hit" ] && report data-writable "$d" "e.g. $hit"
+    [ -n "$hit" ] && report data-writable "$d" "e.g. $hit: chmod -R a-w once it is complete"
 }
 check_work() { # dir project-privacy
     local d=$1 status kind backup
@@ -214,7 +215,7 @@ check_work() { # dir project-privacy
     if [[ ${status,,} =~ ^(done|finished) && ${kind,,} == consequential* ]]; then
         case "${backup,,}" in
             ""|none*|"<"*|tbd*|todo*) report no-backup "$d" "done + consequential" ;;
-            pending*) report no-backup "$d" "done + consequential, backup $backup" ;;
+            pending*) report backup-pending "$d" "backup $backup" ;;
         esac
     fi
     [[ ${status,,} =~ ^(done|finished|abandoned) ]] && [ -e "$d/tmp" ] &&
@@ -294,6 +295,9 @@ for root in "${ROOTS[@]}"; do
         [ -d "$proj/previews" ] && check_previews "$proj/previews"
         for d in "$proj"/data/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_data "$d" "$project_privacy"; done
         for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d" "$project_privacy"; done
+        while IFS= read -r hit; do
+            report broken-link "$hit" "points to $(readlink "$hit"), which is gone: delete the link"
+        done < <(find "$proj" -xdev -mindepth 2 -xtype l -print 2>/dev/null)
     done
 done
 

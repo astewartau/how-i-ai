@@ -6,13 +6,13 @@ Rules that must never be broken go in three places, because each catches what th
 2. **A check that runs before every command.** `guard-commands` is a Claude Code hook (PreToolUse) that looks at each shell command before it runs. It refuses only what must never happen: reading the secrets file, and reaching a machine this one must never reach (`BLOCKED_HOSTS` in the machine's layout config). Deleting and moving follow the person's approval in the conversation; cloud storage keeps its own trash. A guard should never fire on a read; fix any false alarm the same day. `guard-writes` does the same for where files are written (below).
 3. **A rule outside Claude.** The one that really holds is on the network: a Tailscale access policy (`tailscale-acl.example.hujson`) that makes it impossible for a work machine to connect to a personal one, whatever any program on it tries.
 
-Deny rules in `settings.json` (the `permissions.deny` list) are worth having as well, but they match the text of a command, so they are easy to get around by accident. `Bash(rm -rf *onedrive*)` does not catch `rm -r`, `find ~/onedrive -delete`, or `cd ~/onedrive && rm -rf old`. `Read(~/.secrets.env)` stops Claude's file reader, but not `cat ~/.secrets.env` in a shell. Treat them as a second layer.
+Deny rules in `settings.json` (the `permissions.deny` list) are worth having as well, but they match the text of a command, so they are easy to get around by accident. `Bash(*ssh *nas*)` does not catch `scp file nas:` or an ssh alias with another name. `Read(~/.secrets.env)` stops Claude's file reader, but not `cat ~/.secrets.env` in a shell. Treat them as a second layer.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `settings.example.json` | Deny rules, the `guard-commands` and `require-jsub` hooks on every Bash command, the `guard-writes` hook on every write, and a SessionStart hook that runs `guards/vm-health --hook` (memory, disk, open sessions, and the layout check's serious count) |
+| `settings.example.json` | Deny rules, the `guard-commands` and `require-jsub` hooks on every Bash command, the `guard-writes` hook on every write, and a SessionStart hook that runs `guards/vm-health --hook` (memory, disk, and the layout check's serious count) |
 | `guard-commands` | The PreToolUse hook for commands. The secrets file is set at the top; the blocked hosts come from `BLOCKED_HOSTS` in the machine's layout config |
 | `guard-writes` | The PreToolUse hook for where files go (Write, Edit, MultiEdit, NotebookEdit and Bash). Reads `WRITE_ALLOWED` from the layout config |
 | `../bunya/require-jsub` | A second PreToolUse hook, for cluster users: blocks `sbatch` sent over ssh, so every job goes through `jsub`, which checks it first |

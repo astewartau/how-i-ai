@@ -18,14 +18,14 @@ The same for everyone using how-i-ai; why each rule exists is in `~/code/how-i-a
 - When you start in a work folder whose `claude:` line names another account or chat, set it to yourself (`claude-whoami`, plus the chat's title) and add a dated `## Sessions` line. Agents work under their chat's line.
 
 ## Moving and deleting
-- Moving something means fixing every reference to it in the same step: scripts, configs, services and timers, scheduled tasks, memory, READMEs, symlinks, and venv editable-install files (`.pth`, `__editable__*finder.py`, `direct_url.json`). Never leave a link at the old path. If a reference can't be fixed now, don't move it yet.
+- Moving something means fixing every reference to it in the same step: scripts, configs, services and timers, scheduled tasks, memory, READMEs, symlinks, and venv editable-install files (`.pth`, `__editable__*finder.py`, `direct_url.json`). Never leave a link at the old path, and delete broken links; a working link inside a work folder is fine. If a reference can't be fixed now, don't move it yet.
 - Before moving or deleting, check what is running: processes, services, and on a cluster every running and pending job, including paths reached through variables in sourced scripts.
-- Ask before deleting anything you didn't create or that isn't clearly temporary or rebuildable. Every `rm` names literal paths, never a glob or a variable filled from a listing. Never delete in bulk from a synced folder.
+- Ask before deleting anything you didn't create or that isn't clearly temporary or rebuildable; one OK covers a listed batch. Every `rm` names literal paths, never a glob or a variable filled from a listing.
 - No old copies: when there is a newer version, the old copy of data, code, drafts or figures goes. Results of experiments are outcomes: keep them, small. Return to a piece of work in its own folder instead of copying it.
 
 ## Code branches
 - A new branch starts with an empty commit, `Goal: <one line>`, then at most a scope line and `Started by: <claude-whoami>, "<chat>"` (`branch-start` does this). When work pauses, one empty commit `Status: <done | next | blocked: ...>`. Before picking up a branch, read them: `git log --format=%B <default>..<branch>`; `branch-status` lists every open branch.
-- On GitHub, open a draft PR early with the goal as its body. No notes or decision logs in the branch: those belong in a work folder.
+- On GitHub, open a draft PR early with the goal as its body. No progress or handover notes in the branch: those belong in a work folder (documents of decisions the repo needs are fine).
 
 ## Files stay small
 - Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's machine docs, the notes vault's to-do list. A brief lives in the work folder it is for. No separate handover, state or decision files.
