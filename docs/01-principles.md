@@ -25,6 +25,20 @@ Results of an experiment are different. A table of scores from an important run 
 
 When a piece of work finishes, keep three things: the final version, the code that made it (in git), and the inputs needed to make it again. If you return to a piece of work, carry on in its folder instead of starting a copy.
 
+## Nothing grows forever
+
+Any file that is only ever added to (a log, a decisions list, a list of notes) gets long, then stale, then ignored, and it costs context in every session that reads it. So every record belongs to something that finishes, or is rewritten rather than appended:
+
+- a work folder holds the log and the decisions of its own piece of work, and they end with it (`finish-work` keeps what matters in the README);
+- READMEs, `CLAUDE.md` files and memories describe how things are now. They are rewritten when things change, and each has a size budget;
+- older history comes from git and the session transcripts, which already keep it.
+
+A big job across many chats is itself a work folder (see [Running big pieces of work](10-orchestration.md)), and a decision that lasts goes where it applies: the repo's docs, the project's README, a `CLAUDE.md`.
+
+## Moving means fixing every reference
+
+When something moves, everything that names it is fixed in the same step: scripts, configs, services, scheduled tasks, memory, READMEs, symlinks, and the files a Python editable install leaves in a venv (`.pth`, `__editable__*finder.py`, `direct_url.json`). I don't leave a link at the old path "for now": those links are never removed, and a later session can't tell which path is the real one. If a reference can't be fixed yet, the thing doesn't move yet. Deleting works the same way: every `rm` names the paths it deletes, and on a cluster every running and pending job is checked first.
+
 ## Small files loaded always, big files loaded when needed
 
 Everything in `CLAUDE.md` is loaded into every session and every agent, so it costs context every time, and long files are followed less reliably. I keep everything loaded at session start (all `CLAUDE.md` files, their imports and the memory index) under about 200 lines in total, and put detail into guides that are read only when a task needs them (the Bunya guide, for example), with a one-line pointer from `CLAUDE.md`.
@@ -43,7 +57,7 @@ Claude works with research data through scripts and reports summaries. It doesn'
 
 ## Keep the human decisions with the human
 
-Claude can make a lot of decisions quickly, and some of them aren't its to make: changing a default that users rely on, changing a published method, choosing a study direction. I ask it to present options with a recommendation for those, and keep a short file of decisions waiting on me.
+Claude can make a lot of decisions quickly, and some of them aren't its to make: changing a default that users rely on, changing a published method, choosing a study direction. I ask it to present options with a recommendation for those. A big job's README lists what waits on me; a decision, once made, goes where it applies.
 
 ## Talk more than type
 

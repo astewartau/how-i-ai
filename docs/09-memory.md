@@ -2,7 +2,7 @@
 
 Claude Code keeps its own notes as it works: its memory. Each memory is a small markdown file, and an index file, `MEMORY.md`, lists them one line each. The index is loaded at the start of every session; Claude reads a memory file when its line looks relevant.
 
-Memory is where Claude records what it learns from me: a correction, a preference, the state of a project, where something is. `CLAUDE.md` holds the facts I write on purpose. Both are loaded every session, so both count toward the same budget.
+`CLAUDE.md` and `RULES.md` hold what is written on purpose; memory holds what Claude learns along the way. Both are loaded every session, so both count toward the same budget.
 
 ## Memory belongs to where a session starts
 
@@ -10,23 +10,30 @@ Memory is stored per project. The project is the git repository a session starts
 
 So I start every session from one folder (`~/code`), including the Remote Control service. Anything every session must know, wherever it starts, goes in `~/.claude/CLAUDE.md` or a file it imports.
 
-## Keeping it small
+## What memory is for
 
-Memory grows quietly, and a long index is followed less reliably. My rules, written in my shared `CLAUDE.md` so Claude applies them:
+Memory holds only three kinds of thing:
 
-- **One fact per file**, at most a screen long. For a correction or a project fact, add why, and how to apply it.
-- **The index stays short**: one line per memory, a short hook on each, under about 100 lines.
-- **Link related memories** to each other by name, so one leads to the next.
-- **Update before adding.** If a memory already covers the subject, change that one.
-- **Delete memories that turn out to be wrong.**
-- **Don't save what the code already says.** Once a repo's `CONTRIBUTING.md` or `CLAUDE.md` covers a convention, the memory shrinks to a one-line pointer, or goes.
-- **The budget**: everything loaded at session start (every `CLAUDE.md`, what they import, and the memory index) stays under about 200 lines.
+1. **How the person wants Claude to work**: corrections and preferences ("plain writing, no buzzwords", "no screenshots unless I ask"), with why, and how to apply it.
+2. **Facts about people, tools and machines** that no `CLAUDE.md` or guide has: who someone is, how to sign a tool back in, a dashboard's address.
+3. **Pointers**: one line saying where the real record is ("the qc project: see its README").
 
-A weekly tidy-up checks the budget and proposes merges and deletions, which I approve.
+Everything else has a better home, where the next person or session will look for it:
 
-## What I ask it to remember
+| Not in memory | Where instead |
+|---|---|
+| A project's facts, state and decisions | The project's README, or the repo's docs |
+| A repo's conventions | The repo (`CONTRIBUTING.md`, `AGENTS.md`/`CLAUDE.md`); a memory about one shrinks to a pointer, then goes |
+| A big job's state and decisions | Its work folder's README ([docs/10](10-orchestration.md)) |
+| Rules for every session | `RULES.md`, or an override in your `MY-COMPUTERS.md` |
+| History | Git and the session transcripts |
 
-- Corrections and preferences: "plain writing, no buzzwords", "no screenshots unless I ask".
-- Decisions and their reasons, with the date.
-- Where things are that aren't in the layout: a dashboard, an external data source, who to ask.
-- Work in progress that will outlast a session, as a pointer to the work folder or handover note that has the detail.
+## Budgets
+
+- **The index**: at most 100 lines, one line per memory with a short hook.
+- **One fact per file**, at most a screen long.
+- **Update before adding.** If a memory covers the subject, change that one. Link related memories by name.
+- **Delete** memories that turn out wrong, and ones whose subject has moved into a README or repo doc.
+- Everything loaded at session start (`RULES.md`, your files, `CLAUDE.md` files and this index) stays under about 200 lines.
+
+A weekly tidy-up (`tidy-check`) checks the budgets and proposes merges, moves and deletions, which the person approves.

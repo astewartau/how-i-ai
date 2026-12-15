@@ -1,9 +1,12 @@
 # RDM
 
+*Layer: UQ and lab.*
+
 UQ's Research Data Manager (RDM) collections are long-term storage for research data. On Bunya they appear under `/QRISdata/Qxxxx`, mounted when first accessed. Access comes from membership of the collection.
 
 ## Rules I give Claude
 
+- **Each collection is for its own research project only.** It holds that project's data, research code, results and figures, and at most the archived final manuscripts. Documents (drafts, grants, talks, reviews) live on the person's cloud storage (UQ provides OneDrive). Never Claude or system material: no `CLAUDE.md`, memory, session transcripts, settings, handover notes or backups of machines.
 - **RDM is a write-once archive.** Never submit jobs from it, stream from it, or write job output or logs to it. Stage inputs to scratch once, in a job, and write results back once.
 - **Pack before writing.** Don't rsync file trees into RDM or unpack archives there.
 - **One dated folder per item, with the README outside the archives.** Each item goes in `<area>/YYYY-MM-DD-slug/` with a `README.md` (what, source, date, privacy, how it is split, how to restore), a `CONTENTS.txt` file list (`tar -tvf`), `SHA256SUMS`, and the archives. Archives are chunked so parts can be restored alone: one per subject or session, or one for the whole item if it is under about 10 GB. Plain `tar` for data that is already compressed, `tar.gz` for data that compresses well. Verify the checksums on the RDM copy.

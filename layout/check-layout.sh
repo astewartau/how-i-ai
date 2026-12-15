@@ -10,10 +10,12 @@
 #
 # Each finding is one line: SEVERITY<TAB>KIND<TAB>path<TAB>detail.
 #   serious: no-readme, private-open-perms, data-writable, no-backup, no-root,
-#            loose-top, loose-home, loose-code (only the person keeps things outside
-#            the layout, and what they keep is listed in OWNER_KEEPS), scratch-env
-#   minor:   everything else (blank or placeholder fields, names, links, legacy items,
-#            envs inside work folders, undated or old scratch items)
+#            loose-top, loose-home, loose-code, loose-project (only the person keeps
+#            things outside the layout, and what they keep is listed in OWNER_KEEPS;
+#            there are no other exceptions, and a link is loose like anything else),
+#            scratch-env
+#   minor:   everything else (blank or placeholder fields, names, envs inside work
+#            folders, undated or old scratch items, settings that are no longer read)
 # Exit 0 unless the script itself fails.
 #
 # Settings come from a config file: $CHECK_LAYOUT_CONF if set, otherwise the first of
@@ -21,16 +23,10 @@
 # (or $CHECK_LAYOUT_CONF_DIR). Variables (bash):
 #   ROOTS            roots to check, e.g. ("$HOME/work")
 #   TOP_ALLOWED      what may sit at the top of a root
-#   TOP_LEGACY       allowed for now, reported as legacy-top. Each entry is a name
-#                    or name:YYYY-MM-DD, the date it should be gone by; after that
-#                    date it is reported as legacy-expired. Links can be listed too.
-#                    Everything inside a legacy folder is listed as legacy-item, so
-#                    an exception can't hide what piles up in it.
 #   PROJECT_ALLOWED  what may sit in projects/<p>/
 #   HOME_ROOT        optional: a home folder to check too (a cluster home, say).
 #   HOME_ALLOWED     what may sit at the top of HOME_ROOT (dotfiles are not checked);
-#                    TOP_LEGACY entries count there too; anything else is loose-home,
-#                    and a .git there is home-git
+#                    anything else is loose-home, and a .git there is home-git
 #   HOME_DOT_FORBIDDEN  dot items in HOME_ROOT that are reported too, e.g. ".venvs"
 #   CODE_ROOTS       optional: code folders, e.g. ("$HOME/code"). Each item there must
 #                    be a git repo or listed in CODE_ALLOWED; anything else is loose-code
@@ -56,7 +52,7 @@ set -u
 mode=all
 case "${1:-}" in --serious) mode=serious; shift ;; --count) mode=count; shift ;; esac
 
-ROOTS=(); TOP_ALLOWED="projects README.md"; TOP_LEGACY=""; REQUIRE_SLURM=0
+ROOTS=(); TOP_ALLOWED="projects README.md"; TOP_LEGACY=""; WRITE_EXCEPTIONS=""; REQUIRE_SLURM=0
 HOME_ROOT=""; HOME_ALLOWED="README.md"; HOME_DOT_FORBIDDEN=""
 CODE_ROOTS=(); CODE_ALLOWED=".worktrees ref ref-untrusted CLAUDE.md README.md"
 SCRATCH_DIRS=(); SCRATCH_MAX_DAYS=30; OWNER_KEEPS=""
@@ -88,7 +84,7 @@ DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status privacy"
 OUTBOX_FIELDS="what destination status updated"
 STATUSES="active waiting parked done abandoned"
-SERIOUS="no-readme private-open-perms data-writable no-backup no-root loose-top loose-home loose-code scratch-env"
+SERIOUS="no-readme private-open-perms data-writable no-backup no-root loose-top loose-home loose-code loose-project scratch-env"
 
 declare -A count=()
 serious_lines=(); minor_lines=()
@@ -213,18 +209,14 @@ report_envs() {
     done < <(find "$1" -maxdepth 4 \( -name pyvenv.cfg -o -name conda-meta \) -print 2>/dev/null)
 }
 
-today=$(date +%F)
-# legacy_until NAME: print the TOP_LEGACY date for NAME ("-" if it has none);
-# fail if NAME isn't listed.
-legacy_until() {
-    local e
-    for e in $TOP_LEGACY; do
-        [ "${e%%:*}" = "$1" ] || continue
-        if [ "$e" = "${e#*:}" ]; then echo -; else echo "${e#*:}"; fi
-        return 0
-    done
-    return 1
+# loose_item KIND PATH: report something outside the layout; a link says where it points.
+loose_item() {
+    if [ -L "$2" ]; then report "$1" "$2" "a link -> $(readlink "$2"): fix what uses this path, then remove it"
+    else report "$1" "$2" ""; fi
 }
+# Settings from before 15 Dec 2026, when dated exceptions were dropped: no longer read.
+[ -n "$TOP_LEGACY" ] && report old-setting "${conf:-config}" "TOP_LEGACY is no longer read: remove it (its items are reported as loose)"
+[ -n "$WRITE_EXCEPTIONS" ] && report old-setting "${conf:-config}" "WRITE_EXCEPTIONS is no longer read: remove it (put lasting places in WRITE_ALLOWED)"
 check_outbox() { # dir
     local item
     for item in "$1"/*; do
@@ -246,20 +238,7 @@ for root in "${ROOTS[@]}"; do
         b=$(basename "$item")
         in_list "$b" "$TOP_ALLOWED" && continue
         kept "$item" && continue
-        if until=$(legacy_until "$b"); then
-            if [ "$until" = - ]; then report legacy-top "$item" "being emptied (no date)"
-            elif [[ $until < $today ]]; then report legacy-expired "$item" "was to be gone by $until"
-            else report legacy-top "$item" "until $until"; fi
-            if [ -d "$item" ] && [ ! -L "$item" ]; then
-                for sub in "$item"/* "$item"/.[!.]*; do
-                    { [ -e "$sub" ] || [ -L "$sub" ]; } && [ "$(basename "$sub")" != README.md ] &&
-                        report legacy-item "$sub" "inside exception $b"
-                done
-            fi
-        elif [ -L "$item" ]; then
-            if [ -e "$item" ]; then report link-top "$item" "-> $(readlink "$item")"
-            else report dangling-link "$item" "-> $(readlink "$item")"; fi
-        else report loose-top "$item" ""; fi
+        loose_item loose-top "$item"
     done
     [ -d "$root/outbox" ] && check_outbox "$root/outbox"
     for proj in "$root"/projects/*/; do
@@ -279,8 +258,8 @@ for root in "${ROOTS[@]}"; do
         fi
         for item in "$proj"/*; do
             [ -e "$item" ] || [ -L "$item" ] || continue
-            in_list "$(basename "$item")" "$PROJECT_ALLOWED" ||
-                report legacy-in-project "$item" "not data/, work/, env/ or README.md"
+            in_list "$(basename "$item")" "$PROJECT_ALLOWED" || kept "$item" ||
+                report loose-project "$item" "not data/, work/, env/ or README.md"
         done
         for d in "$proj"/data/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_data "$d" "$project_privacy"; done
         for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d" "$project_privacy"; done
@@ -295,11 +274,7 @@ if [ -n "$HOME_ROOT" ]; then
         b=$(basename "$item")
         in_list "$b" "$HOME_ALLOWED" && continue
         kept "$item" && continue
-        if until=$(legacy_until "$b"); then
-            if [ "$until" = - ]; then report legacy-top "$item" "being emptied (no date)"
-            elif [[ $until < $today ]]; then report legacy-expired "$item" "was to be gone by $until"
-            else report legacy-top "$item" "until $until"; fi
-        else report loose-home "$item" ""; fi
+        loose_item loose-home "$item"
     done
     [ -e "$HOME_ROOT/.git" ] && report home-git "$HOME_ROOT/.git" "every folder in home is inside this repo"
 fi

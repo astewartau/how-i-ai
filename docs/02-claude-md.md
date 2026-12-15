@@ -7,41 +7,49 @@ Claude Code reads `CLAUDE.md` files at the start of every session:
 
 A line `@path/to/file.md` inside a `CLAUDE.md` imports another file in full.
 
-## What I put in the machine CLAUDE.md
+## Three files, one copy of each rule
 
-Start from [`templates/CLAUDE.md`](../templates/CLAUDE.md).
+Every session loads three files, and each thing is written in exactly one of them:
 
-1. **Which machine this is**, and what it is for. If you have several machines, a table of all of them: name, what it is for, which may connect to which.
-2. **Where things live**: code, analyses, data, environments, documents, notes. Paths, and what each holds.
-3. **The folder layout** for analyses and data, and where the README templates are (`~/code/how-i-ai/templates/`).
-4. **Rules that must never bend**: a short list.
-5. **Pointers** to guides read only when needed ("For Bunya, read `~/guides/BUNYA.md` first").
+| File | Holds | Where it lives |
+|---|---|---|
+| [`RULES.md`](../RULES.md) | The rules: where things go, where Claude may write, moving and deleting, code branches, file budgets, resources, secrets | This repo, imported from your clone at `~/code/how-i-ai`. The same for everyone; `git pull` brings in changes |
+| `MY-COMPUTERS.md` | Facts about your computers: machines, connections, accounts, roots, documents and notes, projects, privacy classes, rules that never bend, and any deliberate override of `RULES.md` | Your private repo. Start from [`templates/my-computers.md`](../templates/my-computers.md) |
+| `machines/<machine>.md` | Which machine this is, its layout, and what only it has (guards, services, mounts) | Your private repo, linked as `~/.claude/CLAUDE.md`. Start from [`templates/machine.md`](../templates/machine.md) |
 
-## What I keep out
+The machine file imports the other two:
 
-- Anything only some tasks need. That goes in a guide or a skill, with a one-line pointer.
-- Secrets. API keys live in a file with mode 600 (`~/.secrets.env`), sourced by the shell; `CLAUDE.md` may say the file exists, never what is in it.
-- Long histories. Dated decisions and past incidents go in the relevant guide, kept short.
+```
+@~/code/how-i-ai/RULES.md
+@~/code/<private-repo>/MY-COMPUTERS.md
+```
+
+Your files hold facts only. If you want a rule to work differently for you, write it under "Where I differ from how-i-ai" in `MY-COMPUTERS.md`, as an override with the reason, so a session knows which one wins. Don't copy rules from `RULES.md` into your files: two copies drift apart.
 
 ## Keeping it in a private repo
 
-I keep these files in a private Git repo of my own, checked out at the same path on every machine:
-
 ```
-machines/<machine>.md   one per machine: which machine this is, and what only it needs
-SHARED.md               the machine table, where things live, the rules: the same everywhere
-BUNYA.md                guides read only when needed
+~/code/<private-repo>/
+  MY-COMPUTERS.md         facts shared by every machine
+  machines/<machine>.md   one per machine, linked as ~/.claude/CLAUDE.md
+  layout/<hostname>.conf  each machine's layout check and write-guard config
+  BUNYA.md                your cluster details (account, project space, RDM collections), read when needed
 ```
 
-On each machine, `~/.claude/CLAUDE.md` is a symlink to that machine's file:
+On each machine:
 
 ```
 ln -s ~/code/<private-repo>/machines/<machine>.md ~/.claude/CLAUDE.md
+ln -s ~/code/<private-repo>/layout/<hostname>.conf ~/.config/work-layout/<hostname>.conf
 ```
 
-and the machine file imports the shared one with a line `@~/code/<private-repo>/SHARED.md`. Editing a file in the repo changes what every session reads, with nothing to copy. A user timer runs `git pull --ff-only` on the repo every hour, so a change made on one machine reaches the others within the hour.
+Editing a file in the repo changes what every session reads, with nothing to copy. A user timer runs `git pull --ff-only` on the repo (and on `~/code/how-i-ai`) every hour, so a change made on one machine reaches the others within the hour.
 
-The general parts (scripts, templates, skills) stay in a clone of this repo at `~/code/how-i-ai`, and the private repo points to them. `git pull` there brings in fixes.
+## What stays out
+
+- Anything only some tasks need. That goes in a guide or a skill, with a one-line pointer.
+- Secrets. `MY-COMPUTERS.md` may say `~/.secrets.env` exists, never what is in it.
+- History. Dated incidents and old decisions go in git history, or in the guide they apply to if they still explain a rule.
 
 ## Other AI tools: AGENTS.md
 
@@ -53,4 +61,4 @@ Claude Code reads `CLAUDE.md`; most other coding agents (Codex, Copilot, Cursor,
 
 ## Size
 
-Aim for under about 200 lines in everything loaded at session start, all files together: every `CLAUDE.md`, what they import, and the memory index (see [Memory](09-memory.md)). Shorter files are followed more reliably and cost less context in every session and every agent.
+Aim for under about 200 lines in everything loaded at session start, all files together: `RULES.md` (about 45), your two files, any `CLAUDE.md` in the start folder, and the memory index (see [Memory](09-memory.md)). Shorter files are followed more reliably and cost less context in every session and every agent. Count it with `wc -l` on each file.

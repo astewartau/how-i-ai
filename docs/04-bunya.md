@@ -1,5 +1,7 @@
 # Bunya
 
+*Layer: UQ and lab.*
+
 Bunya is UQ's HPC cluster, run by RCC (Research Computing Centre). I haven't used it by hand in weeks: Claude writes, submits and checks my jobs from my work machine, and I approve the Okta login on my phone.
 
 The full guide I give Claude is [`bunya/BUNYA.md`](../bunya/BUNYA.md): RCC's rules, jobs, storage, layout, Python environments and known problems, with placeholders where my own details were. RCC's rules are written there once; this page only explains how the pieces fit. Copy the guide to your private repo, fill it in, and point to it from your `CLAUDE.md` ("For Bunya, read `<path>/BUNYA.md` first").

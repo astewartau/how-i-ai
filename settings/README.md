@@ -24,17 +24,17 @@ Merge what you need into `~/.claude/settings.json`; don't replace the file. Clau
 
 ## guard-writes
 
-Only you keep things outside the layout (`docs/03-folder-layout.md`, "Where Claude may write"). `guard-writes` looks at the path of every file Claude is about to write and decides:
+Only you keep things outside the layout (`RULES.md`, "Where Claude may write"). `guard-writes` looks at the path of every file Claude is about to write and decides:
 
 | Where | Answer |
 |---|---|
-| A place in `WRITE_ALLOWED` (the layout config, `layout/example.conf`), the session scratchpad, Claude's own folders, tool caches in home, a standing exception in `WRITE_EXCEPTIONS` that hasn't passed its date | allowed |
+| A place in `WRITE_ALLOWED` (the layout config, `layout/example.conf`), the session scratchpad, Claude's own folders, tool caches in home | allowed |
 | `/tmp` outside the scratchpad | refused: temporary files go in the scratchpad, large ones in `scratch-large/YYYY-MM-DD-slug/` |
 | A dated work folder with no README yet (unless the same command writes it) | refused: README first |
 | The layout config, this hook, Claude's `settings.json` | a permission prompt: only you change those |
 | Anywhere else: home, Downloads, Desktop, the start folder, the code folder outside a repo, undated scratch | a permission prompt, with where the file should go. `GUARD_WRITES_MODE=deny` refuses instead |
 
-The prompt is the override: you can approve one write, and Claude cannot answer its own prompt. For a standing exception, add `glob:YYYY-MM-DD` to `WRITE_EXCEPTIONS` yourself. With no layout config on the machine, the hook allows everything. Each decision is appended to `~/.local/state/guard-writes.log` (time, tool, decision, path, why), which the weekly tidy-up reads.
+The prompt is the override: you can approve one write, and Claude cannot answer its own prompt. For a place Claude should always be able to write, add it to `WRITE_ALLOWED` yourself; there are no dated exceptions. With no layout config on the machine, the hook allows everything. Each decision is appended to `~/.local/state/guard-writes.log` (time, tool, decision, path, why), which the weekly tidy-up reads.
 
 In a Bash command it reads only targets whose meaning is plain: redirections (`>`, `>>`, `&>`), `tee`, the destination of `cp`, `mv`, `install`, `ln`, `rsync` and `scp` (an `scp`/`rsync` to the top of a remote home asks), `mkdir`, `touch`, `dd of=`, `curl -o`/`-O`, `wget`, `tar` and `unzip` extraction folders, `git clone`, `python -m venv`, `uv venv`, `virtualenv`, `jupyter nbconvert` (whose default output is beside the notebook) and `bash -c '...'`. It follows `cd`, and skips heredoc bodies and comments. A target that holds a variable, `$(...)` or a glob is skipped, never guessed. If a command can't be parsed, the hook allows it and logs `parse-error`: a bug in the guard must never block work.
 

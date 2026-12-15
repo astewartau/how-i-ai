@@ -33,9 +33,8 @@ Tailscale puts your machines on one private network, so each can reach the other
 
 Write down in `CLAUDE.md` which machines may connect to which. For example, a work machine should never connect to a machine that holds personal data. Enforce that in Tailscale's access policy as well ([`settings/tailscale-acl.example.hujson`](../settings/tailscale-acl.example.hujson)): it is the one rule no program on the work machine can get around.
 
-Tailscale can also publish a page to the internet (Funnel). Keep that off for any machine that holds research data.
+Tailscale can also serve a machine's web pages to your other devices (`tailscale serve`), which is how I look at previews and result pages from my phone; see [Optional extras](11-extras.md). It can also publish a page to the internet (Funnel). Keep that off for any machine that holds research data.
 
 ## Secrets
 
-- API keys live in `~/.secrets.env` (mode 600), sourced by `~/.bashrc`. Never print them or commit them.
-- To give Claude a new key without pasting it into the chat, I use a one-time form served on my private network: I paste the key into the form in my browser, and it is written straight to the secrets file. Ask Claude to build one for you if you need it; the key then never appears in the chat history.
+API keys live in `~/.secrets.env` (mode 600), sourced by `~/.bashrc` (the rule is in `RULES.md`). To give Claude a new key without pasting it into the chat, see the one-time page in [Optional extras](11-extras.md).

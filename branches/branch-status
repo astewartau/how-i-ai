@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# branch-status: every local branch not merged into its repo's default branch, with
+# what it is for (the Goal: commit branch-start writes) and its latest Status: commit.
+#
+#   branch-status [root...]    # default: $CODE_DIR, or ~/code
+#
+# Looks at each git repo directly under each root (worktrees share their repo's
+# branches, so they aren't listed twice). One line per branch, tab-separated:
+#   repo  branch  last-commit-date  goal  status
+# A branch with no Goal: commit says "(no goal commit)". A branch whose remote copy is
+# gone was probably squash-merged: "(remote gone)" is added to its status.
+set -uo pipefail
+
+[ $# -gt 0 ] || set -- "${CODE_DIR:-$HOME/code}"
+for root in "$@"; do
+    for repo in "$root"/*/; do
+        repo=${repo%/}
+        [ -d "$repo/.git" ] || continue
+        default=$(git -C "$repo" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null); default=${default#origin/}
+        if [ -z "$default" ]; then
+            for b in main master; do git -C "$repo" show-ref --verify --quiet "refs/heads/$b" && { default=$b; break; }; done
+        fi
+        [ -n "$default" ] || continue
+        bases=()
+        git -C "$repo" show-ref --verify --quiet "refs/heads/$default" && bases+=("$default")
+        git -C "$repo" show-ref --verify --quiet "refs/remotes/origin/$default" && bases+=("origin/$default")
+        while IFS=$'\t' read -r branch track; do
+            [ "$branch" = "$default" ] && continue
+            merged=0
+            for base in "${bases[@]}"; do
+                git -C "$repo" merge-base --is-ancestor "$branch" "$base" 2>/dev/null && merged=1
+            done
+            [ $merged = 1 ] && continue
+            range="${bases[0]}..$branch"
+            goal=$(git -C "$repo" log --reverse --format=%B "$range" | grep -m1 '^Goal:' | sed 's/^Goal: *//')
+            status=$(git -C "$repo" log --format=%B "$range" | grep -m1 '^Status:' | sed 's/^Status: *//')
+            date=$(git -C "$repo" log -1 --format=%cs "$branch")
+            [ -n "$goal" ] || goal="(no goal commit)"
+            [ "$track" = "[gone]" ] && status="${status:+$status }(remote gone)"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$(basename "$repo")" "$branch" "$date" "$goal" "${status:--}"
+        done < <(git -C "$repo" for-each-ref --format='%(refname:short)%09%(upstream:track)' refs/heads)
+    done
+done

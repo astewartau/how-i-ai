@@ -1,6 +1,8 @@
 # Bunya and RDM
 
-The full guide I give Claude for UQ's Bunya cluster and RDM storage. Copy it somewhere Claude can read (for example a private repo of your own guides), or keep a clone of this repo and point to it. Keep your own details (username, account, project space, RDM collections, project names) in a short private file next to it, and add one line to your `CLAUDE.md`: "For Bunya, read `<path>/BUNYA.md` first, then `<path to your private file>`."
+*Layer: UQ and lab.* The general rules every session follows are in `RULES.md`; this guide adds what is specific to Bunya and RDM, and is read before any Bunya work.
+
+The guide for UQ's Bunya cluster and RDM storage. "The person" is whoever uses it: the one who approves logins and makes the decisions. Copy it somewhere Claude can read (for example a private repo of your own guides), or keep a clone of this repo and point to it. Keep your own details (username, account, project space, RDM collections, project names) in a short private file (`BUNYA.md` in your private repo), and add one line to your `CLAUDE.md`: "For Bunya, read `<path>/BUNYA.md` first, then `<path to your private file>`."
 
 Placeholders: `<username>` (your UQ username), `<account>` (your Slurm account, from your group lead or RCC), `<project-space>` (your group's `/scratch/project` folder, if any), `<work machine>` (where Claude runs).
 
@@ -8,11 +10,11 @@ Bunya is used for heavy compute and research data. It is reached over SSH from `
 
 ## Connecting
 
-Bunya's login address is `bunya.rcc.uq.edu.au`. `bunya` is only a short name for it, defined in `~/.ssh/config` (see `ssh-config.example`); every command here relies on that entry. Bunya uses an Okta Verify push with number matching, so I approve each login on my phone. A connection lasts about 12 hours through an SSH master. RCC allows SSH multiplexing; keep the master on this user account only, close it when done (`ssh -O exit bunya`), and never relay or automate MFA approval.
+Bunya's login address is `bunya.rcc.uq.edu.au`. `bunya` is only a short name for it, defined in `~/.ssh/config` (see `ssh-config.example`); every command here relies on that entry. Bunya uses an Okta Verify push with number matching, so the person approves each login on their phone. A connection lasts about 12 hours through an SSH master. RCC allows SSH multiplexing; keep the master on this user account only, close it when done (`ssh -O exit bunya`), and never relay or automate MFA approval.
 
 1. Run `~/.local/bin/bunya-connect`. It prints something like `Push code 82 sent`.
-2. **Tell me the code, clearly and immediately.** I choose that number on my phone. Use a push notification if I may not be watching the chat.
-3. When I say I have approved it, run `bunya-connect ok`. It prints `BUNYA_SOCKET_UP`.
+2. **Tell the person the code, clearly and immediately.** They choose that number on their phone. Use a push notification if they may not be watching the chat.
+3. When they say they have approved it, run `bunya-connect ok`. It prints `BUNYA_SOCKET_UP`.
 4. Then run everything as `ssh -o BatchMode=yes bunya '...'`. Compute nodes (`bun*`) and `rsync`/`scp` reuse the same connection.
 
 `bunya-connect check` shows whether the connection is up. Only the main session may run `bunya-connect`. Agents must not start it, run `bunya-connect ok`, or `pkill` ssh processes, because that kills everyone's connection. Put this in every brief for an agent that uses Bunya.
@@ -22,23 +24,23 @@ Bunya's login address is `bunya.rcc.uq.edu.au`. `bunya` is only a short name for
 Source: RCC's documentation, https://docs.hpc.rcc.uq.edu.au/ (formerly github.com/UQ-RCC/hpc-docs). Last checked 2026-11-16. Breaking these can get jobs killed or the account suspended. Re-check the documentation from time to time and update this section with the date checked.
 
 - **No AI agents on Bunya itself.** RCC: "Commercial LLM services … such as Claude … are not permitted on Bunya." Drive Bunya only over SSH from `<work machine>`. Never start Claude on a Bunya login or compute node.
-- **Research data stays out of the model.** Agents work on Bunya data through scripts and report aggregates. Don't print or sample record-level data about people (UK Biobank, patient or other human-participant data; anything under `/QRISdata` by default) unless I have confirmed its classification allows it.
+- **Research data stays out of the model.** Agents work on Bunya data through scripts and report aggregates. Don't print or sample record-level data about people (UK Biobank, patient or other human-participant data; anything under `/QRISdata` by default) unless the person has confirmed its classification allows it.
 - **Login nodes: no computing at all, however small.** Only edit, list, submit and check jobs. Builds, installs (pip, conda, R, `git clone` + cargo), untar, copies to or from RDM and any script run go in a job. Short tasks: `--qos=debug` (about 4 CPUs, 32G, 1 h). Apptainer exists only on compute nodes.
 - **Scheduler etiquette.** Check status at most once a minute (prefer `--dependency`). Don't resubmit a failed job without finding out why. If a submission is rejected (account, QoS, limit), stop and report: never try other partitions, QoS or accounts. No recursive scans (`find`, `du`, `ls -R`, `rg`) over the `/scratch`, `/home` or `/QRISdata` roots; run `du` on RDM inside a job.
 
 ## Jobs
 
-- **Submit every job with `~/bin/jsub <script>`** (from this repo's `bunya/jsub`; copy it to `~/bin/` on Bunya). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On `<work machine>` a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub. The `submit-job` skill has the steps. Scripts in older folders that predate the layout can be allowed for now in `~/.config/jsub/legacy` (one path prefix per line), until they are moved.
+- **Submit every job with `~/bin/jsub <script>`** (from this repo's `bunya/jsub`; copy it to `~/bin/` on Bunya). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On `<work machine>` a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub. The `submit-job` skill has the steps. There are no exceptions: a script in an older folder moves into a work folder first, with whatever names its old path fixed.
 - Every job states all its resources: `--account=<account> --partition --qos --cpus-per-task --mem --time`. Default walltime is 30 min; maximum 14 days on `general`, 7 days on GPU partitions. GPUs default to zero.
 - QoS (checked 2026-11-16): `normal` (CPU only, 1536 CPUs per user), `debug` (1 h, 2 running / 20 submitted), `short` (12 h, 2 running / 20 submitted), `gpu` (1 week, 4 GPUs, at most 4 H100s, 4 running / 100 submitted). There is no `mig` or `sxm` QoS any more. Arrays: at most 1000 tasks; throttle with `%n`. A group CPU quota can make big arrays queue. Check current limits in RCC's documentation.
 - Fair share charges what you request, not what you use. Size requests from a test run (`seff <id>`, `jobstats <id>`). Past 15M billing minutes, jobs stop with `AssocGrpBillingMinutes`; check usage with `sshare` (usage has a 28-day half-life).
 - **GPU partitions:** `gpu_cuda` (H100 PCIe, L40S, A100; 40 GB MIG slices with `--gres=gpu:1 --constraint=cuda40gb --batch=cuda40gb`), `gpu_sxm` (H100 SXM) and `gpu_rocm`, all with `--qos=gpu` (or `debug`/`short`).
-  - **Never submit to `gpu_viz` or use the `viz` QoS** (sbatch, srun or salloc): they are for onBunya desktops. RCC terminated jobs of mine there (16 Nov 2026) when agents chose them because they started fastest. The L40 (not L40S) and A16 cards are only in `gpu_viz`, so they are off-limits.
+  - **Never submit to `gpu_viz` or use the `viz` QoS** (sbatch, srun or salloc): they are for onBunya desktops. RCC terminated a group member's jobs there (16 Nov 2026) when agents chose them because they started fastest. The L40 (not L40S) and A16 cards are only in `gpu_viz`, so they are off-limits.
   - **`gpu_sxm` only with a CUDA runtime of 12.2 or newer**, including inside containers and wheels (e.g. PyTorch cu124+). Older runtimes fault the H100 SXM and take the node out. On `Operation not permitted`, move to `gpu_cuda` or upgrade; never work around it.
   - Idle GPU jobs are deleted automatically (GPU idle for 4 h). Never hold a GPU while waiting on CPU steps or downloads; no keep-alive jobs or idle interactive sessions.
   - Keep CPUs and memory per GPU within the guide's per-node maximums (e.g. H100 PCIe 64 CPUs / 700 GB, L40S 64 CPUs / 250 GB per GPU); jobs blocking unused GPUs may be terminated.
 - Build Bunya binaries on `--constraint=epyc3` (with `--batch=epyc3`) or without `target-cpu=native`, so they run on every node. Bunya moved to Rocky 9 in March 2026; builds from before that may need recompiling.
-- **Set `TMPDIR` explicitly in every job script**: `TMPDIR=/scratch/temp/$SLURM_JOB_ID`, and refuse a `TMPDIR` that resolves into `/home`. Login-shell job scripts (`#!/bin/bash --login` or `-l`) re-read `~/.bashrc`, and a wrong `TMPDIR` there once filled my home and failed hundreds of array tasks. Don't rely on `~/.bashrc` getting it right.
+- **Set `TMPDIR` explicitly in every job script**: `TMPDIR=/scratch/temp/$SLURM_JOB_ID`, and refuse a `TMPDIR` that resolves into `/home`. Login-shell job scripts (`#!/bin/bash --login` or `-l`) re-read `~/.bashrc`, and a wrong `TMPDIR` there once filled a home folder and failed hundreds of array tasks. Don't rely on `~/.bashrc` getting it right.
 - In jobs, put temporary and many-small-file work in `$TMPDIR` (not `/tmp`; up to 10 TB, not counted in quotas) and copy results out at the end. Set `APPTAINER_CACHEDIR`, `APPTAINER_TMPDIR` and the pip/uv/conda caches to scratch, or home fills up.
 - Maintenance: second Tuesday of February, May, August and November, 9 pm Monday to 9 pm Tuesday. Jobs whose walltime would run into it stay pending.
 - `sbatch --export=A=x,B=y` splits on commas. Put variables in the environment and use `--export=ALL`.
@@ -77,7 +79,7 @@ Code in `~/code`; everything else in a project, as `data/` and `work/`; one cach
 
 ### Projects: data and work
 
-Every project has the same shape, on Bunya and on my own machines:
+Every project has the same shape, on Bunya and on the person's own machines:
 
 ```
 $SCR/projects/<project>/
@@ -116,7 +118,7 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 
 **Project space** (`$PROJ`) uses the same shape under `$PROJ/projects/<project>/`, for anything too big for user scratch (over about 20 GB). Give the group write on `work/` and `env/` (`chmod -R g+w <dir>`; RCC's advice, 24 Nov 2026) so group members can manage it if its owner leaves (RCC does not delete departed users' data); `data/` stays read-only for everyone. Private-data folders stay owner-only (`chmod 700`), and their job scripts start with `umask 077`. RCC's project-wide permission fixes can re-open them: after any such fix, re-check with `stat` and restore `chmod -R go-rwx`.
 
-**Moving to this layout:** all new work follows it at once. Existing campaigns move as each finishes. A moved item leaves a symlink at its old path until every reference is updated.
+**Moving to this layout:** all new work follows it at once. Existing campaigns move as each finishes. A move fixes every reference to the old path in the same step (scripts, job scripts and the files they source, READMEs, venv editable-install files); no link is left at the old path. If a reference can't be fixed yet, the item stays where it is.
 
 **Check:** `check-layout.sh` (in the how-i-ai repo, `layout/`) is read-only. Its findings are serious (data or work folders with no README, writable `data/` folders, private-class folders with group or other bits, finished consequential work with no backup) or minor (blank or placeholder fields, unknown status or kind words, bad folder names, old-format READMEs). Loose items at the top of `$SCR` or home are serious too: only you keep things outside the layout. Writes made on the cluster through ssh are seen only by this check, not by any hook on the work machine. `--serious` shows only the serious ones; `--count` prints their number. On Bunya:
 
@@ -144,14 +146,15 @@ Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only
 
 **Outbox:** anything that should go to RDM but can't yet (RDM is down, the collection isn't approved yet) waits in `$SCR/outbox/` as a dated folder with a README (`what`, `destination`, `status: waiting`, `updated`, and what it waits on). Results that stay in their work folder until then get `backup: pending: <destination>` in their README, which the layout check still counts as no backup. Empty the outbox once each RDM copy is verified.
 
-**Exceptions** (old top-level names kept while scripts still use them, old envs): only the person adds one; Claude proposes it, with the reason and a date, and adds it after a yes. List each with an owner and a date by which it should be gone, in your private notes and as `name:YYYY-MM-DD` in the check's `TOP_LEGACY`. The check reports one that is past its date, and the weekly tidy-up removes it or sets a new date.
+**No exceptions.** Only `OWNER_KEEPS` (full paths the person keeps outside the layout on purpose, added only by the person) is never reported. An old top-level folder or link that scripts still use is loose until the scripts are fixed and it is moved or removed.
 
 **Environment variables** (`~/.bashrc`; `bashrc-snippet.sh` has them): `SCR`, `PROJ`; `TMPDIR=/scratch/temp/$SLURM_JOB_ID` (and `APPTAINER_TMPDIR=$TMPDIR`) when that folder exists, else `TMPDIR=$SCR/tmp` and `APPTAINER_TMPDIR=$SCR/cache/apptainer-tmp`; `APPTAINER_CACHEDIR`, `PIP_CACHE_DIR`, `UV_CACHE_DIR`, `HF_HOME`, `CONDA_PKGS_DIRS`, `XDG_CACHE_HOME`, `npm_config_cache` and `PLAYWRIGHT_BROWSERS_PATH`, all under `$SCR/cache/`. API tokens live in `~/.secrets.env` (mode 600), sourced at the end of `~/.bashrc`, never in `~/.bashrc` itself. Job scripts read these variables instead of hard-coding paths.
 
 ### Python environments
 
 - **One env per project, built with uv** from a lock file committed to the project's repo (`uv.lock`, or a `uv pip compile --generate-hashes` requirements file under `envs/`). The repo's `envs/README.md` gives the rebuild command. Build it in a job, never on the login node.
-- **Where:** `$SCR/projects/<p>/env`. The 90-day purge may delete it; rebuild it from the lock file. Nothing precious lives in an env.
+- **Where:** `$SCR/projects/<p>/env`, several named envs as `env/<name>`. The 90-day purge may delete it; rebuild it from the lock file. Nothing precious lives in an env.
+- **Rebuilding:** never run `uv venv --clear` on `env/`: the env's Python (`env/python`) and any named envs live inside it, and would be deleted. Rebuild a named env in its own folder, or remove only the files the rebuild replaces.
 - **uv and cache:** keep a standalone uv binary under `$SCR/cache/tools/`. A job can fetch it again from the uv GitHub release: `curl -fsSL https://github.com/astral-sh/uv/releases/download/<ver>/uv-x86_64-unknown-linux-gnu.tar.gz | tar -xz --strip-components=1 -C <dir>`. `UV_CACHE_DIR=$SCR/cache/uv`, safe to delete. Set `UV_PYTHON_INSTALL_DIR=$SCR/projects/<p>/env/python` so the env's Python lives with it.
 - **Bare `python3`** is the system `/usr/bin/python3`, in login shells and jobs alike. Scripts call their env's `bin/python` explicitly.
 - **Deployed, long-lived tools** are Apptainer images built from a recipe, not envs.
@@ -167,15 +170,17 @@ Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only
   - delete the caches, build targets, work folders and logs you created;
   - promote consequential results to `data/` and copy them to RDM (tar + verify);
   - set the README's `status: done`, `updated:` and `backup:` (the RDM path);
-  - list in your handover what remains and why.
-- Anything you didn't create, or anything shared, is mine to decide. Deleting needs my item-by-item OK.
+  - write in the work folder's README what remains and why.
+- Anything you didn't create, or anything shared, is the person's to decide. Deleting needs their item-by-item OK, and every `rm` names literal absolute paths.
 - **Before deleting or moving anything on Bunya**, list every running and pending job (`squeue -u $USER`) and check each one's `scontrol show job -dd` (command, workdir), its batch script (`scontrol write batch_script <id> -`) and every file it sources (an `env.sh`, a venv's `activate`). Resolve variables such as `$PY`, `$VENV`, `$ENV`, `$ROOT` and `$CODE`, and any python or conda path, then grep for the target. If anything references it, skip it and report. Grepping literal paths alone is not enough: a tidy-up once deleted an env that running jobs used only through a variable in a sourced file, and the jobs crashed.
-- To move a path someone else's scripts use: move it, leave a symlink at the old path, update the references, then remove the symlink.
+- To move a path that scripts or jobs use: fix every reference (job scripts and what they source, `$VAR` definitions, READMEs, venv editable-install files `.pth`, `__editable__*finder.py`, `direct_url.json`) in the same step as the move. Never leave a link at the old path.
 - Size checks (`du`, `find`) run in a debug job, never on the login node.
 
 ## RDM collections
 
 Collections appear under `/QRISdata/Qxxxx` when first accessed (autofs). Access comes from membership of the collection, through `Q*RW` groups for read/write.
+
+**Each collection is for its own research project only**: that project's data, research code, results and figures, and at most the archived final manuscripts. Documents (drafts, grants, talks, reviews) live on the person's cloud storage (UQ provides OneDrive). Never Claude or system material: no `CLAUDE.md`, memory, transcripts, settings, handover notes or machine backups.
 
 List the collections you use in your private file, never here: collection names and contents don't go in a public repo.
 

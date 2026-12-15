@@ -27,7 +27,9 @@ Standing rules:
 - Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.
 - Research data stays out of the chat: work on it through scripts and report summaries.
 - Stop the servers, browsers and background jobs you start.
-- When you finish, get blocked or change the plan, append one dated line to <the orchestrator's LOG.md, if there is one>: `YYYY-MM-DD HH:MM <who>: <what>, <where the detail is>`. Never edit earlier lines.
+- On a new code branch, start with the goal commit (`branch-start`, or `git commit --allow-empty -m "Goal: ..."`); when you stop, add one `Status: ...` empty commit. On an existing branch, read those first (`git log --format=%B <default>..<branch>`).
+- Move nothing without fixing every reference in the same step; never leave a link at the old path. Every `rm` names literal paths.
+- When you finish, get blocked or change the plan, append one dated line to <the big job's `log.md` in its work folder, if there is one>: `YYYY-MM-DD HH:MM <who>: <what>, <where the detail is>`. Never edit earlier lines.
 
 Report: <what to send back: e.g. a short summary, the PR link, the paths of results, what is left open>
 ```

@@ -7,7 +7,7 @@ description: End a piece of work cleanly: update its README, promote and back up
 
 Work in the piece's folder, `~/work/projects/<project>/work/YYYY-MM-DD-slug/` (on Bunya, `$SCR/projects/...`).
 
-1. **Code.** Commit and push every change made for this work. Note the repo@commit in the README's `code:`. If a branch or PR is still open, say so in the README text.
+1. **Code.** Commit and push every change made for this work. Note the repo@commit in the README's `code:`. If a branch or PR is still open, add an empty `Status: <done | next | blocked: ...>` commit to it (`git commit --allow-empty`) and say so in the README text.
 2. **Consequential results** (`kind: consequential`: publishable, or behind a figure):
    - copy them to a new `projects/<project>/data/YYYY-MM-DD-slug/` with a README from `~/code/how-i-ai/templates/data-README.md` (`source:` is this work folder + repo@commit), then `chmod -R a-w` it;
    - back it up (RDM: a dated folder with `README.md` and `CONTENTS.txt` beside the archives, chunked per subject or one archive under ~10 GB, and `SHA256SUMS`; or a OneDrive folder, or a GitHub repo) and verify the copy;

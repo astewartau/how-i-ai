@@ -1,0 +1,52 @@
+# <Your name>'s computers
+
+Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.md`, imported next to this file by every machine file. Keep this short: it is loaded in every session. (Save as `~/code/<private-repo>/MY-COMPUTERS.md`.)
+
+## Machines
+
+| SSH name | Hostname | What it is for | Runs Claude | Holds |
+|---|---|---|---|---|
+| `laptop` | `<hostname>` | <the machine I use directly> | <yes/no> | <work and personal files> |
+| `<work-vm>` | `<hostname>` | <work development, mostly driven through Claude; always on> | yes | <work only> |
+| `bunya` | `bunya.rcc.uq.edu.au` | UQ's cluster: heavy compute and research data | never (RCC's rule) | research data |
+
+## Who may connect to whom
+
+<One line per machine, or a small table. Name anything that must never connect, and how it is enforced (Tailscale policy, deny rules, the guard-commands hook).>
+
+## Accounts
+
+- Claude: <which accounts, on which machines; if one machine has two, their config folders>.
+- GitHub: <user or organisations>. Cloud storage: <e.g. UQ OneDrive, mounted at `~/onedrive`>.
+- Cluster: user `<username>`, Slurm account `<account>` (details in my cluster file below).
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Code | `~/code/<repo>`, flat (worktrees in `~/code/.worktrees/`) |
+| Work root | `~/work` on <machines>: `projects/<p>/{work,data,env}`, `outbox/`, `scratch-large/` |
+| Documents | `~/onedrive`: Claude writes in <folders, e.g. `research`, `teaching`>; the top and the provider's own folders are mine |
+| Notes and to-do | `~/onedrive/notes` (follow its `Conventions.md`) |
+| Research data, heavy results | Bunya scratch and RDM; bring back only small results |
+| My guides | `~/code/<private-repo>/`: `BUNYA.md` (read before any Bunya work) |
+
+`~/onedrive` syncs both ways: deleting there deletes everywhere. Never point cleanup at it.
+
+## Projects and privacy
+
+- Projects (the same names on every machine and on the cluster): <name: one line each>.
+- Privacy classes in use: <e.g. `public`, `cleared`, `patient` (project x), `private-<name>`>.
+- Cluster collections: listed in my cluster file, never here if this file is public.
+
+## Rules that never bend
+
+- <e.g. personal data never on the work VM; the work VM never connects to the home NAS>
+
+## Where I differ from how-i-ai
+
+- <a rule here that deliberately overrides RULES.md, labelled as an override, with the reason; none is fine>
+
+## Keeping this current
+
+This is my private repo `<github-user>/<private-repo>`, checked out at `~/code/<private-repo>` on every machine that runs Claude. Commit and push changes; each machine pulls hourly (`git pull --ff-only` on a user timer).

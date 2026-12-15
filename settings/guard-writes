@@ -12,7 +12,6 @@ Where Claude may write comes from the same config file as layout/check-layout.sh
 (~/.config/work-layout/<host>.conf, see layout/example.conf):
   WRITE_ALLOWED=(...)    globs; * is one name, ** anything below (and the folder itself);
                          "@repo:DIR" allows anything inside a git repo directly under DIR
-  WRITE_EXCEPTIONS="..." the person's standing exceptions, glob:YYYY-MM-DD (until that date)
   GUARD_WRITES_MODE=ask  or deny: refuse instead of asking
   ROOTS=(...)            work roots: a dated work folder there needs its README first
 With no config file the hook allows everything (the machine has no written layout).
@@ -93,12 +92,11 @@ def find_config():
 
 def read_config(conf):
     script = ('. "$1" >/dev/null 2>&1; for x in "${WRITE_ALLOWED[@]}"; do printf "A\\t%s\\n" "$x"; done; '
-              'for x in ${WRITE_EXCEPTIONS:-}; do printf "E\\t%s\\n" "$x"; done; '
               'for x in "${ROOTS[@]}"; do printf "R\\t%s\\n" "$x"; done; '
               'printf "M\\t%s\\n" "${GUARD_WRITES_MODE:-ask}"')
     out = subprocess.run(["bash", "-c", script, "guard-writes", conf], capture_output=True,
                          text=True, timeout=5).stdout
-    cfg = {"A": [], "E": [], "R": [], "M": ["ask"]}
+    cfg = {"A": [], "R": [], "M": ["ask"]}
     for line in out.splitlines():
         key, _, value = line.partition("\t")
         if key in cfg and value:
@@ -144,17 +142,6 @@ def under(path, folder):
     return path == folder or path.startswith(folder.rstrip("/") + "/")
 
 
-def in_exceptions(path, exceptions):
-    today = datetime.date.today().isoformat()
-    for entry in exceptions:
-        pattern, _, until = entry.rpartition(":")
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", until):
-            pattern, until = entry, "9999-12-31"
-        if until >= today and matches(path, pattern):
-            return True
-    return False
-
-
 PENDING = set()  # READMEs the same Bash command writes (mkdir X && cat > X/README.md && ...)
 
 
@@ -198,8 +185,6 @@ def decide_ask(path, cfg):
         return "deny", "no-readme", f"the work folder {folder} has no README.md yet. Write the README first (new-work skill)"
     if any(matches(p, pat) for p in candidates for pat in BUILTIN_ALLOWED + cfg["A"]):
         return "allow", "layout", ""
-    if any(in_exceptions(p, cfg["E"]) for p in candidates):
-        return "allow", "exception", ""
     if under(norm, TMP) or under(real, TMP):
         return "deny", "tmp", (f"/tmp outside your session scratchpad. Temporary files go in the scratchpad "
                         f"(/tmp/claude-{UID}/.../scratchpad) if small, or the large-scratch folder's "

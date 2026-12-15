@@ -9,7 +9,7 @@ description: Given a file or folder (a download, a dataset, a PDF, an old analys
 
 0. **If the person wants work done on it**, start the work with the `new-work` skill and bring the file in (copy it to the work folder's `inputs/`, or to a new `data/` folder if it is data); never write beside it. Offer to move the original into the layout too; it stays where it is until they say.
 1. **Work out what it is.** Look at the name, type, contents (headers only for data; never print record-level data about people), any README nearby, and where it came from. If it's unclear, ask one short question.
-2. **Find its place** from the table in `CLAUDE.md`:
+2. **Find its place** from the person's file (roots, documents folders) and `RULES.md`:
    - code → a repo in `~/code`;
    - an analysis or its outputs → `~/work/projects/<project>/work/YYYY-MM-DD-slug/` (the date it started);
    - a copy of data → `~/work/projects/<project>/data/YYYY-MM-DD-slug/` (the date it was copied), read-only, with a README;
@@ -19,4 +19,4 @@ description: Given a file or folder (a download, a dataset, a PDF, an old analys
    - an environment → the project's `env/`, rebuilt from a lock file;
    - something the person keeps outside the layout on purpose → leave it, and offer to add it to `OWNER_KEEPS` in the layout config (only the person edits that file).
 3. **Check for an existing home.** If the same data is already in some project's `data/`, refer to that one; never keep a second copy.
-4. **Propose, then wait.** Say what it is, where it should go and why, and the README header you would write (from `~/code/how-i-ai/templates/`). Move it only after a yes. Use `mv`, and if anything might still use the old path (scripts, jobs, links), leave a symlink there.
+4. **Propose, then wait.** Say what it is, where it should go and why, and the README header you would write (from `~/code/how-i-ai/templates/`). Move it only after a yes. Use `mv`, and in the same step fix everything that names the old path (scripts, jobs, configs, links, venv editable-install files); if something can't be fixed now, leave the item where it is. Never leave a link at the old path.

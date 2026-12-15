@@ -1,26 +1,32 @@
 # Running big pieces of work
 
-Some work is too big for one session: a release across several repos, a benchmark campaign, a cluster-wide tidy-up. For those I use one chat as the **orchestrator**. It does little of the work itself. It plans, hands pieces out, checks results, and keeps track.
+*Optional.* Some work is too big for one chat: a release across several repos, a benchmark campaign, a cluster-wide tidy-up. For those I use one chat as the **lead**. It does little of the work itself. It plans, hands pieces out to agents and worker chats, checks results, and keeps track.
 
-## Three files
+## The big job is a work folder
 
-The orchestrator keeps three files in a fixed place (mine are in `~/work/handovers/`):
+A big job lives where any other piece of work does: `projects/<p>/work/YYYY-MM-DD-slug/`, README written first (`new-work` skill). Nothing about it lives in a global file.
 
-- **`STATE.md`**: what is running, what is done, what is next. At most a page. It is rewritten each time, so it always describes now. A check that finds nothing new writes nothing.
-- **`DECISIONS.md`**: things waiting on me, each with the options and a recommendation, and decisions I have made with their date. Kept to about 40 entries; finished ones move to an archive folder.
+- **The README holds the state**: the goal, what is running, what is done, what is next, the decisions made for this job (with their dates), and what waits on the person (each with options and a recommendation). It is rewritten as things change, so it always describes now, and kept to about a page.
+- **`log.md` in the same folder**: one dated line each time a worker, agent or check finishes something, gets blocked or changes the plan, for example `2026-12-14 16:20 scoring worker: re-score done, results in work/2026-12-14-rescore`. Lines are only added, never edited. It belongs to this job and ends with it: `finish-work` keeps what matters in the README.
+- **Pieces that are work of their own** (one worker's analysis, a cluster run) get their own work folders, named in the big job's README.
+- **Decisions that outlast the job** go where they apply: the repo's docs or `CONTRIBUTING.md`, the project's README, a `CLAUDE.md`. Not in a decisions file that grows forever.
+- **History across chats** comes from git, the session transcripts, and each work README's `## Sessions` list.
 
-- **`LOG.md`**: one dated line each time a worker, agent or check finishes something, gets blocked or changes a plan: `2026-12-14 16:20 ukb worker: re-score done, results in projects/ukb/work/...`. Lines are only ever added, never edited; past months move to the archive folder. `STATE.md` is rebuilt from it, so a rewrite can't silently drop anything.
-
-Any new session can read these files and carry on. That matters, because sessions end, machines restart and context runs out.
+Any new chat can read the README and the log and carry on. That matters, because chats end, machines restart and context runs out.
 
 ## Workers and agents
 
-- **Worker sessions**: one per project, started by the orchestrator, each with its own context. They report back when they finish or get stuck.
-- **Agents**: short jobs inside a session (a search, a review, a build). Every brief, to a worker or an agent, is written with the `brief` skill ([`templates/skills/brief/`](../templates/skills/brief/SKILL.md)), so the standing rules travel with it: who owns the work, which folder it works in, push early, stay out of others' folders and jobs, never log in to the cluster.
-- Only a few heavy builds at once (`buildq`), and the orchestrator watches memory and disk.
+- **Worker chats**: one per project or large piece, started by the lead, each with its own context and work folder. They report back when they finish or get stuck.
+- **Agents**: short jobs inside a chat (a search, a review, a build). Every brief, to a worker or an agent, is written with the `brief` skill ([`templates/skills/brief/`](../templates/skills/brief/SKILL.md)), so the standing rules travel with it: who owns the work, which folder it works in, the log line to write, push early, stay out of others' folders and jobs, never log in to the cluster.
+- Code branches carry their own goal and status in empty commits (`RULES.md`, "Code branches"), so a worker picking up a branch reads `git log` first.
+- Only a few heavy builds at once (`buildq`), and the lead watches memory and disk.
 
-## What stays with me
+## What stays with the person
 
-Some decisions aren't the orchestrator's to make: changing a default users rely on, changing a published method, a study direction, a release, deleting anything that isn't clearly temporary. These come to me as options with a recommendation, go into `DECISIONS.md`, and work carries on with whatever doesn't depend on them.
+Some decisions aren't the lead's to make: changing a default users rely on, changing a published method, a study direction, a release, deleting anything that isn't clearly temporary. These go to the person as options with a recommendation, are listed in the big job's README, and work carries on with whatever doesn't depend on them.
 
-**Who is working where.** With several Claude accounts or chats, every work folder's README says which one is working there now (`claude:`, from `claude-whoami`, plus the chat's title) and keeps a dated `## Sessions` list of who started, took over and handed over. A handover updates both, so a person can see which account and chat to open to pick the work up.
+**Who is working where.** With several Claude accounts or chats, every work folder's README says which one is working there now (`claude:`, from `claude-whoami`, plus the chat's title) and keeps a dated `## Sessions` list of who started, took over and handed over. A handover updates both, so the person can see which account and chat to open to pick the work up.
+
+## Before 15 December 2026
+
+This page used to recommend three fixed files for the lead (`STATE.md`, `DECISIONS.md`, `LOG.md`). They grew without end and mixed every job together. To move off them: give each open item a home (its work folder's README, a project README, a repo doc), then stop writing to them.

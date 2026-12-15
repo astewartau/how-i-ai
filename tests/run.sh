@@ -135,13 +135,14 @@ expect "idempotent" "0 README(s) converted" "$("$migrate" --apply "$root" | tail
 grep -q "old-format" <<<"$("$check" "$root")" && bad "no old format left" || ok "no old format left"
 
 
-# Outbox items, dated legacy items, a pending backup and a cluster home.
+# Outbox items, old exception settings (no longer read), links, a pending backup and a cluster home.
 r2=$tmp/scr; h2=$tmp/home
-mkdir -p "$h2/oldenv" "$r2/old/stuff" "$r2/projects/p/work/2026-01-01-pend" "$r2/outbox/2026-01-01-unlabelled" "$r2/outbox/2026-01-02-labelled" "$r2/old" "$r2/older" "$h2/code" "$h2/stray" "$h2/.git"
+mkdir -p "$h2/oldenv" "$r2/old/stuff" "$r2/projects/p/notes" "$r2/projects/p/work/2026-01-01-pend" "$r2/outbox/2026-01-01-unlabelled" "$r2/outbox/2026-01-02-labelled" "$r2/old" "$r2/older" "$h2/code" "$h2/stray" "$h2/.git"
 printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r2/projects/p/README.md"
 printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\nbackup: pending: RDM\n---\n' > "$r2/projects/p/work/2026-01-01-pend/README.md"
 printf -- '---\nwhat: a tar\ndestination: RDM\nstatus: waiting\nupdated: 2026-01-02\n---\n' > "$r2/outbox/2026-01-02-labelled/README.md"
 touch "$r2/outbox/loose.tar"
+ln -s "$r2/projects" "$r2/compat"
 cat > "$tmp/c2.conf" <<X
 ROOTS=("$r2")
 TOP_ALLOWED="projects outbox"
@@ -150,17 +151,20 @@ HOME_ROOT="$h2"
 HOME_ALLOWED="code"
 X
 out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
-expect "outbox + pending + loose home serious count" 3 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
+expect "outbox + pending + loose items serious count" 8 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
 grep -q "^serious	no-backup	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "pending backup is still no-backup" || bad "pending backup is still no-backup"
 grep -q "^serious	no-readme	.*2026-01-01-unlabelled	outbox" <<<"$out2" && ok "unlabelled outbox item is serious" || bad "unlabelled outbox item is serious"
 grep -q "labelled	" <<<"$(grep -v unlabelled <<<"$out2")" && bad "labelled outbox item passes" || ok "labelled outbox item passes"
 grep -q "^minor	loose-outbox	.*loose.tar" <<<"$out2" && ok "loose file in outbox" || bad "loose file in outbox"
-grep -q "^minor	legacy-top	.*/old	until 2999-01-01" <<<"$out2" && ok "legacy item before its date" || bad "legacy item before its date"
-grep -q "^minor	legacy-expired	.*/older	" <<<"$out2" && ok "legacy item past its date" || bad "legacy item past its date"
-grep -q "^minor	legacy-item	.*/old/stuff	inside exception old" <<<"$out2" && ok "items inside an exception are listed" || bad "items inside an exception are listed"
+grep -q "^serious	loose-top	.*/old	" <<<"$out2" && ok "a former exception is loose" || bad "a former exception is loose"
+grep -q "^serious	loose-top	.*/older	" <<<"$out2" && ok "an expired former exception is loose" || bad "an expired former exception is loose"
+grep -q "^serious	loose-top	.*/compat	a link -> " <<<"$out2" && ok "a link at the top is loose" || bad "a link at the top is loose"
+grep -q "^serious	loose-project	.*/projects/p/notes	" <<<"$out2" && ok "a loose item in a project" || bad "a loose item in a project"
+grep -q "^minor	old-setting	.*TOP_LEGACY" <<<"$out2" && ok "TOP_LEGACY reported as an old setting" || bad "TOP_LEGACY reported as an old setting"
+grep -q "legacy" <<<"$(cut -f2 <<<"$out2")" && bad "no legacy kinds left" || ok "no legacy kinds left"
 grep -q "^serious	loose-home	.*/stray" <<<"$out2" && ok "loose item in home is serious" || bad "loose item in home is serious"
 grep -q "loose-home	.*/code" <<<"$out2" && bad "allowed item in home" || ok "allowed item in home"
-grep -q "^minor	legacy-top	.*/home/oldenv	until" <<<"$out2" && ok "dated exception in home" || bad "dated exception in home"
+grep -q "^serious	loose-home	.*/home/oldenv	" <<<"$out2" && ok "a former exception in home is loose" || bad "a former exception in home is loose"
 grep -q "^minor	home-git	" <<<"$out2" && ok "git repo at home" || bad "git repo at home"
 
 
@@ -261,7 +265,7 @@ WRITE_ALLOWED=(
   "$HOME/work/scratch-large/????-??-??-*/**"
   "@repo:$HOME/code"
 )
-WRITE_EXCEPTIONS="$HOME/keep/**:2999-01-01 $HOME/old/**:2000-01-01"
+WRITE_EXCEPTIONS="$HOME/keep/**:2999-01-01"
 X
 export GUARD_WRITES_LOG=$tmp/gw.log
 # gwrun TOOL KEY VALUE [CWD]: prints allow, ask or deny
@@ -287,8 +291,7 @@ expect "gw: /tmp refused" deny "$(w "$tmp/faketmp/out.txt")"
 expect "gw: work folder without README refused" deny "$(w "$bare/out.csv")"
 expect "gw: its README allowed" allow "$(w "$bare/README.md")"
 expect "gw: undated scratch asks" ask "$(w "$gh/work/scratch-large/stuff/x")"
-expect "gw: exception before its date" allow "$(w "$gh/keep/a.txt")"
-expect "gw: exception past its date asks" ask "$(w "$gh/old/a.txt")"
+expect "gw: WRITE_EXCEPTIONS is no longer read" ask "$(w "$gh/keep/a.txt")"
 expect "gw: relative redirect in the start folder asks" ask "$(b 'echo hi > out.txt' "$gh/code")"
 expect "gw: cd into the work folder first" allow "$(b "cd $ok_wf && python x.py > log.txt 2>&1" "$gh/code")"
 expect "gw: cd ~ then write" ask "$(b 'cd && touch x' "$ok_wf")"
@@ -335,5 +338,25 @@ printf '{"oauthAccount":{"emailAddress":"me@example.org"}}' > "$cw/acct/.claude.
 printf 'CLAUDE_ACCOUNTS="%s=work"\n' "$cw/acct" > "$cw/conf/default.conf"
 line=$(CLAUDE_CONFIG_DIR=$cw/acct CLAUDE_CODE_SESSION_ID=abcdef1234 CHECK_LAYOUT_CONF_DIR=$cw/conf HOME=$cw "$repo/guards/claude-whoami")
 case "$line" in "claude: work account (me@example.org) · session abcdef12 · "*) ok "claude-whoami line";; *) bad "claude-whoami line ($line)";; esac
+
+# branch-start and branch-status: a branch's goal and status live in empty commits.
+bs=$tmp/bs; mkdir -p "$bs/code"
+git init -q -b main "$bs/code/r" && git -C "$bs/code/r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t BRANCH_STARTED_BY="tester"
+WORKTREES_DIR="" CODE_DIR=$bs/code "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
+expect "branch-start goal commit" "Goal: fix the parser|Scope: parser only|Started by: tester" "$(git -C "$bs/code/r" log -1 --format=%B feat/a | sed '/^$/d' | paste -sd'|')"
+WORKTREES_DIR=$bs/code/.worktrees CODE_DIR=$bs/code "$repo/branches/branch-start" --chat "my chat" r feat/b "add a test" >/dev/null
+[ -d "$bs/code/.worktrees/r-feat-b" ] && ok "branch-start makes a worktree" || bad "branch-start makes a worktree"
+grep -q 'Started by: tester, "my chat"' <<<"$(git -C "$bs/code/r" log -1 --format=%B feat/b)" && ok "branch-start names the chat" || bad "branch-start names the chat"
+git -C "$bs/code/.worktrees/r-feat-b" commit -q --allow-empty -m "Status: next: write the docs"
+git -C "$bs/code/r" branch -q nogoal main && git -C "$bs/code/r" commit -q --allow-empty -m "work on nogoal" 2>/dev/null
+git -C "$bs/code/r" switch -q nogoal && git -C "$bs/code/r" commit -q --allow-empty -m "a change" && git -C "$bs/code/r" switch -q main
+git -C "$bs/code/r" branch -q merged main
+st=$(CODE_DIR=$bs/code "$repo/branches/branch-status")
+grep -q "^r	feat/a	[0-9-]*	fix the parser	-$" <<<"$st" && ok "branch-status: goal, no status" || bad "branch-status: goal, no status ($st)"
+grep -q "^r	feat/b	.*	add a test	next: write the docs$" <<<"$st" && ok "branch-status: latest status" || bad "branch-status: latest status"
+grep -q "^r	nogoal	.*(no goal commit)" <<<"$st" && ok "branch-status: no goal commit" || bad "branch-status: no goal commit"
+grep -q "	merged	" <<<"$st" && bad "branch-status skips merged branches" || ok "branch-status skips merged branches"
+"$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

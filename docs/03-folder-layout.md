@@ -6,10 +6,10 @@ Every kind of thing has one documented place, the same on every machine and on B
 
 | What | Where | Notes |
 |---|---|---|
-| Code | `~/code/<repo>`, flat | Every repo on GitHub. Never inside `data/`. |
+| Code | `~/code/<repo>`, flat | Every repo on GitHub. Never inside `data/` or on scratch. Worktrees in `~/code/.worktrees/`. |
 | Analyses | `~/work/projects/<project>/work/YYYY-MM-DD-slug/` | One folder per piece of work, README first. |
 | Data | `~/work/projects/<project>/data/YYYY-MM-DD-slug/` | Copies of data and promoted results. Read-only, README required. |
-| Environments | `~/work/projects/<project>/env/` | One per project, rebuildable from a lock file in the project's repo. |
+| Environments | `~/work/projects/<project>/env/` | One per project (named ones in `env/<name>`), built with uv from a lock file in the project's repo, with the env's Python in `env/python`. |
 | One-offs, admin | `~/work/projects/admin/work/YYYY-MM-DD-slug/` | Tidy-ups, audits, support cases. |
 | Documents | OneDrive, in a documented folder structure | Papers, grants, talks, PDFs, reviews. For example `research/{grants,presentations,projects,reference}`, `teaching/`, `supervision/`. Results and figures copied here get a README beside them (see below). |
 | Notes, to-do | OneDrive `notes/` (an Obsidian vault) | See [Notes vault](07-notes-vault.md). |
@@ -88,46 +88,48 @@ Untouched copies of external data, and results promoted from `work/`.
 
 ## Where Claude may write
 
-Only the person keeps things outside the layout. Claude writes only in:
+The rules are in [`RULES.md`](../RULES.md) ("Where Claude may write"), loaded in every session. The reasoning behind them:
 
-- a dated work folder (README first), a `data/` folder, a project's `env/`, the outbox, and the fixed folders the machine file lists;
-- a repo the task changes;
-- the documented documents folders (OneDrive) and the notes vault, following their rules;
-- the session scratchpad, for files only this session needs;
-- tool and config folders, when changing them is the task.
+- Only the person keeps things outside the layout. Anything else loose was left by a session, and a later session can't tell what it is, so the check reports it as serious.
+- A task needs a work folder as soon as it writes a file anyone may want after the session ends: a script, a result, a figure, an edited or converted document, a log worth reading. That includes quick one-off requests, which are the ones most often left lying around. An answer in the chat, or files needed only while the task runs, need no folder.
+- Tools often write beside their input or in the current folder by default. So inputs from elsewhere (a download, an attachment, a path the person names) are copied into the layout first, and every output path is set explicitly.
+- The person's own places (home, Downloads, Desktop, anything in `OWNER_KEEPS`) are theirs to tidy. Claude may suggest a tidy there and never moves anything on its own initiative.
+- The `guard-writes` hook ([`settings/`](../settings/README.md)) enforces this: a write elsewhere shows the person a permission prompt with the reason, and only the person can approve it.
 
-A task needs a work folder as soon as it writes a file anyone may want after the session ends: a script, a result, a figure, an edited or converted document, a log worth reading. That includes quick one-off requests. An answer in the chat, or files needed only while the task runs, need no folder.
+**Temporary files.** Small ones go in the session scratchpad (Claude Code gives each session one). Large ones go in `~/work/scratch-large/YYYY-MM-DD-slug/`, one dated folder per piece of temporary work, named after the work folder it serves. Nothing may depend on scratch: no code, no envs, no results and no notes. The check lists anything there older than 30 days, and `finish-work` or the tidy-up deletes it.
 
-Claude never writes at the top of home, in Downloads or Desktop, at the top of a root, in the code folder outside a repo, in the folder the session started in just because it started there, or beside an input that lives somewhere else.
+**Results for people to open.** Results or figures copied to a documents folder (OneDrive or similar) get a `README.md` in that folder, written at the moment of copying, from [`templates/results-README.md`](../templates/results-README.md): the question, the answer in plain words, how it was made, the key numbers, the limits, what each file is, and where the work folder and its `run.sh` are. These copies are what people open later, away from the work folder, so they must make sense on their own.
 
-An input from elsewhere (a download, an email attachment, another folder, a path the person names) comes into the layout first: data to a new `data/YYYY-MM-DD-slug/` (copy, README, read-only), a single document to the work folder's `inputs/`. The original path goes in the README's `inputs:`. Outputs go in the work folder, never beside the original. The original is the person's: Claude offers to move or delete it and leaves it alone until told.
+## Moving things
 
-**Temporary files.** Small ones go in the session scratchpad (Claude Code gives each session one). Large ones go in `~/work/scratch-large/YYYY-MM-DD-slug/`, one dated folder per piece of temporary work, named after the work folder it serves. Nothing may depend on scratch: no envs (they go in `projects/<p>/env/`), no results and no notes (they go in the work folder). The check lists anything there older than 30 days, and `finish-work` or the tidy-up deletes it.
+Moving means fixing every reference in the same step (`RULES.md`, "Moving and deleting"). Before a move, find what names the path:
 
-When the person points at a loose file, Claude offers to bring it into the layout (`where-does-this-go`) and never adds files beside it. The `guard-writes` hook (`settings/`) enforces this: a write elsewhere shows the person a permission prompt with the reason, and only the person can approve it.
+- running processes (`/proc/*/cwd`, `/proc/*/fd`), services and timers (`systemctl --user show -p ExecStart -p WorkingDirectory`), cron, scheduled Claude tasks, and on a cluster every running and pending job;
+- scripts, configs, READMEs, `CLAUDE.md` files and memory (`grep -r` for the path, and for any variable that holds it);
+- symlinks into or out of it;
+- Python environments: venvs store absolute paths, and an editable install leaves the source path in `.pth`, `__editable__*finder.py` and `direct_url.json` files. Rebuild the env from its lock file rather than moving it, and reinstall editable packages from their new path.
 
-The person's own places (home, Downloads, Desktop, and anything listed in `OWNER_KEEPS`) are theirs to tidy. When Claude comes across loose files there, for any reason, it may suggest a tidy; it never moves, renames or deletes anything there on its own initiative, only when asked.
+Fix them all, then move. If something can't be fixed now, leave the item where it is and note why in its README.
 
-## Rules I give agents
+## Code branches
 
-- The rules above. New work goes in a new dated `work/` folder, README written first. Nothing loose at the top of `~/work`.
-- When work ends: follow the `finish-work` skill. Update the README, promote and back up consequential results, push code, and delete temporary files, caches and the bulk of throwaway work.
-- Results or figures copied to a documents folder (OneDrive or similar) get a `README.md` in that folder, written at the moment of copying, from [`templates/results-README.md`](../templates/results-README.md): the question, the answer in plain words, how it was made (data, code commit, seed, software versions), the key numbers, the limits, what each file is, and where the work folder and its `run.sh` are. A parent folder gets a short README pointing to its subfolders. These copies are what people open later, away from the work folder, so they must make sense on their own.
-- To move something other scripts use: move it, leave a symlink at the old path, update the references, then remove the symlink.
-- Before deleting anything on a cluster, check that no running or pending job uses it, including through variables in sourced scripts.
+A branch records what it is for in git itself, so any later session can pick it up:
+
+- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <claude-whoami output>, "<chat title>"`. [`branches/branch-start`](../branches/branch-start) makes the branch (as a worktree in `WORKTREES_DIR` if you use worktrees) and writes that commit; `--pr` also opens a draft pull request with the goal as its body.
+- When work pauses: one empty commit, `Status: <done | next: ... | blocked: ...>`.
+- Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch under `~/code` with its goal, latest status and last commit date, and flags branches with no goal.
+- No notes files or decision logs in the branch: those belong in the work folder. A squash merge folds the empty commits away.
 
 ## Checking it
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: a folder with no README, private data that others can read, a `data/` folder that is writable, consequential work marked done with no backup, a missing root, and anything loose: at the top of a root, at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`). An env in temporary space (`SCRATCH_DIRS`) is serious too, because something depends on it;
-- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, leftover links, exceptions past their date and every item inside an exception folder, envs inside work folders (they belong in `env/`), and items in temporary space that are undated or older than `SCRATCH_MAX_DAYS` (default 30).
+- **serious**: a folder with no README, private data that others can read, a `data/` folder that is writable, consequential work marked done with no backup, a missing root, and anything loose, links included: at the top of a root, inside a project (anything but `data/`, `work/`, `env/` and the README), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`). An env in temporary space (`SCRATCH_DIRS`) is serious too, because something depends on it;
+- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, envs inside work folders (they belong in `env/`), items in temporary space that are undated or older than `SCRATCH_MAX_DAYS` (default 30), and settings that are no longer read.
 
-Only the person keeps things outside the layout, and they list what they keep in the config's `OWNER_KEEPS` (full paths); the check never reports those. Anything else loose was left by a session, which is why it counts as serious.
+There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it. An old folder that scripts still use is not an exception: fix the scripts, then move it.
 
 An outbox item with no README is serious, like any other folder. `backup: pending: <where>` labels work that waits on the outbox, but it still counts as no backup.
-
-Exceptions (an old top-level folder or link kept while scripts still use it) go in the config's `TOP_LEGACY` as `name:YYYY-MM-DD`, the date by which it should be gone, with an owner in your notes. Without a date, an exception never gets cleared. Only the person adds an exception: Claude proposes one, with the reason and a date, and adds it after a yes.
 
 `check-layout.sh --serious` lists only the serious ones, and `--count` prints just their number. I show that number in the session-start health line (`guards/vm-health --hook`) on every machine that runs Claude, so serious problems get noticed. A machine with no config says so in that line instead of staying silent. Minor ones get fixed in batches during a weekly tidy-up (`tidy-check` skill).
 
@@ -135,6 +137,15 @@ Settings live in `~/.config/work-layout/`: the first of `<host>.conf` (from `hos
 
 ## Migrating
 
-Nothing has to move on day one. Start new work in the new layout, and move old folders as each piece of work finishes.
+Nothing has to move on day one. Start new work in the new layout, and move old folders as each piece of work finishes, fixing what refers to them as you go.
 
 READMEs written in the earlier format (`Goal: ...` lines under the title) still count, and are listed as `old-format`. [`layout/migrate-readmes`](../layout/migrate-readmes) converts them: run it on a root to see what would change, then with `--apply`.
+
+**If you set up before 15 December 2026**, these changed:
+
+1. **Rules moved into [`RULES.md`](../RULES.md).** Your machine file imports it (`@~/code/how-i-ai/RULES.md`); your own files keep only facts. Delete the rule sections your machine file copied from the old `templates/CLAUDE.md` ("Layout rules", "Where Claude may write", "Memory"), and move your machine table and places into a `MY-COMPUTERS.md` from [`templates/my-computers.md`](../templates/my-computers.md). Anything you want to work differently goes under "Where I differ from how-i-ai".
+2. **No exceptions.** `TOP_LEGACY` and `WRITE_EXCEPTIONS` are no longer read, and the check lists them as `old-setting`: delete them from your configs. Former exceptions now show as loose (serious) until you move them or add them to `OWNER_KEEPS`. A link at the top of a root is loose too. jsub no longer reads `~/.config/jsub/legacy`: move those job folders into work folders first.
+3. **No compatibility links.** When you move something, fix what refers to it; don't leave a link at the old path. Remove the links you have once their users are fixed.
+4. **No global handover files.** A big job is a work folder whose README holds its state and decisions, with its own `log.md` ([docs/10](10-orchestration.md)). Finish your current `STATE.md`/`DECISIONS.md`/`LOG.md` by moving open items into the work folders and READMEs they belong to, then stop writing to them.
+5. **Memory holds less** ([docs/09](09-memory.md)): move project facts and decisions out of memory into the project's README or repo docs.
+6. **Code branches** start with a `Goal:` commit (above).

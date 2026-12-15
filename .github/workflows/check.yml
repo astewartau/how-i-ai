@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Shell scripts (shellcheck)
         run: |
-          files=$(grep -lE '^#!.*(bash|/sh)' -r layout bunya guards settings tests 2>/dev/null | grep -v '\.slurm$' || true)
+          files=$(grep -lE '^#!.*(bash|/sh)' -r layout bunya guards settings branches tests 2>/dev/null | grep -v '\.slurm$' || true)
           echo "$files"
           shellcheck -x --severity=warning $files
       - name: Python scripts (compile)

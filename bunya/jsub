@@ -18,9 +18,8 @@ After a successful submission it appends a line to logs/jobs.tsv (time, job ID, 
 sha256 of the script, arguments) and keeps a copy of the script as logs/<jobid>.sbatch.
 
 Settings (environment): JSUB_ROOTS, the folders work folders may be under (default
-/scratch/); JSUB_SBATCH, the sbatch command. Scripts in older folders that predate the
-layout can be allowed for now by listing a path prefix per line in ~/.config/jsub/legacy;
-only the resource, partition, TMPDIR and home/RDM rules apply to them.
+/scratch/); JSUB_SBATCH, the sbatch command. There are no exceptions: a script in an older folder
+moves into a work folder (and whatever names its old path is fixed) before it runs.
 """
 import hashlib, os, re, shlex, shutil, subprocess, sys, time
 from pathlib import Path
@@ -107,16 +106,12 @@ def main():
 
     problems = []
     roots = [r for r in os.environ.get("JSUB_ROOTS", "/scratch/").split(":") if r]
-    legacy_file = Path.home() / ".config/jsub/legacy"
-    legacy = [l.strip() for l in legacy_file.read_text().splitlines()
-              if l.strip() and not l.startswith("#")] if legacy_file.exists() else []
     m = WORK.match(str(real))
     work = Path(m.group("work")) if m and any(str(real).startswith(r) for r in roots) else None
-    is_legacy = work is None and any(str(real).startswith(p) for p in legacy)
-    if work is None and not is_legacy:
+    if work is None:
         problems.append(f"the script is not in a dated work folder (<root>/projects/<project>/work/YYYY-MM-DD-slug/): {real}. "
                         "Put it in the work folder for this piece of work (new-work skill); one-off jobs go in projects/admin/work/.")
-    elif work is not None and not (work / "README.md").is_file():
+    elif not (work / "README.md").is_file():
         problems.append(f"{work} has no README.md: write it first (templates/work-README.md).")
 
     need = [("account", ["account"]), ("partition", ["partition"]), ("qos", ["qos"]), ("time", ["time"]),
@@ -177,8 +172,6 @@ def main():
         for p in problems:
             print(f"  - {p}", file=sys.stderr)
         sys.exit(3)
-    if is_legacy:
-        print(f"jsub: {real} is in a legacy folder ({legacy_file}); move it into a work folder when you can.", file=sys.stderr)
     if check_only:
         print(f"jsub: ok {real}")
         return

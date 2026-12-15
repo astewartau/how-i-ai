@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# branch-start: start a code branch with its goal written into git, so any later
+# session can see what the branch is for (how-i-ai RULES.md, "Code branches").
+#
+#   branch-start [--scope TEXT] [--chat TITLE] [--pr] <repo> <branch> "<goal>"
+#
+# <repo> is a path, or a repo name under $CODE_DIR (default ~/code). The branch starts
+# from the default branch (origin's, if there is one). If WORKTREES_DIR is set (in the
+# environment or the layout config, e.g. "$HOME/code/.worktrees"), the branch gets its
+# own worktree there as <repo>-<branch>; otherwise the repo's checkout switches to it.
+# The first commit is empty, with the message:
+#   Goal: <goal>
+#
+#   Scope: <scope>                       (only with --scope)
+#   Started by: <claude-whoami>, "<chat>"  (the chat only with --chat)
+# --pr pushes the branch and opens a draft pull request with the goal as its body.
+# Later: `git commit --allow-empty -m "Status: <done | next | blocked: ...>"` when work
+# pauses, and `branch-status` lists every open branch with its goal and status.
+set -euo pipefail
+
+scope=""; chat=""; pr=0
+while [ $# -gt 0 ]; do
+    case $1 in
+        --scope) scope=$2; shift 2 ;;
+        --chat) chat=$2; shift 2 ;;
+        --pr) pr=1; shift ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        *) break ;;
+    esac
+done
+[ $# -eq 3 ] || { echo "usage: branch-start [--scope TEXT] [--chat TITLE] [--pr] <repo> <branch> \"<goal>\"" >&2; exit 2; }
+repo=$1; branch=$2; goal=$3
+case $goal in *$'\n'*) echo "branch-start: the goal is one line" >&2; exit 2 ;; esac
+[ -d "$repo" ] || repo=${CODE_DIR:-$HOME/code}/$repo
+repo=$(git -C "$repo" rev-parse --show-toplevel) || { echo "branch-start: not a git repo: $1" >&2; exit 2; }
+
+# WORKTREES_DIR from the environment, else from the layout config.
+if [ -z "${WORKTREES_DIR+x}" ]; then
+    conf=${CHECK_LAYOUT_CONF:-}
+    if [ -z "$conf" ]; then
+        dir=${CHECK_LAYOUT_CONF_DIR:-$HOME/.config/work-layout}
+        host=$(hostname -s 2>/dev/null || uname -n); host=${host%%.*}
+        for name in "$host" default; do [ -f "$dir/$name.conf" ] && { conf=$dir/$name.conf; break; }; done
+    fi
+    # shellcheck source=/dev/null
+    WORKTREES_DIR=$( [ -n "$conf" ] && [ -f "$conf" ] && { . "$conf" >/dev/null 2>&1; printf '%s' "${WORKTREES_DIR:-}"; } || true)
+fi
+
+git -C "$repo" show-ref --verify --quiet "refs/heads/$branch" && { echo "branch-start: $branch already exists in $repo" >&2; exit 1; }
+git -C "$repo" fetch -q origin 2>/dev/null || true
+default=$(git -C "$repo" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || true)
+if [ -z "$default" ]; then
+    for b in main master; do git -C "$repo" show-ref --verify --quiet "refs/heads/$b" && { default=$b; break; }; done
+fi
+[ -n "$default" ] || { echo "branch-start: can't find the default branch of $repo" >&2; exit 1; }
+
+if [ -n "$WORKTREES_DIR" ]; then
+    where=$WORKTREES_DIR/$(basename "$repo")-${branch//\//-}
+    mkdir -p "$WORKTREES_DIR"
+    git -C "$repo" worktree add -q -b "$branch" "$where" "$default"
+else
+    where=$repo
+    git -C "$repo" switch -q -c "$branch" "$default"
+fi
+
+by=${BRANCH_STARTED_BY:-}
+if [ -z "$by" ]; then
+    whoami=$(dirname "$(readlink -f "$0")")/../guards/claude-whoami
+    by=$("$whoami" 2>/dev/null || true); by=${by#claude: }
+    [ -n "$by" ] || by="$(id -un)@$(hostname 2>/dev/null || uname -n), $(date +%F)"
+fi
+[ -n "$chat" ] && by="$by, \"$chat\""
+msg="Goal: $goal"
+msg="$msg"$'\n'
+[ -n "$scope" ] && msg="$msg"$'\n'"Scope: $scope"
+msg="$msg"$'\n'"Started by: $by"
+git -C "$where" commit -q --allow-empty -m "$msg"
+
+if [ "$pr" = 1 ]; then
+    git -C "$where" push -q -u origin "$branch"
+    body="Goal: $goal"
+    [ -n "$scope" ] && body="$body"$'\n\n'"Scope: $scope"
+    (cd "$where" && gh pr create --draft --title "$goal" --body "$body")
+fi
+echo "branch-start: $branch in $where, from $default"

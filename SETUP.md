@@ -1,6 +1,8 @@
 # Setup: instructions for Claude
 
-You are helping someone move to the way of working described in this repository. Read `README.md` and everything in `docs/` first, and `bunya/BUNYA.md` if they use Bunya.
+You are helping someone move to the way of working described in this repository. Read `README.md`, `RULES.md` and everything in `docs/` first, and `bunya/BUNYA.md` if they use Bunya.
+
+What the setup builds, and nothing more: a clone of this repo at `~/code/how-i-ai` (used in place, never copied out); a private repo of their own holding `MY-COMPUTERS.md` (from `templates/my-computers.md`), one `machines/<machine>.md` per machine (from `templates/machine.md`, linked as `~/.claude/CLAUDE.md` and importing `RULES.md` and `MY-COMPUTERS.md`), one `layout/<hostname>.conf` per machine (from `layout/example.conf`) and, for Bunya users, `BUNYA.md` with their cluster details; the empty layout; the hooks; and the skills they choose.
 
 This is not a one-step install. Most people have years of files in their own arrangement, often across several machines. The goal is that, at the end, everything they keep has a documented place and a new session can understand whatever it finds. Getting there means learning what they have, agreeing a plan with them, and moving things in stages. It will usually take several sessions.
 
@@ -38,6 +40,7 @@ Ask these in one message, short and grouped, so the person can answer quickly (d
 7. **Bunya and RDM.** Do you use Bunya? Which RDM collections?
 8. **Always on.** Would you like to start and follow Claude sessions from your phone (Claude Remote Control)? On which machine?
 9. **Never.** Anything that must never happen? (Personal data on a work machine, deleting from a synced folder, data leaving Bunya.)
+10. **Accounts.** Which Claude accounts do you use, on which machines? Your GitHub user or organisations?
 
 ## Step 2: Survey (read-only)
 
@@ -56,8 +59,8 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 
 ## Step 3: Agree the layout and the plan
 
-1. **Agree the places.** Using `docs/03-folder-layout.md` and the table in `templates/CLAUDE.md`, agree with the person where each kind of thing will live on this machine: the work root (default `~/work`), the code folder (default `~/code`), the documents structure (for example in OneDrive), notes.
-2. **Agree the projects.** From the survey, propose a short list of project names (lowercase, short). Everything that isn't code, documents or notes will end up in one of them, or in `admin`.
+1. **Agree the places.** Using `docs/03-folder-layout.md` and the "Where things live" table in `templates/my-computers.md`, agree with the person where each kind of thing will live on this machine: the work root (default `~/work`), the code folder (default `~/code`), the documents structure (for example in OneDrive), notes.
+2. **Agree the projects.** From the survey, propose a short list of project names (lowercase, short), the same on every machine and on the cluster, and each one's privacy class. Everything that isn't code, documents or notes will end up in one of them, or in `admin`.
 3. **Write the plan** in `plan.md`: for every surveyed item, current path → new place → why, grouped into batches (for example: code first, then one batch per project, then documents). Mark items that are temporary or rebuildable (caches, build outputs, downloaded installers) as "candidate to delete: ask". Mark items to leave where they are.
 4. **Go through the plan with the person** and adjust it. Only then start changing things.
 
@@ -65,10 +68,14 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 
 1. Create the setup log folder (above).
 2. Clone this repo to `~/code/how-i-ai`. Scripts, templates and skills are used from there, and `git pull` brings in fixes; nothing is copied out of it.
-3. Make a private Git repo for their own files (suggest `~/code/<name>-systems`, private on GitHub): `machines/<machine>.md`, and once there are two machines, a shared file for what they have in common. Write the machine file from `templates/CLAUDE.md`, filled in from the answers and the agreed plan, and link it into place: `ln -s ~/code/<private-repo>/machines/<machine>.md ~/.claude/CLAUDE.md` (move any existing `~/.claude/CLAUDE.md` into the repo first, after showing the merge). See `docs/02-claude-md.md`.
+3. Make a private Git repo for their own files (suggest `~/code/<name>-systems`, private on GitHub), laid out as in `docs/02-claude-md.md`:
+   - `MY-COMPUTERS.md` from `templates/my-computers.md`: machines, connections, accounts, where things live, projects and privacy classes, rules that never bend. Facts only; a rule they want to work differently goes under "Where I differ from how-i-ai".
+   - `machines/<machine>.md` from `templates/machine.md`, importing `@~/code/how-i-ai/RULES.md` and `MY-COMPUTERS.md`. Link it into place: `ln -s ~/code/<private-repo>/machines/<machine>.md ~/.claude/CLAUDE.md`. If a `~/.claude/CLAUDE.md` exists, sort its contents first: facts into their files, rules dropped where `RULES.md` already has them (show the person the merge).
+   - Count the lines loaded at session start (`RULES.md`, their two files, any `CLAUDE.md` in the start folder, the memory index): under about 200.
+   - A user timer that runs `git pull --ff-only` hourly in the private repo and in `~/code/how-i-ai`.
 4. Create the empty layout: `~/work/projects/<project>/{work,data}` for each agreed project, plus `admin`, each with a README from `templates/project-README.md` stating its privacy class.
-5. Make the check's config: copy `layout/example.conf` to `~/.config/work-layout/$(hostname -s).conf` (keep the original in the private repo and symlink it if they like) and adjust it: the roots, what they keep outside the layout (`OWNER_KEEPS`, for example Downloads) and where Claude may write (`WRITE_ALLOWED`). Run `~/code/how-i-ai/layout/check-layout.sh` once.
-6. Link the skills they want into `~/.claude/skills/`: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>`.
+5. Make the check's config: copy `layout/example.conf` to `~/code/<private-repo>/layout/$(hostname -s).conf`, link it from `~/.config/work-layout/`, and adjust it: the roots, what they keep outside the layout (`OWNER_KEEPS`, for example Downloads) and where Claude may write (`WRITE_ALLOWED`). Run `~/code/how-i-ai/layout/check-layout.sh` once.
+6. Link the skills they want into `~/.claude/skills/`: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>`, and `branches/branch-start` and `branch-status` (with `guards/claude-whoami`) into `~/.local/bin/`.
 7. On every machine that runs Claude, add the hooks from `settings/settings.example.json`: the SessionStart line (`guards/vm-health --hook`, which shows the layout count), `guard-commands` and `guard-writes`. Test `guard-writes` first (`settings/README.md`).
 
 ## Step 5: Reorganise, one batch at a time
@@ -86,8 +93,8 @@ Code repos move into `~/code`, flat. Old analyses become dated `work/` folders (
 
 - Use `mv` within a disk. Across disks, copy, verify (sizes or checksums), then remove the original only after the person agrees.
 - Before moving a git repo, make sure its work is committed and pushed, or note that it isn't.
-- Before moving a folder, check what refers to it: running processes (`/proc/*/cwd`), cron and services, scripts and configs that name the path (`grep -r` in their code), symlinks into it, and environments (venvs and conda envs store absolute paths and break when moved; rebuild them, or leave a symlink).
-- If anything might still use the old path, leave a symlink there and note it in `moves.md`. Remove symlinks later, once nothing uses them.
+- Before moving a folder, find what refers to it (`docs/03-folder-layout.md`, "Moving things"): running processes (`/proc/*/cwd`), cron and services, scripts and configs that name the path (`grep -r` in their code), symlinks into it, and environments (venvs and conda envs store absolute paths, and editable installs leave the source path in `.pth`, `__editable__*finder.py` and `direct_url.json`; rebuild them from a lock file).
+- Fix every reference in the same batch as the move, and list the fixes in `moves.md`. Never leave a link at the old path. If something can't be fixed yet, leave that item where it is and say so in the plan.
 - Synced folders (OneDrive and the like) sync moves and deletes to every device. Move inside them in small batches, and never delete in bulk.
 
 ## Step 6: Other machines
@@ -106,15 +113,15 @@ If they use Bunya:
 4. Copy `bunya/BUNYA.md` to where they keep private guides, fill in the placeholders (username, Slurm account, project space, `<work machine>`), and add a one-line pointer to it in `CLAUDE.md`.
 5. Do a first login together with the skill: you run `bunya-connect`, tell them the number, they approve it on their phone.
 6. Offer `bunya/bashrc-snippet.sh` for their Bunya `~/.bashrc`.
-6b. Copy `bunya/jsub` to `~/bin/jsub` on Bunya, add the `require-jsub` hook to `~/.claude/settings.json` on the work machine (`settings/settings.example.json`), and link the `submit-job` skill. List any old job folders that still run jobs in `~/.config/jsub/legacy` on Bunya until they are moved.
-7. Survey and reorganise their Bunya space the same way, with Bunya's rules: anything that reads many files (`du`, `find`) runs in a `debug` job, never on the login node; scratch is purged after 90 days idle, so precious data goes to RDM. Ask which RDM collections they use and what each holds, and write that into their private Bunya guide (never into this repo). For the layout check on Bunya, copy `layout/check-layout.sh` to `~/bin/` there and `layout/bunya.conf` to `~/.config/work-layout/default.conf`, and run it in a job as its header shows.
+6b. Copy `bunya/jsub` to `~/bin/jsub` on Bunya, add the `require-jsub` hook to `~/.claude/settings.json` on the work machine (`settings/settings.example.json`), and link the `submit-job` skill. jsub only accepts scripts in work folders: old job folders that still run jobs move first.
+7. Survey and reorganise their Bunya space the same way, with Bunya's rules: anything that reads many files (`du`, `find`) runs in a `debug` job, never on the login node; scratch is purged after 90 days idle, so precious data goes to RDM. Ask which RDM collections they use and what each holds, and write that into their private `BUNYA.md` (never into this repo). Each collection holds only its own research project's material (`docs/05-rdm.md`). For the layout check on Bunya, copy `layout/check-layout.sh` to `~/bin/` there and `layout/bunya.conf` to `~/.config/work-layout/default.conf`, and run it in a job as its header shows.
 
 ## Step 8: Notes and guard rails
 
 - **Notes vault** (optional): if they want one, set it up or adapt their existing notes with `templates/notes/Conventions.md`, and add a pointer from `CLAUDE.md` (`docs/07-notes-vault.md`).
-- **Guard rails:** turn the "never" answers from step 1 into lines in `CLAUDE.md`, and also into rules that are enforced (`settings/README.md`): the `guard-commands` hook with their synced folders, secrets file and blocked hosts; deny rules in `~/.claude/settings.json`; and, for machines that must never connect, a Tailscale access policy (`settings/tailscale-acl.example.hujson`).
+- **Guard rails:** turn the "never" answers from step 1 into lines under "Rules that never bend" in `MY-COMPUTERS.md`, and also into rules that are enforced (`settings/README.md`): the `guard-commands` hook with their synced folders, secrets file and blocked hosts; deny rules in `~/.claude/settings.json`; and, for machines that must never connect, a Tailscale access policy (`settings/tailscale-acl.example.hujson`).
 - **Resource guards** (for an always-on machine, or one running many sessions): offer the rest of `guards/README.md` (clean-up timers, memory cap, `buildq`). The SessionStart hook is already in place from step 4.
 
 ## Finish
 
-When the plan is done on every machine, summarise what moved, what stayed and why, what is still open, and where the setup log is. Suggest a weekly tidy check (`tidy-check` skill), starting new work with the `new-work` skill and ending it with `finish-work`, so the layout stays predictable from now on. If they will run big multi-session work, point them to `docs/10-orchestration.md` and the `brief` skill.
+When the plan is done on every machine, summarise what moved, what stayed and why, what is still open, and where the setup log is. Suggest a weekly tidy check (`tidy-check` skill), starting new work with the `new-work` skill and ending it with `finish-work`, and starting code branches with `branches/branch-start`, so the layout stays predictable from now on. If they will run big multi-chat work, point them to `docs/10-orchestration.md` and the `brief` skill; for web previews or passing secrets in, `docs/11-extras.md`. Finish the setup's own work folder with `finish-work`.
