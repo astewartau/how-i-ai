@@ -4,7 +4,7 @@
 
 Bunya is UQ's HPC cluster, run by RCC (Research Computing Centre). I haven't used it by hand in weeks: Claude writes, submits and checks my jobs from my work machine, and I approve the Okta login on my phone.
 
-The full guide I give Claude is [`bunya/BUNYA.md`](../bunya/BUNYA.md): RCC's rules, jobs, storage, layout, Python environments and known problems, with placeholders where my own details were. RCC's rules are written there once; this page only explains how the pieces fit. Copy the guide to your private repo, fill it in, and point to it from your `CLAUDE.md` ("For Bunya, read `<path>/BUNYA.md` first").
+The full guide I give Claude is [`bunya/BUNYA.md`](../bunya/BUNYA.md): RCC's rules, jobs, storage, layout, Python environments and known problems. RCC's rules are written there once; this page only explains how the pieces fit. Use the guide from your clone of this repo, keep your own details (username, Slurm account, project space, RDM collections) in a short private `BUNYA.md`, and point to both from your `MY-COMPUTERS.md` ("For Bunya, read `~/code/how-i-ai/bunya/BUNYA.md` first, then `~/code/<private-repo>/BUNYA.md`").
 
 ## How it works
 
@@ -22,14 +22,14 @@ The full guide I give Claude is [`bunya/BUNYA.md`](../bunya/BUNYA.md): RCC's rul
 - Storage: home, scratch (purged after 90 days idle), project space, RDM.
 - The same project layout as on my machine, under `$SCR/projects/`.
 - One Python environment per project, built with uv from a lock file.
-- Rules for agents, including checking running jobs before deleting anything.
+- Checking running jobs before deleting or moving anything.
 - Known problems and their fixes, each with a date.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| [`bunya/BUNYA.md`](../bunya/BUNYA.md) | The guide template |
+| [`bunya/BUNYA.md`](../bunya/BUNYA.md) | The guide |
 | [`bunya/bunya-connect`](../bunya/bunya-connect), [`bunya/bunya-askpass`](../bunya/bunya-askpass) | Login helper for use without a terminal |
 | [`bunya/ssh-config.example`](../bunya/ssh-config.example) | SSH config block |
 | [`bunya/bashrc-snippet.sh`](../bunya/bashrc-snippet.sh) | Scratch, temp and cache settings for Bunya's `~/.bashrc` |

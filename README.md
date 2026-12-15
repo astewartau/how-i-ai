@@ -5,7 +5,7 @@ How I set up my computers and files so that Claude Code can do a large share of 
 > **To use it:** clone this repo to `~/code/how-i-ai`, open Claude Code and say
 > *"Read ~/code/how-i-ai and help me set this up. Start with SETUP.md."*
 >
-> Claude will ask you questions, look through what is on your machines, and agree a plan with you for reorganising your files. It moves things in batches you approve, keeps a log so any move can be undone, and sets up only the parts you want. Expect it to take a few sessions. Set up before 15 December 2026? See [Migrating](docs/03-folder-layout.md#migrating).
+> Claude will ask you questions, look through what is on your machines, and agree a plan with you for reorganising your files. It moves things in batches you approve, keeps a log so any move can be undone, and sets up only the parts you want. Expect it to take a few sessions.
 
 ## The whole layout on one screen
 
@@ -59,7 +59,7 @@ On top of that, optional and independent of the above:
 | [`SETUP.md`](SETUP.md) | Instructions for Claude: how to set this up for a new person, step by step |
 | [`docs/`](docs/) | The reasoning and details behind each part |
 | [`templates/`](templates/) | The person's own files (`my-computers.md`, `machine.md`), README templates, a notes-vault conventions file, skills |
-| [`layout/`](layout/) | A read-only layout check script, its configs, and a converter for old-format READMEs |
+| [`layout/`](layout/) | A read-only layout check script and its configs |
 | [`bunya/`](bunya/) | Working with UQ's Bunya cluster through Claude: login helper, RCC rules, job template, `jsub` (checks and records every job), environment settings |
 | [`remote/`](remote/) | Running Claude Remote Control as an always-on service |
 | [`settings/`](settings/) | Claude Code settings, a hook that refuses commands that must never run, and a Tailscale policy example |
@@ -80,7 +80,7 @@ On top of that, optional and independent of the above:
 9. [Memory](docs/09-memory.md): what Claude remembers between sessions, and keeping it small
 10. [Running big pieces of work](docs/10-orchestration.md): a lead chat, workers and agents, with the job's state in its own work folder
 11. [Optional extras](docs/11-extras.md): web previews and a page for passing secrets in, over Tailscale
-12. [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and four presets
+12. [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and five presets
 
 ## This is my setup
 

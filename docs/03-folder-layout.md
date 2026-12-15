@@ -4,6 +4,8 @@ Every kind of thing has one documented place, the same on every machine and on B
 
 ## Where each kind of thing goes
 
+A **root** is a folder that holds only project folders: `~/projects` by default, and `$SCR/projects` on Bunya.
+
 | What | Where | Notes |
 |---|---|---|
 | Code | `~/code/<repo>`, flat | Every repo on GitHub. Never inside `data/` or on scratch. Worktrees in `~/code/.worktrees/`. |
@@ -17,7 +19,7 @@ Every kind of thing has one documented place, the same on every machine and on B
 | Notes, to-do | OneDrive `notes/` (an Obsidian vault) | See [Notes vault](07-notes-vault.md). |
 | Temporary | The work folder's `tmp/`, or the session scratchpad; caches in `~/.cache` (on a cluster, its temp space) | Nothing may depend on it: no envs, no results, no notes. `finish-work` deletes the work folder's `tmp/`. |
 
-There is no top-level work, scratch or outbox folder. Something waiting for a backup that isn't available yet (RDM down, say) waits where it is, with `backup: pending: <where>` in its README. Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the machine docs, the notes vault's to-do list; a brief lives in the work folder it is for.
+There is no top-level work, scratch or outbox folder. Something waiting for a backup that isn't available yet (RDM down, say) waits where it is, with `backup: pending: <where>` in its README. Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's own files, the notes vault's to-do list; a brief lives in the work folder it is for.
 
 On Bunya the same shape lives under scratch: `$SCR/projects/<project>/{data,work,env}`. See [Bunya](04-bunya.md).
 
@@ -45,22 +47,22 @@ Every README starts with a short header of `key: value` lines between `---` line
 
 ```
 ---
-goal: find why run-2's susceptibility map saturates
+goal: find why the output map saturates on one test scan
 status: done
 updated: 2026-12-04
 kind: throwaway
-code: QSM.rs@f685cc2; scripts in scripts/
+code: my-tool@1a2b3c4; scripts in scripts/
 ---
-# 2026-12-04-run2-saturation
+# 2026-12-04-map-saturation
 
-The first stage that goes wrong is phase unwrapping...
+The first stage that goes wrong is...
 ```
 
 **Dates.** The date in the folder name is when the work started or the data was copied. It never changes. `updated:` is the last time anything in the folder changed, the same key as in the notes vault.
 
 **Status**, the same words as the notes vault: `active`, `waiting` (on someone or something), `parked` (set aside for now), `done`, `abandoned`.
 
-**Data permissions:** what may happen to a project's data (what Claude may see, who it may be shared with, what may go online or be published) is set by its answers to the questions in [Data permissions](12-data-permissions.md). A `permissions:` line belongs only on the README of a folder that holds research data (a dataset, or results derived from one), usually the project's: it names a preset (`open access`, `derived only`, `group only`, `ethics-approved patient data`, or `ask` while it is undecided), then any answers that differ. A work or data folder needs its own `permissions:` only when it differs. A project with no research data (a talk, a grant application, admin notes) has no line; a `data/` folder always has one, its own or its project's. There is no file-permission management: personal folders (home, user scratch, your own machines) need nothing, and anything in a group folder is open to the group. The one rule is about placement: Data the group may not see (Q3 isn't `yes`) stays out of group folders (shared project space), unless it sits in a folder there that only its owner can open, set once by hand for that data. `check-layout.sh` reports such a folder in a root listed in `GROUP_ROOTS` as `not-for-group`, and a `data/` folder with no line as `no-permissions`; a missing line elsewhere is not a finding.
+**Data permissions:** the README of a folder that holds research data has a `permissions:` line, usually the project's, naming what may happen to the data. What it means and how to write it: [Data permissions](12-data-permissions.md).
 
 ## Project README
 
@@ -76,12 +78,11 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 
 - Write the README first, from [`templates/work-README.md`](../templates/work-README.md).
 - One piece of work keeps one folder. Coming back to it later, carry on in that folder (and update `updated:`) instead of starting a copy.
-- No old copies: when a newer version exists, delete the older copy of data, code, drafts or figures. Keep the final version, the code (in git) and the inputs. Results of an experiment are outcomes, not old copies: keep those, small.
-- Required: `goal`, `status`, `updated`, `kind`. Once a consequential piece of work is `done`, `backup` is required too.
-- Optional: `inputs`, `code` (repo@commit), `outputs`, `owner` (so others leave it alone), `permissions`.
-- `claude`: which Claude account and chat is working here now, so a person with several accounts or chats knows where to pick the work up. Set it when a chat starts the work or takes it over, never on every edit: `claude-whoami` (in `guards/`) prints the account and session; add the chat's title in quotes when the chat can see it (a remote session's `get_session` tool gives it). Each change also gets a dated line in a `## Sessions` list at the end of the README (started, took over from, handed over to), so the history stays readable. Agents a chat starts work under that chat's line; they don't change it.
+- No old copies (`RULES.md`, "Moving and deleting"); `finish-work` deletes them.
+- The fields, and which are required, are in the template.
+- `claude` and a `## Sessions` list are optional, if you use more than one account or chat: they say which account and chat is working here now (`claude-whoami`, in `guards/`, plus the chat's title), so you know where to pick the work up. Agents a chat starts work under that chat's line.
 - `kind` is one of two:
-  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive or GitHub), and record where in both READMEs.
+  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive, or a private Git repo if the data's Q5 allows it), and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
 
 There are no "keep" or "delete" fields. Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.
@@ -128,7 +129,7 @@ A branch records what it is for in git itself, so any later session can pick it 
 - It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <claude-whoami output>, "<chat title>"`. [`branches/branch-start`](../branches/branch-start) makes the branch (as a worktree in `WORKTREES_DIR` if you use worktrees) and writes that commit; `--pr` also opens a draft pull request with the goal as its body.
 - When work pauses: one empty commit, `Status: <done | next: ... | blocked: ...>`.
 - Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch under `~/code` with its goal, latest status and last commit date, and flags branches with no goal.
-- No progress or handover notes in the branch: those belong in the work folder. Documents of decisions the repo needs (a design note, the figures behind a choice) are fine. A squash merge folds the empty commits away.
+- No progress notes in the branch: those belong in the work folder. Documents of decisions the repo needs (a design note, the figures behind a choice) are fine. A squash merge folds the empty commits away.
 
 ## Checking it
 
@@ -146,26 +147,3 @@ Links: a working link inside a project's folders (a work folder pointing at shar
 `check-layout.sh --serious` lists only the serious ones, and `--count` prints just their number. I show that number in the session-start health line (`guards/vm-health --hook`) on every machine that runs Claude, so serious problems get noticed. A machine with no config says so in that line instead of staying silent. Minor ones get fixed in batches during a weekly tidy-up (`tidy-check` skill).
 
 Settings live in `~/.config/work-layout/`: the first of `<host>.conf` (from `hostname -s`), `<slurm cluster>.conf` and `default.conf`. Start from [`layout/example.conf`](../layout/example.conf); on Bunya use [`layout/bunya.conf`](../layout/bunya.conf) as `default.conf`, since the check runs on a compute node whose name changes. The same file holds `WRITE_ALLOWED`, the places the `guard-writes` hook lets Claude write, so the check and the hook can't disagree. Only the person edits it.
-
-## Migrating
-
-Nothing has to move on day one. Start new work in the new layout, and move old folders as each piece of work finishes, fixing what refers to them as you go.
-
-READMEs written in the earlier format (`Goal: ...` lines under the title) still count, and are listed as `old-format`. [`layout/migrate-readmes`](../layout/migrate-readmes) converts them: run it on a root to see what would change, then with `--apply`.
-
-**If you set up before 15 December 2026**, these changed:
-
-1. **Rules moved into [`RULES.md`](../RULES.md).** Your machine file imports it (`@~/code/how-i-ai/RULES.md`); your own files keep only facts. Delete the rule sections your machine file copied from the old `templates/CLAUDE.md` ("Layout rules", "Where Claude may write", "Memory"), and move your machine table and places into a `MY-COMPUTERS.md` from [`templates/my-computers.md`](../templates/my-computers.md). Anything you want to work differently goes under "Where I differ from how-i-ai".
-2. **No exceptions.** `TOP_LEGACY` and `WRITE_EXCEPTIONS` are no longer read, and the check lists them as `old-setting`: delete them from your configs. Former exceptions now show as loose (serious) until you move them or add them to `OWNER_KEEPS`. A link at the top of a root is loose too. jsub no longer reads `~/.config/jsub/legacy`: move those job folders into work folders first.
-3. **No compatibility links.** When you move something, fix what refers to it; don't leave a link at the old path. Remove the links you have once their users are fixed, and delete broken links. Working links inside work folders can stay.
-4. **No handover files.** A big job is a work folder whose README holds its state, with its own `log.md` ([docs/10](10-orchestration.md)); decisions go in the file they govern. Finish your current `STATE.md`/`DECISIONS.md`/`LOG.md` by moving open items into the READMEs and docs they belong to, then delete them.
-5. **Memory holds less** ([docs/09](09-memory.md)): move project facts and decisions out of memory into the project's README or repo docs.
-6. **Code branches** start with a `Goal:` commit (above).
-
-**If your layout has a `~/work` root** (the layout before 15 December 2026), these changed too:
-
-1. **Projects move up.** `~/work/projects/<p>/` becomes `~/projects/<p>/`, and `~/work` goes. A root is now the folder of project folders: set `ROOTS=("$HOME/projects")`, put `projects` in `HOME_ALLOWED` in place of `work`, and change `WRITE_ALLOWED` to match [`layout/example.conf`](../layout/example.conf). On Bunya the root is `$SCR/projects` and the top of `$SCR` is checked with `TOP_CHECKS` ([`layout/bunya.conf`](../layout/bunya.conf)).
-2. **No scratch folder.** Temporary files go in the work folder's `tmp/` (or the session scratchpad); caches in `~/.cache`. Move anything in `scratch-large/` that matters into its work folder, delete the rest. `SCRATCH_DIRS` and `TOP_ALLOWED` are no longer read and show as `old-setting`.
-3. **No outbox.** An item waiting for a backup stays where it is with `backup: pending: <where>` in its README. On Bunya `$SCR/outbox/` and `$SCR/logs/` go; job logs are in their work folder's `logs/`.
-4. **Previews belong to projects.** A preview's served folder moves to `~/projects/<p>/previews/<name>/`, listed in `previews/README.md`; update the service's path.
-5. **Project READMEs** may list their repos (`repos:`) and hold the project's decisions, which used to live in handover files.

@@ -18,17 +18,17 @@ Scope: <what is in; what is out; files or folders not to touch>
 Stop and report if: <the conditions to come back instead of carrying on, e.g. a decision that is the person's, a failing test you can't explain>
 
 Standing rules:
-- You work under the chat that started you: don't change a README's `claude:` line. (A worker *session* given this brief sets `claude:` when it starts, with `claude-whoami` and its chat title, and adds a `## Sessions` line.)
+- You work under the chat that started you: leave a README's `claude:` line as it is.
 - Write only in the work folder above (temporary files in its `tmp/`), the repo you are changing, or your session scratchpad. Never in the current folder unless it is one of those, never in home, Downloads or /tmp outside the scratchpad, and never beside an input that lives elsewhere: bring outside inputs in first (new-work skill, step 5). If the write guard asks or refuses, put the file where its message says. When the work ends, follow the finish-work skill; never set `status: done` without it.
 - Push early and often; never leave work only on this machine.
 - Run heavy builds through buildq if this machine has it (~/code/how-i-ai/guards/buildq).
 - Don't touch other people's or sessions' folders, branches or running jobs.
 - Never run bunya-connect or kill ssh processes: that drops everyone's cluster connection.
 - Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.
-- Data permissions (RULES.md, "Data permissions", and the project README's `permissions:` line: <the preset and answers that matter here>): no personal information in the chat unless Q1 allows it (strip or map it first); view images (open or render them to look at) only if Q2 allows, while analysing them by script is fine; private online spaces only if Q5 allows, and uploading to any other online service is publishing; no volumes in git; an `ask` answer counts as no.
+- Data permissions: follow the project README's `permissions:` line (<the preset and answers that matter here>; RULES.md, "Data permissions"); an `ask` answer counts as no.
 - Stop the servers, browsers and background jobs you start.
 - On a new code branch, start with the goal commit (`branch-start`, or `git commit --allow-empty -m "Goal: ..."`); when you stop, add one `Status: ...` empty commit. On an existing branch, read those first (`git log --format=%B <default>..<branch>`).
-- Move nothing without fixing every reference in the same step; never leave a link at the old path. Every `rm` names literal paths.
+- Moving and deleting follow RULES.md ("Moving and deleting"): fix every reference in the same step, and every `rm` names literal paths.
 - When you finish, get blocked or change the plan, append one dated line to <the big job's `log.md` in its work folder, if there is one>: `YYYY-MM-DD HH:MM <who>: <what>, <where the detail is>`. Never edit earlier lines.
 
 Report: <what to send back: e.g. a short summary, the PR link, the paths of results, what is left open>

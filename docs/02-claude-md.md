@@ -61,4 +61,4 @@ Claude Code reads `CLAUDE.md`; most other coding agents (Codex, Copilot, Cursor,
 
 ## Size
 
-Aim for under about 200 lines in everything loaded at session start, all files together: `RULES.md` (about 45), your two files, any `CLAUDE.md` in the start folder, and the memory index (see [Memory](09-memory.md)). Shorter files are followed more reliably and cost less context in every session and every agent. Count it with `wc -l` on each file.
+The budget for everything loaded at session start is in `RULES.md` ("Files stay small"), and why it matters is in [Principles](01-principles.md). Count it with `wc -l` on `RULES.md`, your two files, any `CLAUDE.md` in the start folder, and the memory index.

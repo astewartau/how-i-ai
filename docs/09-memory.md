@@ -34,6 +34,6 @@ Everything else has a better home, where the next person or session will look fo
 - **One fact per file**, at most a screen long.
 - **Update before adding.** If a memory covers the subject, change that one. Link related memories by name.
 - **Delete** memories that turn out wrong, and ones whose subject has moved into a README or repo doc.
-- Everything loaded at session start (`RULES.md`, your files, `CLAUDE.md` files and this index) stays under about 200 lines.
+- The index counts toward the budget for everything loaded at session start (`RULES.md`, "Files stay small").
 
 A weekly tidy-up (`tidy-check`) checks the budgets and proposes merges, moves and deletions, which the person approves.

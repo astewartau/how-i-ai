@@ -5,7 +5,7 @@ description: Submit a Slurm job on the cluster (Bunya) the right way: script in 
 
 # Submit a cluster job
 
-Direct `sbatch` is blocked; `~/bin/jsub` checks the job and then calls sbatch. Follow the cluster guide (see `CLAUDE.md` for where it is) for everything else.
+Direct `sbatch` is blocked; `~/bin/jsub` checks the job and then calls sbatch. Follow the cluster guide (`MY-COMPUTERS.md` says where it is) for everything else.
 
 1. **Work folder.** The job belongs to one piece of work: `$SCR/projects/<project>/work/YYYY-MM-DD-slug/` (or the same under `$PROJ`), with its README written first (`new-work` skill). One-off jobs, such as a layout check or a tidy-up, go in a work folder under `projects/admin/work/`.
 2. **Script.** Write it in that folder (or its `scripts/`), starting from `bunya/job-template.slurm` in the how-i-ai repo. It needs:
