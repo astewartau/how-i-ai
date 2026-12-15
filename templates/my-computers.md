@@ -29,7 +29,7 @@ Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.
 | Documents | `~/onedrive`: Claude writes in <folders, e.g. `research`, `teaching`>; the top and the provider's own folders are mine |
 | Notes and to-do | `~/onedrive/notes` (follow its `Conventions.md`) |
 | Research data, heavy results | Bunya scratch and RDM; bring back only small results |
-| My guides | `~/code/<private-repo>/`: `BUNYA.md` (read before any Bunya work) |
+| My guides | Before any Bunya work, read `~/code/how-i-ai/bunya/BUNYA.md`, then my details in `~/code/<private-repo>/BUNYA.md` |
 
 `~/onedrive` syncs both ways: deleting there deletes everywhere. Never point cleanup at it.
 

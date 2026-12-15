@@ -2,7 +2,7 @@
 
 A skill is a saved routine: a `SKILL.md` file with step-by-step instructions that Claude loads when a task matches its description, or when you type `/<name>`. Skills live in `~/.claude/skills/<name>/SKILL.md` (for you) or `.claude/skills/<name>/SKILL.md` (for one repo).
 
-Procedures go in skills; facts go in `CLAUDE.md` and guides.
+Procedures go in skills; facts go in the person's own files (`MY-COMPUTERS.md` and the machine file) and guides.
 
 ## Skills I use every day
 

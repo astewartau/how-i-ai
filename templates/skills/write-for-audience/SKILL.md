@@ -5,7 +5,7 @@ description: Before writing anything someone else will read (an email, a report 
 
 # Write for the audience
 
-After a long session the context is full of source material: handovers, agent reports, logs, tables, the order things happened in. A draft written straight from it copies that structure, and it gives each topic weight by how much space the topic took up, whether or not the reader cares. This is the PhD student lost in the weeds, unable to zoom out. Choosing what goes in has to be an active decision, made for the reader.
+After a long session the context is full of source material: briefs, agent reports, logs, tables, the order things happened in. A draft written straight from it copies that structure, and it gives each topic weight by how much space the topic took up, whether or not the reader cares. This is the PhD student lost in the weeds, unable to zoom out. Choosing what goes in has to be an active decision, made for the reader.
 
 ## 1. Step back before drafting
 
@@ -23,7 +23,7 @@ After a long session the context is full of source material: handovers, agent re
 9. **Be specific with results.** Where a number carries the point, give the actual value ("2.1 % against 2.2 % for a rescan"), not words like "faithful" or "most", and not derived figures that don't map onto the measurement (a ratio of two medians called "60 % of the effect"). If a clearer way to say it exists, use that.
 10. **Pitch it at the right level.** If supporting a statement would mean going into detail the reader doesn't care about, find a way to state it accurately at a higher level, or leave it out.
 11. **Is the comparison fair?** If two things differ in more than the one way you mean to test, the comparison doesn't test it. Leave it out and treat that case like the others that have no valid check. Don't keep it with softer wording.
-12. **Don't pass on phrasing unchecked.** Wording from an agent report, a handover or your own earlier summary gets the same check as anything else.
+12. **Don't pass on phrasing unchecked.** Wording from an agent report, a brief or your own earlier summary gets the same check as anything else.
 13. **A task is a means to a question.** If doing an agreed action literally gives an invalid test, say so rather than reporting it as done.
 
 ## 3. Size and shape
@@ -38,10 +38,10 @@ After a long session the context is full of source material: handovers, agent re
 
 ## Example
 
-A results email after a simulation study. The first draft followed the meeting's action list: it gave every check in turn, explained a software bug that had since been fixed, and included a validation against a real scan that differed from the simulation in three ways rather than one. The reader needed four things:
-- the question: were the real protocols too similar to show a difference?
-- what was simulated, and that it covered all the data;
-- the one simulation that could be checked fairly, and that it matched;
-- the answer, and what it means for collecting new data.
+A results email after a study. The first draft followed the meeting's action list: it gave every check in turn, explained a bug that had since been fixed, and included a comparison that differed from the main test in three ways rather than one. The reader needed four things:
+- the question the study set out to answer;
+- what was done, and that it covered all the data;
+- the one check that was fair, and its result;
+- the answer, and what it means for the next step.
 
 Everything else stayed in the notes.
