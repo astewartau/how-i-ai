@@ -182,7 +182,7 @@ Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only
 
 Collections appear under `/QRISdata/Qxxxx` when first accessed (autofs). Access comes from membership of the collection, through `Q*RW` groups for read/write.
 
-**Each collection is for its own research project only**: that project's data, research code, results and figures, and at most the archived final manuscripts. Documents (drafts, grants, talks, reviews) live on the person's cloud storage (UQ provides OneDrive). Never Claude or system material: no `CLAUDE.md`, memory, transcripts, settings, handover notes or machine backups.
+**Each collection is for its own research project only.** It holds material related to that project: its data, research code, results and figures, and its research documents (proposals, grants, manuscripts, presentations). Not unrelated material, and never Claude or system material: no `CLAUDE.md`, memory, session transcripts, logs, dumps, settings, handover notes or machine backups. Each person manages their own contributions: a group collection is not theirs (or Claude's) to reorganise.
 
 List the collections you use in your private file, never here: collection names and contents don't go in a public repo.
 
