@@ -60,7 +60,7 @@ The first stage that goes wrong is phase unwrapping...
 
 **Status**, the same words as the notes vault: `active`, `waiting` (on someone or something), `parked` (set aside for now), `done`, `abandoned`.
 
-**Privacy class:** `public`, `cleared`, `patient`, `ukb`, or `private-<name>`. Set it once in the project README; a folder only needs its own `privacy:` when it differs. Private classes (`patient`, `ukb`, `private-*`) are owner-only: `chmod -R go-rwx`, and jobs that write them start with `umask 077`.
+**Privacy class:** `public`, `cleared`, `patient`, `ukb`, or `private-<name>`. Set it once in the project README; a folder only needs its own `privacy:` when it differs. Private classes (`patient`, `ukb`, `private-*`) live only inside a folder only its owner can open, or in storage whose access list is approved for that class (an RDM collection or project space whose members are approved for it). Access is controlled at the top, not file by file: a home folder or user scratch that only its owner can open already covers everything in it, so files inside need no `chmod` and jobs no `umask`. In shared project space, the private project's own folder is the top: `chmod 700` it once. The class still decides where the data may go: which storage, what may appear in the chat, and never in a public repo. `check-layout.sh` reports a private project with no owner-only folder at or above it as `private-open`.
 
 ## Project README
 
@@ -134,7 +134,7 @@ A branch records what it is for in git itself, so any later session can pick it 
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: a folder with no README, private data that others can read, a `data/` folder that is writable, consequential work marked done with no backup (`backup: pending` included), a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
+- **serious**: a folder with no README, a private-class project with no owner-only folder at or above it, a `data/` folder that is writable, consequential work marked done with no backup (`backup: pending` included), a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
 - **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, a project with no README, envs inside work folders (they belong in `env/`), a `tmp/` left in done or abandoned work, a `previews/` with no README or with loose files, and settings that are no longer read.
 
 There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it. An old folder that scripts still use is not an exception: fix the scripts, then move it.
