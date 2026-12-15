@@ -5,16 +5,17 @@ Named for the VM it was written for; it works on any Linux machine.
 Each level includes the ones before it:
   routine  (daily)          cargo targets idle 7 days; old copies of test binaries (2 newest kept per name);
                             worktrees already in main or identical to a merged PR
-                            (clean, untouched for a day; the branch is kept); container images unused for 14 days
+                            (clean, untouched for a day; the branch is kept); container images unused for 14 days;
+                            the guard-writes log down to its last 30 days
   pressure (disk >= 85%)    cargo targets idle 1 day; all unused container images; pip/uv/npm/pnpm caches;
-                            system journal down to 500 MB
+                            unreferenced packages in the pnpm store; system journal down to 500 MB
   emergency (disk >= 90%)   cargo targets idle 2 hours
 Never deletes source, data, results, work folders' tmp/ or the Trash: what is left over goes in the
 "needs attention" list that `vm-health --hook` shows each new Claude session, to propose to the user.
 
     vm-cleanup                  # dry run at the level the disk calls for
     vm-cleanup --apply          # do it
-    vm-cleanup --auto           # what the hourly timer and the session hook run: apply when the disk calls
+    vm-cleanup --auto           # what the daily timer and vm-health run: apply when the disk calls
                                 # for pressure/emergency, otherwise the routine level once a day
     vm-cleanup --level pressure # force a level (with or without --apply)
 """
@@ -22,10 +23,26 @@ import argparse, json, os, shutil, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path.home()
-# Where to look. Override with environment variables (e.g. Environment= in the systemd unit).
-CODE = Path(os.environ.get("CODE_DIR", HOME / "code"))
-WORKTREES = Path(os.environ.get("WORKTREES_DIR", CODE / ".worktrees"))
-PROJECTS = Path(os.environ.get("PROJECTS_DIR", HOME / "projects"))
+
+
+def layout_conf(*names):
+    """Settings from the layout config (layout/layout-conf), as {name: [values]}."""
+    tool = Path(os.path.realpath(__file__)).parent.parent / "layout" / "layout-conf"
+    r = subprocess.run([str(tool), *names], capture_output=True, text=True)
+    out = {n: [] for n in names}
+    for line in r.stdout.splitlines() if r.returncode == 0 else []:
+        k, _, v = line.partition("\t")
+        out[k].append(v)
+    return out
+
+
+# Where to look: the layout config's code folders, worktrees folder and project roots.
+CONF = layout_conf("CODE_ROOTS", "WORKTREES_DIR", "ROOTS", "GROUP_ROOTS")
+CODE_ROOTS = [Path(p) for p in CONF["CODE_ROOTS"]]
+WORKTREES = Path(os.environ.get("WORKTREES_DIR") or (CONF["WORKTREES_DIR"] or [""])[0] or "/nonexistent")
+PROJECT_ROOTS = [Path(p) for p in CONF["ROOTS"] + CONF["GROUP_ROOTS"]]
+GUARD_LOG = Path(os.environ.get("GUARD_WRITES_LOG") or
+                 Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "guard-writes.log")
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "vm-cleanup"
 LEVELS = ["routine", "pressure", "emergency"]
 TARGET_IDLE_H = {"routine": 24 * 7, "pressure": 24, "emergency": 2}
@@ -103,7 +120,7 @@ def target_idle_hours(target):
 
 
 def cargo_targets():
-    for cargo_toml in CODE.glob("*/Cargo.toml"):
+    for cargo_toml in [c for code in CODE_ROOTS for c in code.glob("*/Cargo.toml")]:
         yield cargo_toml.parent / "target"
     for cargo_toml in WORKTREES.glob("*/Cargo.toml"):
         yield cargo_toml.parent / "target"
@@ -127,6 +144,18 @@ def worktree_in_main(wt):
     return None
 
 
+NOT_IN_MAIN = []  # worktrees plan() looked at and kept: their work is not in main
+
+
+def trim_guard_log():
+    """Keep the guard-writes log's last 30 days (its lines start with an ISO timestamp)."""
+    cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 30 * 86400))
+    lines = GUARD_LOG.read_text(errors="replace").splitlines(keepends=True)
+    tmp = GUARD_LOG.with_suffix(".trim")
+    tmp.write_text("".join(l for l in lines if l[:19] >= cutoff))
+    tmp.replace(GUARD_LOG)
+
+
 def plan(level):
     """Actions as (description, bytes, function). Bytes are estimates for the report."""
     busy = busy_paths()
@@ -141,8 +170,8 @@ def plan(level):
             actions.append((f"cargo clean {t.parent.relative_to(HOME)} (idle {idle / 24:.1f} days)", size(t),
                             lambda t=t: run([CARGO, "clean", "-q"], cwd=t.parent, check=True)))
 
-    # Old copies of test and binary executables: every code change links a new `name-<hash>` (about 1 GB
-    # each for QSMxT's tests) and cargo never removes the old ones. Keep the 2 newest per name; cargo
+    # Old copies of test and binary executables: every code change links a new `name-<hash>` (large
+    # test binaries can be a GB each) and cargo never removes the old ones. Keep the 2 newest per name; cargo
     # relinks a missing one if it is ever needed again.
     for t in cargo_targets():
         for deps in t.glob("*/deps"):
@@ -163,6 +192,8 @@ def plan(level):
             if not (wt / ".git").exists() or in_use(wt, busy) or touched_within(wt, 24):
                 continue
             why = worktree_in_main(wt)
+            if not why:
+                NOT_IN_MAIN.append(wt)
             if why:
                 actions.append((f"remove worktree {wt.name} ({why}; branch kept)", size(wt),
                                 lambda wt=wt: run(["git", "worktree", "remove", str(wt)], cwd=wt, check=True)))
@@ -172,6 +203,9 @@ def plan(level):
         actions.append(("unused container images" + ("" if rank >= 1 else " older than 14 days"), 0,
                         lambda p=prune: run(p, check=True)))
 
+    if GUARD_LOG.is_file():
+        actions.append(("guard-writes log down to its last 30 days", 0, trim_guard_log))
+
     if rank >= 1:
         # Plain download caches are deleted outright; the pnpm store only through pnpm, since
         # projects' node_modules link into it.
@@ -179,9 +213,6 @@ def plan(level):
                            ("npm cache", ".npm/_cacache"), ("pnpm cache", ".cache/pnpm")]:
             if (HOME / path).exists():
                 actions.append((name, size(HOME / path), lambda p=HOME / path: shutil.rmtree(p)))
-        if shutil.which("paccache"):  # Arch: keep the 2 newest versions of each package
-            actions.append(("pacman package cache, all but 2 versions", 0,
-                            lambda: run(["sudo", "-n", "paccache", "-rqk2"], check=True)))
         if (HOME / ".local/share/pnpm").exists() and shutil.which("pnpm"):
             actions.append(("pnpm store, unreferenced packages", 0,
                             lambda: run(["pnpm", "store", "prune"], check=True)))
@@ -194,7 +225,8 @@ def leftovers():
     """Biggest things this script will not delete, for a person to decide on."""
     out = []
     # Work folders' tmp/: finish-work deletes them; big or old ones are listed here.
-    dirs = [(size(d), d) for d in PROJECTS.glob("*/work/*/tmp") if d.is_dir() and not d.is_symlink()]
+    dirs = [(size(d), d) for root in PROJECT_ROOTS for d in root.glob("*/work/*/tmp")
+            if d.is_dir() and not d.is_symlink()]
     for b, d in sorted(dirs, reverse=True)[:6]:
         if b >= GiB:
             age = (time.time() - d.stat().st_mtime) / 86400
@@ -202,9 +234,8 @@ def leftovers():
     trash = HOME / ".local/share/Trash"
     if trash.exists() and (b := size(trash)) >= GiB:
         out.append(f"{b / GiB:.0f} GB  {trash.relative_to(HOME)}")
-    if WORKTREES.is_dir():
-        n = sum(1 for w in WORKTREES.iterdir() if (w / ".git").exists())
-        out.append(f"{n} worktrees in {WORKTREES} not in main: push, merge or drop the finished ones")
+    if NOT_IN_MAIN:
+        out.append(f"{len(NOT_IN_MAIN)} worktrees in {WORKTREES} not in main: push, merge or drop the finished ones")
     return out
 
 

@@ -6,24 +6,13 @@
 # Claude Code passes the tool call as JSON on stdin. Exit 2 blocks the command,
 # and what is printed on stderr is shown to Claude as the reason.
 #
-# It refuses only what must never happen: reading the secrets file, and reaching
-# a machine this one must never reach. Everything else (deleting, moving) follows
-# the person's approval in the conversation, not a prompt.
+# It refuses only what must never happen: reading the secrets file. Hosts this machine must
+# never reach are deny rules in Claude's settings (settings/README.md); the network policy is
+# what really holds. Everything else (deleting, moving) follows the person's approval in the
+# conversation, not a prompt.
 
 # The secrets file: never read or printed.
 SECRETS="$HOME/.secrets.env"
-# Hosts this machine must never reach (names, ssh aliases or IP addresses). Set
-# BLOCKED_HOSTS=(...) in the machine's layout config (~/.config/work-layout/<host>.conf).
-BLOCKED_HOSTS=()
-conf_dir=${CHECK_LAYOUT_CONF_DIR:-$HOME/.config/work-layout}
-host=$(uname -n); host=${host%%.*}
-for c in "${CHECK_LAYOUT_CONF:-}" "$conf_dir/$host.conf" "$conf_dir/default.conf"; do
-  if [ -n "$c" ] && [ -f "$c" ]; then
-    # shellcheck disable=SC2016  # the inner script is single-quoted on purpose
-    mapfile -t BLOCKED_HOSTS < <(bash -c 'BLOCKED_HOSTS=(); . "$1" >/dev/null 2>&1; printf "%s\n" "${BLOCKED_HOSTS[@]}"' _ "$c")
-    break
-  fi
-done
 
 cmd=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
 [ -n "$cmd" ] || exit 0
@@ -43,8 +32,4 @@ if [[ $norm =~ (^|[\;\&\|[:space:]\(])($readers)[[:space:]][^\;\&\|]*$secrets_re
   block "commands may not read or print the secrets file"
 fi
 
-for h in "${BLOCKED_HOSTS[@]}"; do
-  [ -n "$h" ] || continue
-  [[ $norm == *"$h"* ]] && block "this machine must never connect to $h"
-done
 exit 0

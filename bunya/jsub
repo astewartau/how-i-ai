@@ -5,7 +5,9 @@
     jsub --check [sbatch options] <script>         check only
 
 The script must live in a dated work folder, <root>/projects/<project>/work/YYYY-MM-DD-slug/,
-which has a README.md. The job (its #SBATCH lines plus the options given here) must:
+which has a README.md. The job (its #SBATCH lines plus the options given here) must follow
+these rules, which are Bunya's (UQ RCC): the gpu_viz partition and viz QoS, /QRISdata and
+/scratch/temp are Bunya names; change them for another cluster. It must:
   - state --account, --partition, --qos, CPUs (--cpus-per-task, --cpus-per-gpu or --ntasks),
     memory (--mem, --mem-per-cpu or --mem-per-gpu) and --time;
   - not use the gpu_viz partition or the viz QoS;

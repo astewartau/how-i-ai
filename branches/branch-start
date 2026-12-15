@@ -35,16 +35,8 @@ case $goal in *$'\n'*) echo "branch-start: the goal is one line" >&2; exit 2 ;; 
 repo=$(git -C "$repo" rev-parse --show-toplevel) || { echo "branch-start: not a git repo: $1" >&2; exit 2; }
 
 # WORKTREES_DIR from the environment, else from the layout config.
-if [ -z "${WORKTREES_DIR+x}" ]; then
-    conf=${CHECK_LAYOUT_CONF:-}
-    if [ -z "$conf" ]; then
-        dir=${CHECK_LAYOUT_CONF_DIR:-$HOME/.config/work-layout}
-        host=$(hostname -s 2>/dev/null || uname -n); host=${host%%.*}
-        for name in "$host" default; do [ -f "$dir/$name.conf" ] && { conf=$dir/$name.conf; break; }; done
-    fi
-    # shellcheck source=/dev/null
-    WORKTREES_DIR=$( [ -n "$conf" ] && [ -f "$conf" ] && { . "$conf" >/dev/null 2>&1; printf '%s' "${WORKTREES_DIR:-}"; } || true)
-fi
+here=$(dirname "$(readlink -f "$0")")
+[ -n "${WORKTREES_DIR+x}" ] || WORKTREES_DIR=$("$here"/../layout/layout-conf WORKTREES_DIR 2>/dev/null | cut -f2)
 
 git -C "$repo" show-ref --verify --quiet "refs/heads/$branch" && { echo "branch-start: $branch already exists in $repo" >&2; exit 1; }
 git -C "$repo" fetch -q origin 2>/dev/null || true
@@ -65,7 +57,7 @@ fi
 
 by=${BRANCH_STARTED_BY:-}
 if [ -z "$by" ]; then
-    whoami=$(dirname "$(readlink -f "$0")")/../guards/claude-whoami
+    whoami=$here/../guards/claude-whoami
     by=$("$whoami" 2>/dev/null || true); by=${by#claude: }
     [ -n "$by" ] || by="$(id -un)@$(hostname 2>/dev/null || uname -n), $(date +%F)"
 fi
