@@ -11,7 +11,7 @@ Claude Code also writes down what it learns as it goes (its memory files). That 
 The biggest gain came from making my file system predictable and documented:
 
 - every kind of thing has one place (code, analyses, data, environments, documents, notes);
-- the layout is the same on every machine, including Bunya;
+- the layout is the same on every machine that does work, including Bunya; a personal machine may use a simpler layout, but it is written in its machine file and checked;
 - every analysis and every data copy has a README that says what it is, where it came from, whether it is finished and where it is backed up;
 - `CLAUDE.md` describes all of this.
 

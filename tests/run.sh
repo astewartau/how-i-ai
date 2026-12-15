@@ -150,7 +150,7 @@ HOME_ROOT="$h2"
 HOME_ALLOWED="code"
 X
 out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
-expect "outbox + pending serious count" 2 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
+expect "outbox + pending + loose home serious count" 3 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
 grep -q "^serious	no-backup	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "pending backup is still no-backup" || bad "pending backup is still no-backup"
 grep -q "^serious	no-readme	.*2026-01-01-unlabelled	outbox" <<<"$out2" && ok "unlabelled outbox item is serious" || bad "unlabelled outbox item is serious"
 grep -q "labelled	" <<<"$(grep -v unlabelled <<<"$out2")" && bad "labelled outbox item passes" || ok "labelled outbox item passes"
@@ -158,11 +158,49 @@ grep -q "^minor	loose-outbox	.*loose.tar" <<<"$out2" && ok "loose file in outbox
 grep -q "^minor	legacy-top	.*/old	until 2999-01-01" <<<"$out2" && ok "legacy item before its date" || bad "legacy item before its date"
 grep -q "^minor	legacy-expired	.*/older	" <<<"$out2" && ok "legacy item past its date" || bad "legacy item past its date"
 grep -q "^minor	legacy-item	.*/old/stuff	inside exception old" <<<"$out2" && ok "items inside an exception are listed" || bad "items inside an exception are listed"
-grep -q "^minor	loose-home	.*/stray" <<<"$out2" && ok "loose item in home" || bad "loose item in home"
+grep -q "^serious	loose-home	.*/stray" <<<"$out2" && ok "loose item in home is serious" || bad "loose item in home is serious"
 grep -q "loose-home	.*/code" <<<"$out2" && bad "allowed item in home" || ok "allowed item in home"
 grep -q "^minor	legacy-top	.*/home/oldenv	until" <<<"$out2" && ok "dated exception in home" || bad "dated exception in home"
 grep -q "^minor	home-git	" <<<"$out2" && ok "git repo at home" || bad "git repo at home"
 
+
+# Code roots, scratch, envs in work folders, forbidden dot items, the owner's own items.
+r3=$tmp/r3; h3=$r3/home; c3=$h3/code; s3=$r3/work/scratch-large; w3=$r3/work/projects/p/work/2026-01-01-w
+mkdir -p "$c3/repo/.git" "$c3/wt" "$c3/stray-dir" "$c3/.worktrees" "$c3/ref" "$c3/.playwright-mcp" "$c3/mine" \
+    "$s3/2000-01-01-old" "$s3/$(date +%F)-new/venv" "$s3/undated" "$w3/venv" "$h3/.venvs" "$h3/.cache" "$h3/Downloads" "$h3/loose"
+touch "$c3/wt/.git" "$c3/wd.log" "$c3/CLAUDE.md" "$s3/$(date +%F)-new/venv/pyvenv.cfg" "$w3/venv/pyvenv.cfg"
+printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\n---\n' > "$w3/README.md"
+printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r3/work/projects/p/README.md"
+cat > "$tmp/c3.conf" <<X
+ROOTS=("$r3/work")
+TOP_ALLOWED="projects scratch-large"
+HOME_ROOT="$h3"
+HOME_ALLOWED="code"
+HOME_DOT_FORBIDDEN=".venvs"
+CODE_ROOTS=("$c3")
+SCRATCH_DIRS=("$s3")
+OWNER_KEEPS="$h3/Downloads $c3/mine"
+X
+out3=$(CHECK_LAYOUT_CONF=$tmp/c3.conf "$check")
+has() { grep -q "$2" <<<"$out3" && ok "$1" || bad "$1"; }
+hasnt() { grep -q "$2" <<<"$out3" && bad "$1" || ok "$1"; }
+has "non-repo dir in code is serious" "^serious	loose-code	$c3/stray-dir	"
+has "loose file in code is serious" "^serious	loose-code	$c3/wd.log	"
+has "hidden item in code is reported" "^serious	loose-code	$c3/.playwright-mcp	"
+hasnt "repo in code passes" "loose-code	$c3/repo	"
+hasnt "worktree (.git file) passes" "loose-code	$c3/wt	"
+hasnt "allowed code items pass" "loose-code	$c3/\(ref\|.worktrees\|CLAUDE.md\)	"
+hasnt "owner's own item in code passes" "$c3/mine"
+has "old dated scratch item" "^minor	scratch-stale	$s3/2000-01-01-old	"
+hasnt "new dated scratch item is not stale" "scratch-stale	$s3/$(date +%F)-new	"
+has "undated scratch item" "^minor	scratch-undated	$s3/undated	"
+has "env in scratch is serious" "^serious	scratch-env	$s3/$(date +%F)-new/venv	"
+has "env in a work folder" "^minor	work-env	$w3/venv	"
+has "forbidden dot item in home" "^serious	loose-home	$h3/.venvs	"
+hasnt "other dot items in home pass" "$h3/.cache"
+has "loose item in home" "^serious	loose-home	$h3/loose	"
+hasnt "owner's own item in home passes" "$h3/Downloads"
+expect "code/scratch serious count" 6 "$(CHECK_LAYOUT_CONF=$tmp/c3.conf "$check" --count)"
 
 # jsub: submit only jobs that follow the layout and the cluster rules.
 jsub=$repo/bunya/jsub
@@ -208,5 +246,85 @@ h() { python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.
 expect "hook blocks ssh bunya sbatch" 2 "$(h "ssh -o BatchMode=yes bunya 'cd x && sbatch job.slurm'")"
 expect "hook allows jsub" 0 "$(h "ssh -o BatchMode=yes bunya '~/bin/jsub job.slurm'")"
 expect "hook ignores other commands" 0 "$(h "grep -rn sbatch .")"
+
+# guard-writes hook: where Claude may write.
+gw=$repo/settings/guard-writes
+gh=$tmp/gwhome; ok_wf=$gh/work/projects/p/work/2026-01-01-ok; bare=$gh/work/projects/p/work/2026-01-02-bare
+mkdir -p "$ok_wf" "$bare" "$gh/code/repo/.git" "$gh/code/notrepo" "$gh/Downloads"
+echo '---' > "$ok_wf/README.md"
+cat > "$tmp/gw.conf" <<'X'
+ROOTS=("$HOME/work")
+WRITE_ALLOWED=(
+  "$HOME/work/projects/*/work/????-??-??-*/**"
+  "$HOME/work/scratch-large/????-??-??-*/**"
+  "@repo:$HOME/code"
+)
+WRITE_EXCEPTIONS="$HOME/keep/**:2999-01-01 $HOME/old/**:2000-01-01"
+X
+export GUARD_WRITES_LOG=$tmp/gw.log
+# gwrun TOOL KEY VALUE [CWD]: prints allow, ask or deny
+gwrun() {
+    local out rc
+    out=$(python3 -c 'import json,sys; t,k,v,c=sys.argv[1:5]; print(json.dumps({"tool_name":t,"tool_input":{k:v},"cwd":c}))' \
+        "$1" "$2" "$3" "${4:-$ok_wf}" | HOME=$gh GUARD_WRITES_TMP_ROOT=$tmp/faketmp CHECK_LAYOUT_CONF=${GWCONF:-$tmp/gw.conf} "$gw" 2>/dev/null); rc=$?
+    if [ $rc = 2 ]; then echo deny; elif grep -q '"ask"' <<<"$out"; then echo ask; elif [ $rc = 0 ] && [ -z "$out" ]; then echo allow; else echo "error$rc"; fi
+}
+w() { gwrun Write file_path "$1"; }
+b() { gwrun Bash command "$1" "${2:-}"; }
+expect "gw: work folder" allow "$(w "$ok_wf/out.csv")"
+expect "gw: scratchpad" allow "$(w "$tmp/faketmp/claude-$(id -u)/x/scratchpad/f.txt")"
+expect "gw: cache" allow "$(w "$gh/.cache/x/y")"
+expect "gw: inside a repo" allow "$(gwrun Edit file_path "$gh/code/repo/src/a.rs")"
+expect "gw: notebook in a work folder" allow "$(gwrun NotebookEdit notebook_path "$ok_wf/a.ipynb")"
+expect "gw: Downloads asks" ask "$(w "$gh/Downloads/clean.xlsx")"
+expect "gw: code folder outside a repo asks" ask "$(w "$gh/code/notrepo/x.py")"
+expect "gw: top of home asks" ask "$(w "$gh/notes.md")"
+expect "gw: layout config asks" ask "$(w "$gh/.config/work-layout/host.conf")"
+expect "gw: Claude settings asks" ask "$(gwrun Edit file_path "$gh/.claude/settings.json")"
+expect "gw: /tmp refused" deny "$(w "$tmp/faketmp/out.txt")"
+expect "gw: work folder without README refused" deny "$(w "$bare/out.csv")"
+expect "gw: its README allowed" allow "$(w "$bare/README.md")"
+expect "gw: undated scratch asks" ask "$(w "$gh/work/scratch-large/stuff/x")"
+expect "gw: exception before its date" allow "$(w "$gh/keep/a.txt")"
+expect "gw: exception past its date asks" ask "$(w "$gh/old/a.txt")"
+expect "gw: relative redirect in the start folder asks" ask "$(b 'echo hi > out.txt' "$gh/code")"
+expect "gw: cd into the work folder first" allow "$(b "cd $ok_wf && python x.py > log.txt 2>&1" "$gh/code")"
+expect "gw: cd ~ then write" ask "$(b 'cd && touch x' "$ok_wf")"
+expect "gw: mkdir in home asks" ask "$(b 'mkdir -p ~/stray/sub')"
+expect "gw: cp into Downloads asks" ask "$(b 'cp -r a.csv b.csv ~/Downloads/')"
+expect "gw: cp -t" ask "$(b 'cp -t ~/Downloads a.csv')"
+expect "gw: tee to /tmp refused" deny "$(b "ls | tee -a $tmp/faketmp/x.log")"
+expect "gw: curl -o to /tmp refused" deny "$(b "curl -sSLo $tmp/faketmp/f https://x.org/f")"
+expect "gw: tar -C asks" ask "$(b 'wget -qO- https://x.org/a.tgz | tar -xz -C ~/Desktop')"
+expect "gw: wget into cwd" allow "$(b 'wget https://x.org/a.tgz')"
+expect "gw: git clone into the code folder" allow "$(b 'git clone https://github.com/a/b.git' "$gh/code")"
+expect "gw: git clone into home asks" ask "$(b 'git clone https://github.com/a/b.git' "$gh")"
+expect "gw: venv in home asks" ask "$(b 'python3 -m venv ~/.venvs/new')"
+expect "gw: nbconvert beside the input asks" ask "$(b 'jupyter nbconvert --to html ~/Downloads/a.ipynb')"
+expect "gw: variable target skipped" allow "$(b 'echo x > "$OUT/a"')"
+expect "gw: fd number is not a target" allow "$(b 'mkdir logs 2>/dev/null; echo x >&2')"
+expect "gw: rsync -t is not a target dir" allow "$(b 'rsync -avt a/ b/')"
+expect "gw: scp to remote home top asks" ask "$(b 'scp out.csv cluster:')"
+expect "gw: scp to a remote path" allow "$(b 'scp out.csv cluster:/scratch/x/y/')"
+expect "gw: heredoc body is not parsed" ask "$(b "cat <<'EOF' > ~/x.md
+don't > /tmp/nothing
+EOF")"
+nw=$gh/work/projects/p/work/2026-01-03-new
+expect "gw: README written first in the same command" allow "$(b "mkdir -p $nw/inputs && cat > $nw/README.md <<'X'
+---
+X
+cp ~/Downloads/a.docx $nw/inputs/")"
+expect "gw: no README in the command is refused" deny "$(b "mkdir -p $nw/x && cp a $nw/x/"  "$ok_wf")"
+expect "gw: bash -c is read" deny "$(b "bash -c 'echo hi > $tmp/faketmp/y'")"
+expect "gw: comment is ignored" allow "$(b "# echo > $tmp/faketmp/x
+ls")"
+expect "gw: parse failure allows" allow "$(b 'echo "unterminated > ~/x')"
+grep -q "parse-error" "$GUARD_WRITES_LOG" && ok "gw: parse failure logged" || bad "gw: parse failure logged"
+grep -q "	ask	$gh/Downloads/clean.xlsx" "$GUARD_WRITES_LOG" && ok "gw: decisions logged" || bad "gw: decisions logged"
+expect "gw: no config allows" allow "$(GWCONF=$tmp/none.conf w "$gh/Downloads/x")"
+{ cat "$tmp/gw.conf"; echo 'GUARD_WRITES_MODE=deny'; } > "$tmp/gwdeny.conf"
+expect "gw: deny mode refuses" deny "$(GWCONF=$tmp/gwdeny.conf w "$gh/Downloads/x")"
+expect "gw: deny mode still allows the layout" allow "$(GWCONF=$tmp/gwdeny.conf w "$ok_wf/x")"
+expect "gw: other tools ignored" allow "$(gwrun Read file_path /tmp/x)"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

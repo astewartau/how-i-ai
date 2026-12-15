@@ -4,7 +4,7 @@ Limits and clean-up for a machine where Claude runs many sessions, agents, build
 
 | File | What it does |
 |---|---|
-| `vm-health` | Prints memory, disk, swap, open Claude sessions, leftover processes and serious layout problems. `--hook` is the short version for Claude's SessionStart hook: each session starts knowing what is tight, and over a limit it starts the clean-ups below. Alone, it gives the full report with the biggest folders. |
+| `vm-health` | Prints memory, disk, swap, open Claude sessions, leftover processes and the number of serious layout problems (or that the machine has no layout config). `--hook` is the short version for Claude's SessionStart hook: each session starts knowing what is tight, and over a limit it starts the clean-ups below. Alone, it gives the full report with the biggest folders. |
 | `vm-cleanup` | Frees disk without losing anything that can't be rebuilt: idle `cargo` build folders, old test binaries, worktrees already merged, unused container images, and at 85% disk the package caches and the journal. A dry run unless given `--apply` or `--auto`. What it won't delete goes on a list for you. |
 | `reap-orphans` | Ends processes left behind by Claude sessions that have gone (re-parented, over 24 h old and idle for 2 h; 1 h each when memory is low). A report unless given `--kill`. Keep a process by adding a regex to `~/.config/reap-orphans/keep`. |
 | `buildq` | Runs a heavy command (a build) once one of N machine-wide slots is free (`BUILDQ_SLOTS`, default 2), and refuses at 90% disk. `buildq status` shows who holds each slot. |

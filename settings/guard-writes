@@ -1,0 +1,531 @@
+#!/usr/bin/env python3
+"""guard-writes: a Claude Code PreToolUse hook that looks at where a file is
+about to be written, and stops writes outside the documented layout.
+
+Wire it up for Write|Edit|MultiEdit|NotebookEdit|Bash (settings.example.json).
+Claude Code passes the tool call as JSON on stdin. The answer:
+  allowed      exit 0, no output
+  ask          a permission prompt for the person, with the reason (JSON on stdout)
+  refused      exit 2; stderr is shown to Claude as the reason
+
+Where Claude may write comes from the same config file as layout/check-layout.sh
+(~/.config/work-layout/<host>.conf, see layout/example.conf):
+  WRITE_ALLOWED=(...)    globs; * is one name, ** anything below (and the folder itself);
+                         "@repo:DIR" allows anything inside a git repo directly under DIR
+  WRITE_EXCEPTIONS="..." the person's standing exceptions, glob:YYYY-MM-DD (until that date)
+  GUARD_WRITES_MODE=ask  or deny: refuse instead of asking
+  ROOTS=(...)            work roots: a dated work folder there needs its README first
+With no config file the hook allows everything (the machine has no written layout).
+
+Always allowed: the session scratchpad (/tmp/claude-<uid>/), /dev/null and the like,
+Claude's own folders, and tool state and caches in home (~/.cache, ~/.local, ~/.config,
+~/.cargo, ~/.rustup, ~/.npm and others below). Always asked: the layout config, this
+hook and Claude's settings files. Refused: /tmp outside the scratchpad, and anything
+but README.md in a work folder that has no README yet.
+
+In a Bash command it reads only targets whose meaning is plain: redirections, tee,
+cp/mv/install/ln/rsync/scp destinations, mkdir, touch, dd of=, curl -o/-O, wget,
+tar and unzip extraction folders, git clone, python -m venv, uv venv, virtualenv and
+jupyter nbconvert. A target holding a variable, $(...) or a glob is skipped, never
+guessed. If the command can't be parsed, the hook allows it and logs the failure:
+a bug here must never block work. Each decision is appended to
+~/.local/state/guard-writes.log (or $GUARD_WRITES_LOG).
+"""
+import datetime
+import fnmatch
+import json
+import os
+import re
+import shlex
+import socket
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+UID = os.getuid()
+HOOK = os.path.realpath(__file__)
+TMP = os.environ.get("GUARD_WRITES_TMP_ROOT", "/tmp")  # changed only by the tests
+LOG = os.environ.get("GUARD_WRITES_LOG") or os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"), "guard-writes.log")
+
+# Tool state in home that may always change (package managers, build caches, Claude itself).
+BUILTIN_ALLOWED = [
+    f"{TMP}/claude-{UID}/**", "/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty", "/dev/fd/**",
+    "~/.claude/**", "~/.claude-*/**", "~/.claude.json", "~/.claude.json.*",
+    "~/.cache/**", "~/.local/**", "~/.config/**", "~/.cargo/**", "~/.rustup/**", "~/.npm/**",
+    "~/.pnpm-store/**", "~/.bun/**", "~/.deno/**", "~/.nvm/**", "~/.conda/**", "~/.gradle/**",
+    "~/.m2/**", "~/.ipython/**", "~/.jupyter/**", "~/.keras/**", "~/.ssh/known_hosts",
+    "~/.ssh/sockets/**", "~/.wget-hsts", "~/.python_history", "~/.lesshst",
+]
+# Inside the allowed folders above, but only the person changes these.
+PROTECTED = ["~/.config/work-layout/**", "~/.claude/settings*.json", "~/.claude-*/settings*.json"]
+
+WHERE = ("Put it in a dated work folder instead (new-work skill: projects/<p>/work/YYYY-MM-DD-slug/, "
+         "README first). Copy an input that lives elsewhere into that folder's inputs/ (or a data/ "
+         "folder) and write outputs there, never beside the original. Temporary files go in the "
+         "session scratchpad. Only the person can approve a write outside the layout.")
+
+
+def log(tool, decision, path, why):
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 1_000_000:
+            os.replace(LOG, LOG + ".1")
+        with open(LOG, "a") as f:
+            stamp = datetime.datetime.now().isoformat(timespec="seconds")
+            f.write(f"{stamp}\t{tool}\t{decision}\t{path}\t{why}\n")
+    except OSError:
+        pass
+
+
+# --- config -------------------------------------------------------------------------------
+
+def find_config():
+    conf = os.environ.get("CHECK_LAYOUT_CONF")
+    if conf:
+        return conf if os.path.isfile(conf) else None
+    folder = os.environ.get("CHECK_LAYOUT_CONF_DIR") or os.path.join(HOME, ".config", "work-layout")
+    for name in (socket.gethostname().split(".")[0], os.environ.get("SLURM_CLUSTER_NAME", ""), "default"):
+        if name and os.path.isfile(os.path.join(folder, name + ".conf")):
+            return os.path.join(folder, name + ".conf")
+    return None
+
+
+def read_config(conf):
+    script = ('. "$1" >/dev/null 2>&1; for x in "${WRITE_ALLOWED[@]}"; do printf "A\\t%s\\n" "$x"; done; '
+              'for x in ${WRITE_EXCEPTIONS:-}; do printf "E\\t%s\\n" "$x"; done; '
+              'for x in "${ROOTS[@]}"; do printf "R\\t%s\\n" "$x"; done; '
+              'printf "M\\t%s\\n" "${GUARD_WRITES_MODE:-ask}"')
+    out = subprocess.run(["bash", "-c", script, "guard-writes", conf], capture_output=True,
+                         text=True, timeout=5).stdout
+    cfg = {"A": [], "E": [], "R": [], "M": ["ask"]}
+    for line in out.splitlines():
+        key, _, value = line.partition("\t")
+        if key in cfg and value:
+            cfg[key].append(value)
+    return cfg
+
+
+# --- matching -----------------------------------------------------------------------------
+
+def glob_re(pattern):
+    """Glob to regex: ** anything (a trailing /** also matches the folder itself), * one name."""
+    pattern = os.path.expanduser(pattern).rstrip("/") or "/"
+    tail = ""
+    if pattern.endswith("/**"):
+        pattern, tail = pattern[:-3], "(/.*)?"
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            out, i = out + "[^/]", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile("^" + out + tail + "$")
+
+
+def matches(path, pattern):
+    if pattern.startswith("@repo:"):
+        base = os.path.normpath(os.path.expanduser(pattern[6:]))
+        rel = os.path.relpath(path, base)
+        if rel.startswith("..") or rel == ".":
+            return False
+        parts = rel.split("/")
+        if parts[1:] == [".git"]:
+            return True  # git clone making a new repo here
+        return os.path.exists(os.path.join(base, parts[0], ".git"))
+    return bool(glob_re(pattern).match(path))
+
+
+def under(path, folder):
+    return path == folder or path.startswith(folder.rstrip("/") + "/")
+
+
+def in_exceptions(path, exceptions):
+    today = datetime.date.today().isoformat()
+    for entry in exceptions:
+        pattern, _, until = entry.rpartition(":")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", until):
+            pattern, until = entry, "9999-12-31"
+        if until >= today and matches(path, pattern):
+            return True
+    return False
+
+
+PENDING = set()  # READMEs the same Bash command writes (mkdir X && cat > X/README.md && ...)
+
+
+def missing_readme(path, roots):
+    """The dated work folder that path is in, if that folder has no README.md yet."""
+    for root in roots:
+        root = os.path.normpath(os.path.expanduser(root))
+        if not under(path, root):
+            continue
+        parts = os.path.relpath(path, root).split("/")
+        if len(parts) >= 4 and parts[0] == "projects" and parts[2] == "work" \
+                and re.match(r"\d{4}-\d{2}-\d{2}-", parts[3]):
+            folder = os.path.join(root, *parts[:4])
+            if len(parts) == 4:
+                return None  # creating the folder itself
+            if parts[4:] == ["README.md"]:
+                return None
+            readme = os.path.join(folder, "README.md")
+            if not os.path.exists(readme) and readme not in PENDING:
+                return folder
+    return None
+
+
+def decide(path, cfg):
+    """Return (decision, kind, reason); decision is allow, ask or deny. Deny mode refuses instead of asking."""
+    decision, kind, why = decide_ask(path, cfg)
+    if decision == "ask" and cfg["M"][-1] == "deny":
+        return "deny", kind, why + " (this machine refuses instead of asking)"
+    return decision, kind, why
+
+
+def decide_ask(path, cfg):
+    norm = os.path.normpath(path)
+    real = os.path.realpath(norm)
+    candidates = [norm] if real == norm else [norm, real]
+    if real == HOOK or any(matches(p, pat) for p in candidates for pat in PROTECTED):
+        return "ask", "protected", ("this is the layout config, the write guard or Claude's settings: "
+                                    "only the person changes those")
+    folder = missing_readme(norm, cfg["R"])
+    if folder:
+        return "deny", "no-readme", f"the work folder {folder} has no README.md yet. Write the README first (new-work skill)"
+    if any(matches(p, pat) for p in candidates for pat in BUILTIN_ALLOWED + cfg["A"]):
+        return "allow", "layout", ""
+    if any(in_exceptions(p, cfg["E"]) for p in candidates):
+        return "allow", "exception", ""
+    if under(norm, TMP) or under(real, TMP):
+        return "deny", "tmp", (f"/tmp outside your session scratchpad. Temporary files go in the scratchpad "
+                        f"(/tmp/claude-{UID}/.../scratchpad) if small, or the large-scratch folder's "
+                        "dated folder for this work if large; results go in the work folder")
+    return "ask", "outside-layout", f"{norm} is outside the layout. " + WHERE
+
+
+# --- Bash parsing -------------------------------------------------------------------------
+
+WRAPPERS = {"sudo", "env", "nice", "nohup", "time", "command", "exec", "builtin", "ionice",
+            "stdbuf", "unbuffer", "buildq", "then", "do", "else", "if", "while", "until", "!", "{"}
+VALUE_OPTS = {
+    "sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U"},
+    "nice": {"-n"}, "ionice": {"-c", "-n", "-p"}, "timeout": {"-s", "-k", "--signal", "--kill-after"},
+    "cp": {"-S", "--suffix"}, "mv": {"-S", "--suffix"}, "ln": {"-S", "--suffix"},
+    "install": {"-m", "-o", "-g", "-S", "--mode", "--owner", "--group", "--suffix"},
+    "rsync": {"-e", "-f", "--rsh", "--exclude", "--include", "--filter", "--exclude-from",
+              "--include-from", "--files-from", "--log-file", "--partial-dir", "--temp-dir", "-T",
+              "--chmod", "--chown", "--backup-dir", "--compare-dest", "--link-dest", "--copy-dest"},
+    "scp": {"-i", "-P", "-o", "-F", "-c", "-J", "-l", "-S", "-D", "-X"},
+    "mkdir": {"-m", "--mode", "--context"}, "touch": {"-d", "-t", "-r", "--date", "--reference"},
+    "tee": set(),
+}
+STOP = object()
+
+
+def options_and_args(cmd, argv):
+    """Split argv (no command name) into positional arguments, honouring options that take a value."""
+    takes = VALUE_OPTS.get(cmd, set())
+    args, i = [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--":
+            args.extend(argv[i + 1:])
+            break
+        if a.startswith("-") and a != "-":
+            if a in takes:
+                i += 1
+        else:
+            args.append(a)
+        i += 1
+    return args
+
+
+def opt_value(argv, shorts=(), longs=()):
+    """Value of an option given as -x V, -xV, -abx V (bundled), --long V or --long=V."""
+    for i, a in enumerate(argv):
+        for long in longs:
+            if a == long and i + 1 < len(argv):
+                return argv[i + 1]
+            if a.startswith(long + "="):
+                return a[len(long) + 1:]
+        if a.startswith("-") and not a.startswith("--"):
+            for s in shorts:
+                m = re.match(r"^-[A-Za-z]*?" + re.escape(s) + r"(.*)$", a)
+                if m:
+                    if m.group(1):
+                        return m.group(1)
+                    if i + 1 < len(argv):
+                        return argv[i + 1]
+    return None
+
+
+def url_name(url):
+    name = url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+    return name or "index.html"
+
+
+def targets_of(argv, cwd):
+    """Write targets of one simple command, and the new cwd. Targets may be relative."""
+    while argv and (argv[0] in WRAPPERS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", argv[0])
+                    or os.path.basename(argv[0]) == "buildq"):
+        cmd = os.path.basename(argv[0])
+        argv = argv[1:]
+        takes = VALUE_OPTS.get(cmd, set())
+        while argv and argv[0].startswith("-"):
+            argv = argv[2:] if argv[0] in takes else argv[1:]
+    if argv and os.path.basename(argv[0]) == "timeout":
+        rest = options_and_args("timeout", argv[1:])
+        argv = rest[1:] if rest else []
+    if not argv:
+        return [], cwd
+    cmd, rest = os.path.basename(argv[0]), argv[1:]
+    args = options_and_args(cmd, rest)
+    t = []
+    if cmd in ("cd", "pushd"):
+        if not args:
+            return [], HOME
+        new = args[0]
+        if new == "-" or not plain(new):
+            return [], None
+        return [], os.path.normpath(os.path.join(cwd, expand(new))) if cwd else (
+            expand(new) if os.path.isabs(expand(new)) else None)
+    if cmd == "tee":
+        t = args
+    elif cmd in ("cp", "mv", "install", "ln", "rsync", "scp"):
+        d = opt_value(rest, ("t",), ("--target-directory",)) if cmd in ("cp", "mv", "install", "ln") else None
+        if d:
+            t = [d]
+        elif cmd == "ln" and len(args) == 1:
+            t = [os.path.basename(args[0])]
+        elif len(args) >= 2 or (cmd == "install" and "-d" in rest):
+            t = [args[-1]] if cmd != "install" or "-d" not in rest else args
+    elif cmd in ("mkdir", "touch"):
+        t = args
+    elif cmd == "dd":
+        t = [a[3:] for a in rest if a.startswith("of=")]
+    elif cmd == "curl":
+        out = opt_value(rest, ("o",), ("--output",))
+        if out and out != "-":
+            t = [out]
+        elif re.search(r"(^|\s)-[A-Za-z]*O|--remote-name", " ".join(rest)):
+            urls = [a for a in args if "://" in a]
+            folder = opt_value(rest, (), ("--output-dir",)) or "."
+            t = [os.path.join(folder, url_name(urls[-1]) if urls else "download")]
+    elif cmd == "wget":
+        out = opt_value(rest, ("O",), ("--output-document",))
+        if out:
+            t = [] if out == "-" else [out]
+        else:
+            folder = opt_value(rest, ("P",), ("--directory-prefix",)) or "."
+            urls = [a for a in args if "://" in a]
+            t = [os.path.join(folder, url_name(u)) for u in urls]
+    elif cmd == "tar":
+        first = rest[0] if rest else ""
+        bundle = first if first and not first.startswith("-") else ""
+        flags = bundle + "".join(a[1:] for a in rest if a.startswith("-") and not a.startswith("--"))
+        longs = " ".join(a for a in rest if a.startswith("--"))
+        if "x" in flags or "--extract" in longs or "--get" in longs:
+            t = [opt_value(rest, ("C",), ("--directory",)) or "."]
+        elif "c" in flags or "--create" in longs:
+            f = opt_value(rest, ("f",), ("--file",))
+            if f is None and "f" in bundle:
+                f = rest[1] if len(rest) > 1 else None
+            t = [f] if f and f != "-" else []
+    elif cmd == "unzip":
+        t = [opt_value(rest, ("d",), ()) or "."]
+    elif cmd == "git":
+        base = opt_value(rest[:2], ("C",), ())
+        sub = [a for a in rest if not a.startswith("-") and a != base]
+        if sub and sub[0] == "clone":
+            pos = options_and_args("git", rest[rest.index("clone") + 1:])
+            pos = [a for a in pos if a not in ("--depth", "-b", "--branch")]
+            if pos:
+                dest = pos[1] if len(pos) > 1 else re.sub(r"\.git$", "", url_name(pos[0]))
+                t = [os.path.join(os.path.join(base, dest) if base else dest, ".git")]
+    elif re.match(r"^python[0-9.]*$", cmd):
+        if len(rest) >= 2 and rest[0] == "-m" and rest[1] in ("venv", "virtualenv"):
+            t = [a for a in rest[2:] if not a.startswith("-")][-1:]
+    elif cmd in ("uv", "virtualenv"):
+        if cmd == "virtualenv":
+            t = args[-1:]
+        elif args and args[0] == "venv":
+            t = (args[1:] or [".venv"])[-1:]
+    elif cmd == "jupyter":
+        if args and args[0] == "nbconvert" and "--stdout" not in rest:
+            notebooks = [a for a in args[1:] if a.endswith(".ipynb")]
+            if "--inplace" in rest:
+                t = notebooks
+            else:
+                folder = opt_value(rest, (), ("--output-dir",))
+                t = [folder] if folder else [os.path.dirname(n) or "." for n in notebooks]
+    elif cmd in ("bash", "sh") and "-c" in rest:
+        i = rest.index("-c")
+        if i + 1 < len(rest):
+            return [(STOP, rest[i + 1])], cwd
+    return t, cwd
+
+
+def expand(word):
+    word = word.replace("${HOME}", HOME).replace("$HOME", HOME)
+    if word == "~" or word.startswith("~/"):
+        word = HOME + word[1:]
+    return word
+
+
+def plain(word):
+    w = expand(word)
+    return bool(w) and not any(c in w for c in "$`*?[") and not w.startswith("~")
+
+
+def strip_heredocs(command):
+    lines, out, waiting = command.split("\n"), [], []
+    for line in lines:
+        if waiting:
+            if line.strip() == waiting[0]:
+                waiting.pop(0)
+            continue
+        for m in re.finditer(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", line):
+            if not line[max(0, m.start() - 1):m.start()] == "<":
+                waiting.append(m.group(2))
+        out.append(re.sub(r"<<-?\s*(['\"]?)[A-Za-z_][A-Za-z0-9_]*\1", " ", line))
+    return "\n".join(out)
+
+
+def bash_targets(command, cwd, depth=0):
+    lex = shlex.shlex(strip_heredocs(command), posix=True, punctuation_chars=";&|<>()\n")
+    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    tokens = list(lex)
+    found, words, i = [], [], 0
+
+    def flush():
+        nonlocal cwd, words
+        if words:
+            t, cwd = targets_of(words, cwd)
+            for x in t:
+                if isinstance(x, tuple):
+                    if depth < 2:
+                        found.extend(bash_targets(x[1], cwd, depth + 1))
+                    continue
+                found.append((x, cwd))
+        words = []
+
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok.startswith("#") and not words:
+            while i < len(tokens) and "\n" not in tokens[i]:
+                i += 1
+            continue
+        if tok.isdigit() and i + 1 < len(tokens) and re.fullmatch(r"(>>?|>&|<|<&|>\|)", tokens[i + 1]):
+            i += 1  # a file descriptor number (2>/dev/null), not an argument
+            continue
+        if re.fullmatch(r"(&>>?|>>?|>\|)", tok):
+            if i + 1 < len(tokens):
+                found.append((tokens[i + 1], cwd))
+            i += 2
+            continue
+        if tok in (">&", "<", "<<", "<<<", "<&", "<>"):
+            i += 2
+            continue
+        if tok and all(c in ";&|()\n" for c in tok):
+            flush()
+            i += 1
+            continue
+        words.append(tok)
+        i += 1
+    flush()
+    return found
+
+
+def resolve(target, cwd):
+    """Absolute path for a target, or None if it can't be known."""
+    if ":" in target and not target.startswith("/") and re.match(r"^[^/]+:", target):
+        return "remote"
+    if not plain(target):
+        return None
+    target = expand(target)
+    if os.path.isabs(target):
+        return os.path.normpath(target)
+    return os.path.normpath(os.path.join(cwd, target)) if cwd else None
+
+
+# --- main -----------------------------------------------------------------------------------
+
+def answer(tool, decisions):
+    worst = None
+    for path, (decision, kind, why) in decisions:
+        log(tool, decision, path, kind)
+        if decision == "deny" or (decision == "ask" and worst is None):
+            worst = (decision, why)
+        if decision == "deny":
+            break
+    if worst is None:
+        return 0
+    decision, why = worst
+    if decision == "deny":
+        print(f"guard-writes: refused: {why}.", file=sys.stderr)
+        return 2
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "ask",
+        "permissionDecisionReason": f"guard-writes: {why}"}}))
+    return 0
+
+
+def main():
+    data = json.load(sys.stdin)
+    tool = data.get("tool_name", "")
+    tin = data.get("tool_input", {}) or {}
+    cwd = data.get("cwd") or os.getcwd()
+    conf = find_config()
+    if not conf:
+        return 0
+    cfg = read_config(conf)
+    paths = []
+    if tool in ("Write", "Edit", "MultiEdit"):
+        paths = [tin.get("file_path", "")]
+    elif tool == "NotebookEdit":
+        paths = [tin.get("notebook_path", "")]
+    elif tool == "Bash":
+        command = tin.get("command", "")
+        try:
+            found = bash_targets(command, cwd)
+        except Exception as e:  # never block on a parse failure
+            log(tool, "parse-error", "-", f"{type(e).__name__}: {e}: {command[:200]!r}")
+            return 0
+        for target, at in found:
+            path = resolve(target, at)
+            if path == "remote":
+                rpath = target.partition(":")[2]
+                rpath = rpath[2:] if rpath.startswith("~/") else rpath
+                if not rpath.startswith("/") and "/" not in rpath.rstrip("/"):
+                    paths.append(("remote", target))  # lands at the top of the remote home
+                continue
+            if path:
+                paths.append(path)
+    decisions = []
+    PENDING.update(expand(p) for p in paths if isinstance(p, str) and os.path.basename(p) == "README.md")
+    for p in paths:
+        if isinstance(p, tuple):
+            decisions.append((p[1], ("ask", "remote-home", f"{p[1]} lands at the top of home on another machine. "
+                                     "Name a folder in that machine's layout")))
+            continue
+        if not p:
+            continue
+        p = expand(p)
+        if not os.path.isabs(p):
+            p = os.path.normpath(os.path.join(cwd, p))
+        decisions.append((p, decide(p, cfg)))
+    return answer(tool, decisions)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception as e:  # fail open, but leave a trace
+        log("?", "hook-error", "-", f"{type(e).__name__}: {e}")
+        sys.exit(0)

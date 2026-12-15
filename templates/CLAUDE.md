@@ -22,7 +22,7 @@
 | One-offs, admin | `~/work/projects/admin/work/` |
 | Documents (papers, grants, talks, PDFs) | `~/onedrive/<folders>` |
 | Notes and to-do | `~/onedrive/notes` (read its `Conventions.md`) |
-| Temporary | `~/work/scratch-large/` (may be deleted any time) |
+| Temporary | the session scratchpad; large files in `~/work/scratch-large/YYYY-MM-DD-slug/` (no envs, no results; gone after 30 days) |
 
 ## Layout rules
 
@@ -34,6 +34,18 @@
 - No old copies: when there is a newer version, the old copy of data, code, drafts or figures goes. Results of experiments are outcomes: keep them. Return to a piece of work in its own folder instead of copying it.
 - Ask before deleting anything you didn't create, or that isn't clearly temporary or rebuildable.
 - Check: `~/code/how-i-ai/layout/check-layout.sh` (`--serious` for the serious problems only).
+
+## Where Claude may write
+
+Only I keep things outside the layout.
+
+- Write only in a dated work folder (README first), a `data/` folder, a project's `env/`, the outbox, a repo the task changes, the documented OneDrive folders and the notes vault. Tool and config folders only when changing them is the task.
+- A task needs a work folder (`new-work` skill) as soon as it writes a file anyone may want after the session: a script, a result, a figure, an edited or converted document, a log worth reading. Quick one-off requests too.
+- Never write at the top of home, in Downloads or Desktop, in the folder the session started in, or beside an input that lives somewhere else.
+- An input from elsewhere (Downloads, an attachment, another folder, a path I name) is copied in first: data to a new `data/` folder, a single document to the work folder's `inputs/`. Outputs go in the work folder, never beside the original. The original is mine to move or delete.
+- Temporary files go in the session scratchpad, or `~/work/scratch-large/YYYY-MM-DD-slug/` if large.
+- When I point at a loose file, offer to bring it into the layout (`where-does-this-go` skill).
+- If the write guard asks or refuses, put the file where its message says. Only I approve a write outside the layout or add an exception.
 
 ## Rules that never bend
 

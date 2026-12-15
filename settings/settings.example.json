@@ -5,7 +5,9 @@
       "Bash(*ssh *<that machine's ssh alias>*)",
       "Bash(*rsync *<that machine's ssh alias>*)",
       "Bash(rm -rf *onedrive*)",
-      "Read(~/.secrets.env)"
+      "Read(~/.secrets.env)",
+      "Edit(~/.config/work-layout/**)",
+      "Write(~/.config/work-layout/**)"
     ]
   },
   "hooks": {
@@ -26,6 +28,16 @@
           {
             "type": "command",
             "command": "~/code/how-i-ai/bunya/require-jsub",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/code/how-i-ai/settings/guard-writes",
             "timeout": 10
           }
         ]

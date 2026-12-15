@@ -67,8 +67,9 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 2. Clone this repo to `~/code/how-i-ai`. Scripts, templates and skills are used from there, and `git pull` brings in fixes; nothing is copied out of it.
 3. Make a private Git repo for their own files (suggest `~/code/<name>-systems`, private on GitHub): `machines/<machine>.md`, and once there are two machines, a shared file for what they have in common. Write the machine file from `templates/CLAUDE.md`, filled in from the answers and the agreed plan, and link it into place: `ln -s ~/code/<private-repo>/machines/<machine>.md ~/.claude/CLAUDE.md` (move any existing `~/.claude/CLAUDE.md` into the repo first, after showing the merge). See `docs/02-claude-md.md`.
 4. Create the empty layout: `~/work/projects/<project>/{work,data}` for each agreed project, plus `admin`, each with a README from `templates/project-README.md` stating its privacy class.
-5. Make the check's config: copy `layout/example.conf` to `~/.config/work-layout/$(hostname -s).conf` (keep the original in the private repo and symlink it if they like) and adjust it. Run `~/code/how-i-ai/layout/check-layout.sh` once.
+5. Make the check's config: copy `layout/example.conf` to `~/.config/work-layout/$(hostname -s).conf` (keep the original in the private repo and symlink it if they like) and adjust it: the roots, what they keep outside the layout (`OWNER_KEEPS`, for example Downloads) and where Claude may write (`WRITE_ALLOWED`). Run `~/code/how-i-ai/layout/check-layout.sh` once.
 6. Link the skills they want into `~/.claude/skills/`: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>`.
+7. On every machine that runs Claude, add the hooks from `settings/settings.example.json`: the SessionStart line (`guards/vm-health --hook`, which shows the layout count), `guard-commands` and `guard-writes`. Test `guard-writes` first (`settings/README.md`).
 
 ## Step 5: Reorganise, one batch at a time
 
@@ -112,7 +113,7 @@ If they use Bunya:
 
 - **Notes vault** (optional): if they want one, set it up or adapt their existing notes with `templates/notes/Conventions.md`, and add a pointer from `CLAUDE.md` (`docs/07-notes-vault.md`).
 - **Guard rails:** turn the "never" answers from step 1 into lines in `CLAUDE.md`, and also into rules that are enforced (`settings/README.md`): the `guard-commands` hook with their synced folders, secrets file and blocked hosts; deny rules in `~/.claude/settings.json`; and, for machines that must never connect, a Tailscale access policy (`settings/tailscale-acl.example.hujson`).
-- **Resource guards** (for an always-on machine, or one running many sessions): offer what is in `guards/README.md`, and the SessionStart hook that runs `guards/vm-health --hook`.
+- **Resource guards** (for an always-on machine, or one running many sessions): offer the rest of `guards/README.md` (clean-up timers, memory cap, `buildq`). The SessionStart hook is already in place from step 4.
 
 ## Finish
 

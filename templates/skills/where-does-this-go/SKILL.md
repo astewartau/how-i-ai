@@ -1,10 +1,11 @@
 ---
 name: where-does-this-go
-description: Given a file or folder (a download, a dataset, a PDF, an old analysis, something loose), work out what it is and where it belongs in the documented layout, then propose the move. Use when the person asks where something should go, or when you find something loose.
+description: Given a file or folder (a download, a dataset, a PDF, an old analysis, something loose), work out what it is and where it belongs in the documented layout, then propose the move. Use when the person asks where something should go, when you find something loose, or when asked to work on a file outside the layout (in Downloads, on the Desktop, an attachment).
 ---
 
 # Where does this go?
 
+0. **If the person wants work done on it**, start the work with the `new-work` skill and bring the file in (copy it to the work folder's `inputs/`, or to a new `data/` folder if it is data); never write beside it. Offer to move the original into the layout too; it stays where it is until they say.
 1. **Work out what it is.** Look at the name, type, contents (headers only for data; never print record-level data about people), any README nearby, and where it came from. If it's unclear, ask one short question.
 2. **Find its place** from the table in `CLAUDE.md`:
    - code → a repo in `~/code`;
@@ -12,6 +13,8 @@ description: Given a file or folder (a download, a dataset, a PDF, an old analys
    - a copy of data → `~/work/projects/<project>/data/YYYY-MM-DD-slug/` (the date it was copied), read-only, with a README;
    - a paper, grant, talk or PDF → its documented OneDrive folder;
    - a note or a task → the notes vault, following its `Conventions.md`;
-   - temporary → `~/work/scratch-large/`, or delete if it is clearly rebuildable.
+   - temporary → the session scratchpad, or `~/work/scratch-large/YYYY-MM-DD-slug/` (named after the work it serves) if large; delete it if it is clearly rebuildable;
+   - an environment → the project's `env/`, rebuilt from a lock file;
+   - something the person keeps outside the layout on purpose → leave it, and offer to add it to `OWNER_KEEPS` in the layout config (only the person edits that file).
 3. **Check for an existing home.** If the same data is already in some project's `data/`, refer to that one; never keep a second copy.
 4. **Propose, then wait.** Say what it is, where it should go and why, and the README header you would write (from `~/code/how-i-ai/templates/`). Move it only after a yes. Use `mv`, and if anything might still use the old path (scripts, jobs, links), leave a symlink there.

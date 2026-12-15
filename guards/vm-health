@@ -44,9 +44,17 @@ fi
 ((sessions > SESS_WARN)) && problems+=("${sessions} Claude sessions are open (guideline: at most ${SESS_WARN}). Suggest the user close idle ones.")
 ((tmp_pct >= 50)) && problems+=("/tmp is a RAM disk and is ${tmp_pct}% full; that memory is not available to programs. Move or delete large files there.")
 ((swap_used_gb >= 3)) && problems+=("${swap_used_gb} GB of swap is in use, so memory has been tight.")
-# Serious layout problems (layout/check-layout.sh), when this machine has a layout config.
-layout=$(timeout 10 "$here"/../layout/check-layout.sh --count 2>/dev/null)
-[[ ${layout:-0} -gt 0 ]] && problems+=("The work layout has ${layout} serious problems (no README, private data readable by others, writable data, important results with no backup). \`check-layout.sh --serious\` lists them; propose fixes to the user.")
+# Serious layout problems (layout/check-layout.sh). Always said, so a missing config shows.
+host=$(hostname -s 2>/dev/null || uname -n); host=${host%%.*}
+layout=$(timeout 20 "$here"/../layout/check-layout.sh --count 2>/dev/null); layout_rc=$?
+if ((layout_rc == 2)); then
+  echo "Layout check: no config on ${host} (see how-i-ai docs/03-folder-layout.md, Checking it), so nothing here is checked."
+elif [[ $layout =~ ^[0-9]+$ ]]; then
+  echo "Layout: ${layout} serious problems."
+  ((layout > 0)) && problems+=("The layout has ${layout} serious problems (no README, private data readable by others, writable data, results with no backup, items outside the layout, envs in temporary space). \`$here/../layout/check-layout.sh --serious\` lists them; propose fixes to the user.")
+else
+  echo "Layout check: did not finish (exit ${layout_rc})."
+fi
 
 if [[ ${1:-} == --hook ]]; then
   for p in "${problems[@]}"; do echo "- $p"; done
