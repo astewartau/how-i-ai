@@ -38,7 +38,7 @@ The same for everyone using how-i-ai; why each rule exists is in `~/code/how-i-a
 - Run heavy builds through `buildq` where installed. Stop the dev servers, browsers and background jobs you start.
 
 ## Data permissions
-- Each dataset's permissions are its answers to the questions in `docs/12-data-permissions.md` (`yes`, `no` or `ask`; `ask` is the person's to answer, and counts as no until they do). Most datasets match a preset: `open access`, `derived only`, `ethics-approved patient data`, `consortium data`.
+- Each dataset's permissions are its answers to the questions in `docs/12-data-permissions.md` (`yes`, `no` or `ask`; `ask` is the person's to answer, and counts as no until they do). Most datasets match a preset: `open access`, `derived only`, `ethics-approved patient data`, `consortium data` (or `ask` while undecided). Claude follows the answers, e.g. it looks at images and volumes only where Q2 allows and stores data only where Q3 allows.
 - Each project README has `permissions: <preset>`, then any answers that differ and Q13 and Q15 when known (`permissions: ethics-approved patient data; Q13 IDs to study codes`). A work or data folder has its own line only when it differs.
 - Personal information is anything that could tell someone who a person is: names, initials, dates of birth, exact scan dates, addresses, hospital or Medicare numbers, the IDs a hospital or biobank uses, faces (a 3D head volume can be rendered to one). Codes the study assigns are not; the key linking them to people is. Nothing personal is published or shown in the chat unless the dataset's answers allow it.
 - Uploading data to any online service other than Claude counts as publishing it. Volumes never go in git; a few example images per paper may.
