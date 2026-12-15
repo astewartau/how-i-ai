@@ -359,4 +359,14 @@ grep -q "^r	nogoal	.*(no goal commit)" <<<"$st" && ok "branch-status: no goal co
 grep -q "	merged	" <<<"$st" && bad "branch-status skips merged branches" || ok "branch-status skips merged branches"
 "$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
 
+# guard-commands: reading the secrets file is refused; naming it is not.
+gc=$repo/settings/guard-commands
+gcr() { python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$1" | HOME=/home/u "$gc" 2>/dev/null; echo $?; }
+sf='.secrets''.env'
+expect "guard-commands refuses cat of secrets" 2 "$(gcr "cat ~/$sf")"
+expect "guard-commands refuses grep of secrets" 2 "$(gcr "grep KEY /home/u/$sf | head")"
+expect "guard-commands refuses redirect from secrets" 2 "$(gcr "python3 x.py < ~/$sf")"
+expect "guard-commands allows sourcing secrets" 0 "$(gcr "source ~/$sf && run")"
+expect "guard-commands allows naming secrets in text" 0 "$(gcr "echo 'deny rule for ~/$sf added' >> log.md")"
+
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

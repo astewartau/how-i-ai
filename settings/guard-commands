@@ -30,7 +30,12 @@ for dir in "${SYNCED[@]}"; do
   fi
 done
 
-if [[ $norm == *"$SECRETS"* || $norm == *".secrets.env"* ]] && [[ ! $norm =~ (^|[[:space:]])(source|\.)[[:space:]] ]]; then
+# Reading or copying the secrets file is refused; sourcing it, or a command that only
+# names it (a log line, a commit message), is not.
+readers='cat|less|more|head|tail|grep|egrep|fgrep|rg|awk|sed|cut|strings|xxd|od|hexdump|base64|cp|mv|scp|rsync|tee|diff|sort|uniq|wc|vi|vim|nano|python|python3|perl|curl'
+secrets_re='\.secrets\.env'
+if [[ -n $SECRETS ]]; then secrets_re="($secrets_re|${SECRETS//./\\.})"; fi
+if [[ $norm =~ (^|[\;\&\|[:space:]\(])($readers)[[:space:]][^\;\&\|]*$secrets_re ]] || [[ $norm =~ \<[[:space:]]*[^[:space:]]*$secrets_re ]]; then
   block "commands may not read or print the secrets file"
 fi
 
