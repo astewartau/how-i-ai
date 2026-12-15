@@ -36,7 +36,7 @@ Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.
 ## Projects and permissions
 
 - Projects (the same names on every machine and on the cluster): <name: one line each>.
-- Data permissions that differ from the defaults: <e.g. project x: everything publishable (open data); project y: to confirm (data agreement)>.
+- Each project's data permissions preset (how-i-ai `docs/12-data-permissions.md`): <e.g. project x: open access; project y: consortium data; project z: ask (data agreement being checked)>.
 - Cluster collections: listed in my cluster file, never here if this file is public.
 
 ## Rules that never bend

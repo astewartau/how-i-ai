@@ -51,9 +51,9 @@ A rule in a markdown file is followed most of the time. For things that must nev
 
 An agent takes the quickest route it is allowed to. In November 2026 agents running my GPU training jobs on Bunya used a partition reserved for interactive desktop sessions, because jobs there started fastest, and my own notes listed it as general-purpose. RCC stopped 19 jobs. The fix was to copy RCC's rules from their official documentation into my Bunya guide. If a rule matters, it has to be written where the AI will read it.
 
-## Say what each kind of data may do
+## Say what each dataset may do
 
-A blanket rule like "research data stays out of the chat" is too strict for most imaging work and too vague for the rest: Claude needs to look at volumes to check them, and the real risks are identifiers, volumes in git, and publishing before a paper. So the rules give one ladder (publish, private repo, Claude may see it, anonymised first) and a default level for each kind of information: identifiers are anonymised before Claude sees them; volumes and pictures of the data are for seeing, with a few example pictures going to the paper; summaries and details go in the private repo and the paper. A dataset's own consent, licence or data agreement can allow more, and each project README says in one `permissions:` line where its data differs from the defaults. The ladder is in [`RULES.md`](../RULES.md), "Data permissions".
+A blanket rule like "research data stays out of the chat" is too strict for most imaging work and too vague for the rest: Claude needs to look at volumes to check them, and what may happen to a dataset depends on where it came from. Open data can go anywhere; a challenge dataset's agreement may only stop the raw data being redistributed; patient data comes with an ethics approval, and consortium data with an agreement that decides what may be published. So each dataset gets answers to the same fifteen questions (may Claude see personal information, the volumes; where may it be stored; who may it be shared with; what may be published, and who must agree), four presets cover most datasets, and each project README names its preset in one `permissions:` line. The questions and presets are in [Data permissions](12-data-permissions.md).
 
 ## Keep the human decisions with the human
 

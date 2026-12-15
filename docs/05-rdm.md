@@ -14,7 +14,7 @@ UQ's Research Data Manager (RDM) collections are long-term storage for research 
 - **Why outside:** a tar has no index, so reading one file means reading through the archive, and a file that has gone to tape is recalled whole before anything can be read. A README and a file list next to the archive can be read at once.
 - **Copies to and from RDM run in a job**, never on a login node.
 - **Tape recall.** Some collections keep files on tape. A file that shows 0 or 512 bytes on disk (`ls -salh`) is on tape. Before a big job array, recall the inputs in a small job first (`/usr/local/bin/recall_medici <path>`, at most 4 at a time), then requeue anything that still fails.
-- **Data permissions apply on RDM too** (`RULES.md`, "Data permissions"): identifiers are anonymised before Claude sees them, and the project README's `permissions:` line says where a dataset differs from the defaults.
+- **Data permissions apply on RDM too** (`RULES.md`, "Data permissions"): the project README's `permissions:` line names the dataset's preset and answers, including Q3, whether it may sit anywhere but the cluster and RDM. Putting data on RDM is storage, not publishing.
 - **Precious results go to RDM.** Scratch is purged after 90 days idle. A consequential result is promoted to a project's `data/` folder, then archived to RDM, with the RDM path recorded in both READMEs.
 
 ## What to write in your own (private) guide

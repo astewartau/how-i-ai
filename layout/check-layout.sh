@@ -47,10 +47,12 @@
 # A project's previews/ holds one folder per preview (what a preview service serves) and a
 # README.md listing them (name, service, port, URL path); the folders need no README.
 # A project README may list the repos it uses (repos:); that field is optional.
-# A project README's permissions: line says where its data differs from the default
-# permissions (RULES.md, "Data permissions"); a work or data folder has its own only
-# when it differs. Data that is not "everything publishable" (the defaults, "to confirm",
-# a missing line) must sit inside a folder only its owner can open: the project folder or
+# A project README's permissions: line names its data's preset (docs/12-data-permissions.md:
+# open access, derived only, ethics-approved patient data, consortium data, or ask while
+# undecided), then any answers that differ, separated by ";"; a work or data folder has
+# its own only when it differs. A line that doesn't start with a preset is
+# unknown-permissions (minor) and counts as ask. Data whose preset isn't open access
+# (a missing line counts as ask) must sit inside a folder only its owner can open: the project folder or
 # any folder above it (home, user scratch, or the project's own top folder in shared
 # space). A group counts as closed when it is the owner's own group with no other
 # members. Anything else is private-open.
@@ -88,6 +90,7 @@ fi
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status permissions"
+PRESETS="open access, derived only, ethics-approved patient data, consortium data"
 STATUSES="active waiting parked done abandoned"
 SERIOUS="no-readme private-open no-backup no-root loose-top loose-home loose-code loose-project"
 
@@ -152,6 +155,10 @@ check_fields() { # readme fields
     if [ "$FORMAT" = new ] && [ -n "$v" ] && [ "${v#<}" = "$v" ] && ! in_list "${v%% *}" "consequential throwaway"; then
         report bad-kind "$1" "$v (want consequential or throwaway)"
     fi
+    v=${F[permissions]:-}
+    if [ "$FORMAT" = new ] && [ -n "$v" ] && [ "${v#<}" = "$v" ] && [ -z "$(preset "$v")" ]; then
+        report unknown-permissions "$1" "$v (want a preset first: $PRESETS, or ask)"
+    fi
 }
 check_format() { # readme
     case $FORMAT in
@@ -159,9 +166,19 @@ check_format() { # readme
         old)  report old-format "$1" "Key: value lines; convert with migrate-readmes" ;;
     esac
 }
-# is_private PERMISSIONS: everything but "everything publishable" keeps data closed
-# (the defaults hold until a dataset's own permission is decided).
-is_private() { case "${1,,}" in "everything publishable"*) return 1 ;; *) return 0 ;; esac; }
+# preset PERMISSIONS: the preset a permissions: line starts with (text before the first
+# ";", any "(...)" note dropped), or nothing if it isn't one.
+preset() {
+    local p=${1%%;*} x
+    p=${p%%(*}; p=${p,,}
+    p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
+    for x in "open access" "derived only" "ethics-approved patient data" "consortium data" ask; do
+        [ "$p" = "$x" ] && { echo "$x"; return; }
+    done
+}
+# is_private PERMISSIONS: every preset but open access keeps data closed (a missing or
+# unknown line counts as ask).
+is_private() { [ "$(preset "$1")" != "open access" ]; }
 # owner_only DIR: only DIR's owner can open it (no access for others, and none for the
 # group unless it is the owner's own group with no other members).
 owner_only() {
@@ -174,7 +191,7 @@ owner_only() {
     members=$(getent group "$g" 2>/dev/null | cut -d: -f4)
     [ -z "$members" ] || [ "$members" = "$u" ]
 }
-# check_private DIR PERMISSIONS: data that isn't fully publishable needs DIR or a folder
+# check_private DIR PERMISSIONS: data whose preset isn't open access needs DIR or a folder
 # above it to be owner-only.
 check_private() {
     is_private "$2" || return 0
@@ -185,7 +202,7 @@ check_private() {
         [ "$d" = / ] && break
         d=$(dirname "$d")
     done
-    report private-open "$1" "permissions: ${2:-defaults (no permissions: line)}; no folder from here up is owner-only: chmod 700 this project folder (shared space) or its root"
+    report private-open "$1" "permissions: ${2:-ask (no permissions: line)}; no folder from here up is owner-only: chmod 700 this project folder (shared space) or its root"
 }
 check_name() {
     [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
