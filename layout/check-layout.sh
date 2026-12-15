@@ -38,6 +38,7 @@
 #                    ref-untrusted CLAUDE.md README.md)
 #   SCRATCH_DIRS     optional: temporary folders, e.g. ("$HOME/work/scratch-large").
 #                    Each item should be a dated folder (scratch-undated), younger than
+#                    (SCRATCH_ALLOWED, default "README.md cache", are exempt),
 #                    SCRATCH_MAX_DAYS (default 30; scratch-stale), and hold no Python
 #                    or conda environment (scratch-env, serious)
 #   OWNER_KEEPS      full paths the person keeps outside the layout on purpose; never
@@ -59,6 +60,7 @@ ROOTS=(); TOP_ALLOWED="projects README.md"; TOP_LEGACY=""; REQUIRE_SLURM=0
 HOME_ROOT=""; HOME_ALLOWED="README.md"; HOME_DOT_FORBIDDEN=""
 CODE_ROOTS=(); CODE_ALLOWED=".worktrees ref ref-untrusted CLAUDE.md README.md"
 SCRATCH_DIRS=(); SCRATCH_MAX_DAYS=30; OWNER_KEEPS=""
+SCRATCH_ALLOWED="README.md cache"
 PROJECT_ALLOWED="data work env README.md"
 conf=${CHECK_LAYOUT_CONF:-}
 if [ -z "$conf" ]; then
@@ -321,6 +323,7 @@ for scratch in "${SCRATCH_DIRS[@]}"; do
         [ -e "$item" ] || [ -L "$item" ] || continue
         kept "$item" && continue
         b=$(basename "$item")
+        in_list "$b" "$SCRATCH_ALLOWED" && continue
         if [[ $b =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})-.+ ]]; then
             [[ ${BASH_REMATCH[1]} < $cutoff ]] && report scratch-stale "$item" "older than $SCRATCH_MAX_DAYS days: delete it, or move what matters to a work folder"
         else

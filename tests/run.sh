@@ -167,7 +167,7 @@ grep -q "^minor	home-git	" <<<"$out2" && ok "git repo at home" || bad "git repo 
 # Code roots, scratch, envs in work folders, forbidden dot items, the owner's own items.
 r3=$tmp/r3; h3=$r3/home; c3=$h3/code; s3=$r3/work/scratch-large; w3=$r3/work/projects/p/work/2026-01-01-w
 mkdir -p "$c3/repo/.git" "$c3/wt" "$c3/stray-dir" "$c3/.worktrees" "$c3/ref" "$c3/.playwright-mcp" "$c3/mine" \
-    "$s3/2000-01-01-old" "$s3/$(date +%F)-new/venv" "$s3/undated" "$w3/venv" "$h3/.venvs" "$h3/.cache" "$h3/Downloads" "$h3/loose"
+    "$s3/2000-01-01-old" "$s3/$(date +%F)-new/venv" "$s3/undated" "$s3/cache" "$w3/venv" "$h3/.venvs" "$h3/.cache" "$h3/Downloads" "$h3/loose"
 touch "$c3/wt/.git" "$c3/wd.log" "$c3/CLAUDE.md" "$s3/$(date +%F)-new/venv/pyvenv.cfg" "$w3/venv/pyvenv.cfg"
 printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\n---\n' > "$w3/README.md"
 printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r3/work/projects/p/README.md"
@@ -181,6 +181,7 @@ CODE_ROOTS=("$c3")
 SCRATCH_DIRS=("$s3")
 OWNER_KEEPS="$h3/Downloads $c3/mine"
 X
+touch "$s3/README.md"
 out3=$(CHECK_LAYOUT_CONF=$tmp/c3.conf "$check")
 has() { grep -q "$2" <<<"$out3" && ok "$1" || bad "$1"; }
 hasnt() { grep -q "$2" <<<"$out3" && bad "$1" || ok "$1"; }
@@ -194,6 +195,7 @@ hasnt "owner's own item in code passes" "$c3/mine"
 has "old dated scratch item" "^minor	scratch-stale	$s3/2000-01-01-old	"
 hasnt "new dated scratch item is not stale" "scratch-stale	$s3/$(date +%F)-new	"
 has "undated scratch item" "^minor	scratch-undated	$s3/undated	"
+hasnt "scratch README and cache are allowed" "scratch-undated	$s3/\(README.md\|cache\)	"
 has "env in scratch is serious" "^serious	scratch-env	$s3/$(date +%F)-new/venv	"
 has "env in a work folder" "^minor	work-env	$w3/venv	"
 has "forbidden dot item in home" "^serious	loose-home	$h3/.venvs	"
