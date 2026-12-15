@@ -22,3 +22,5 @@ Any new session can read these files and carry on. That matters, because session
 ## What stays with me
 
 Some decisions aren't the orchestrator's to make: changing a default users rely on, changing a published method, a study direction, a release, deleting anything that isn't clearly temporary. These come to me as options with a recommendation, go into `DECISIONS.md`, and work carries on with whatever doesn't depend on them.
+
+**Who is working where.** With several Claude accounts or chats, every work folder's README says which one is working there now (`claude:`, from `claude-whoami`, plus the chat's title) and keeps a dated `## Sessions` list of who started, took over and handed over. A handover updates both, so a person can see which account and chat to open to pick the work up.

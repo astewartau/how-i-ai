@@ -69,6 +69,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - No old copies: when a newer version exists, delete the older copy of data, code, drafts or figures. Keep the final version, the code (in git) and the inputs. Results of an experiment are outcomes, not old copies: keep those, small.
 - Required: `goal`, `status`, `updated`, `kind`. Once a consequential piece of work is `done`, `backup` is required too.
 - Optional: `inputs`, `code` (repo@commit), `outputs`, `owner` (so others leave it alone), `privacy`.
+- `claude`: which Claude account and chat is working here now, so a person with several accounts or chats knows where to pick the work up. Set it when a chat starts the work or takes it over, never on every edit: `claude-whoami` (in `guards/`) prints the account and session; add the chat's title in quotes when the chat can see it (a remote session's `get_session` tool gives it). Each change also gets a dated line in a `## Sessions` list at the end of the README (started, took over from, handed over to), so the history stays readable. Agents a chat starts work under that chat's line; they don't change it.
 - `kind` is one of two:
   - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive or GitHub), and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.

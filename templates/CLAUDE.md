@@ -44,6 +44,7 @@ Only I keep things outside the layout.
 - Never write at the top of home, in Downloads or Desktop, in the folder the session started in, or beside an input that lives somewhere else.
 - An input from elsewhere (Downloads, an attachment, another folder, a path I name) is copied in first: data to a new `data/` folder, a single document to the work folder's `inputs/`. Outputs go in the work folder, never beside the original. The original is mine to move or delete.
 - Temporary files go in the session scratchpad, or `~/work/scratch-large/YYYY-MM-DD-slug/` if large.
+- When you start working in an existing work folder and its README's `claude:` names another account or chat, set `claude:` to yourself (`claude-whoami`, plus this chat's title if you can see it) and add a dated `## Sessions` line ("took over from …"). Not on every edit; agents you start work under your line.
 - When I point at a loose file, offer to bring it into the layout (`where-does-this-go` skill).
 - My own places (home, Downloads, Desktop, anything I list as mine) are mine to tidy: when you come across loose files there, you may suggest a tidy, but never move, rename or delete anything there unless I ask.
 - If the write guard asks or refuses, put the file where its message says. Only I approve a write outside the layout or add an exception.

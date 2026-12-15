@@ -329,4 +329,11 @@ expect "gw: deny mode refuses" deny "$(GWCONF=$tmp/gwdeny.conf w "$gh/Downloads/
 expect "gw: deny mode still allows the layout" allow "$(GWCONF=$tmp/gwdeny.conf w "$ok_wf/x")"
 expect "gw: other tools ignored" allow "$(gwrun Read file_path /tmp/x)"
 
+# claude-whoami: names the account from CLAUDE_ACCOUNTS and reads the email.
+cw=$tmp/cw; mkdir -p "$cw/acct" "$cw/conf"
+printf '{"oauthAccount":{"emailAddress":"me@example.org"}}' > "$cw/acct/.claude.json"
+printf 'CLAUDE_ACCOUNTS="%s=work"\n' "$cw/acct" > "$cw/conf/default.conf"
+line=$(CLAUDE_CONFIG_DIR=$cw/acct CLAUDE_CODE_SESSION_ID=abcdef1234 CHECK_LAYOUT_CONF_DIR=$cw/conf HOME=$cw "$repo/guards/claude-whoami")
+case "$line" in "claude: work account (me@example.org) · session abcdef12 · "*) ok "claude-whoami line";; *) bad "claude-whoami line ($line)";; esac
+
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }
