@@ -7,7 +7,7 @@
 # <repo> is a path, or a repo name under $CODE_DIR (default ~/code). The branch starts
 # from the default branch (origin's, if there is one). If WORKTREES_DIR is set (in the
 # environment or the layout config, e.g. "$HOME/code/.worktrees"), the branch gets its
-# own worktree there as <repo>-<branch>; otherwise the repo's checkout switches to it.
+# own worktree there as <repo>--<branch>; otherwise the repo's checkout switches to it.
 # The first commit is empty, with the message:
 #   Goal: <goal>
 #
@@ -55,7 +55,7 @@ fi
 [ -n "$default" ] || { echo "branch-start: can't find the default branch of $repo" >&2; exit 1; }
 
 if [ -n "$WORKTREES_DIR" ]; then
-    where=$WORKTREES_DIR/$(basename "$repo")-${branch//\//-}
+    where=$WORKTREES_DIR/$(basename "$repo")--${branch//\//-}
     mkdir -p "$WORKTREES_DIR"
     git -C "$repo" worktree add -q -b "$branch" "$where" "$default"
 else

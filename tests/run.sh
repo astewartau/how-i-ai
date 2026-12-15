@@ -346,9 +346,9 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 WORKTREES_DIR="" CODE_DIR=$bs/code "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
 expect "branch-start goal commit" "Goal: fix the parser|Scope: parser only|Started by: tester" "$(git -C "$bs/code/r" log -1 --format=%B feat/a | sed '/^$/d' | paste -sd'|')"
 WORKTREES_DIR=$bs/code/.worktrees CODE_DIR=$bs/code "$repo/branches/branch-start" --chat "my chat" r feat/b "add a test" >/dev/null
-[ -d "$bs/code/.worktrees/r-feat-b" ] && ok "branch-start makes a worktree" || bad "branch-start makes a worktree"
+[ -d "$bs/code/.worktrees/r--feat-b" ] && ok "branch-start makes a worktree" || bad "branch-start makes a worktree"
 grep -q 'Started by: tester, "my chat"' <<<"$(git -C "$bs/code/r" log -1 --format=%B feat/b)" && ok "branch-start names the chat" || bad "branch-start names the chat"
-git -C "$bs/code/.worktrees/r-feat-b" commit -q --allow-empty -m "Status: next: write the docs"
+git -C "$bs/code/.worktrees/r--feat-b" commit -q --allow-empty -m "Status: next: write the docs"
 git -C "$bs/code/r" branch -q nogoal main && git -C "$bs/code/r" commit -q --allow-empty -m "work on nogoal" 2>/dev/null
 git -C "$bs/code/r" switch -q nogoal && git -C "$bs/code/r" commit -q --allow-empty -m "a change" && git -C "$bs/code/r" switch -q main
 git -C "$bs/code/r" branch -q merged main
