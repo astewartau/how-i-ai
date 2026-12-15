@@ -14,3 +14,5 @@ Please keep it general:
 - One copy of each rule: rules go in `RULES.md` (loaded every session, keep it short) or the guide they belong to; docs explain them and point there.
 - Say which layer a change belongs to (README, "Three layers"): generic, UQ and lab, or personal. Personal details stay in each person's own repo.
 - If you change a rule that came from RCC, link the RCC page it comes from.
+
+The repo is public: everything pushed is published. Check each change, and the history it adds, for anything personal before pushing.
