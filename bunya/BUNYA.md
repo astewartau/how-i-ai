@@ -107,7 +107,7 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 - A data folder that is a copy of something on RDM can be deleted at any time.
 
 **`work/`** holds one piece of work per folder: a run, a bug hunt, a parity check. A long campaign is one long-lived work folder.
-- README first. Required fields: `goal`, `status`, `updated`, `kind`. `backup` (the RDM path of the promoted results) is required once the work is `consequential` and `done`. Optional: `inputs` (this project's `data/` folders, or another project's data by full path), `code` (repo@commit, scripts), `outputs`, `owner`, `privacy`.
+- README first. Required fields: `goal`, `status`, `updated`, `kind`. `backup` (the RDM path of the promoted results) is required once the work is `consequential` and `done`. Optional: `inputs` (this project's `data/` folders, or another project's data by full path), `code` (repo@commit, scripts), `outputs`, `owner`, `permissions` (only when it differs from the project's).
 - `kind` is one of two:
   - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder whose source is this work folder and repo@commit, upload it to RDM, and record the RDM path in both READMEs.
   - **throwaway**: bug hunts, test reconstructions. Keep only the README, numbers and figures. The full result data is not uploaded.
