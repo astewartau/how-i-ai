@@ -371,5 +371,7 @@ expect "guard-commands refuses grep of secrets" 2 "$(gcr "grep KEY /home/u/$sf |
 expect "guard-commands refuses redirect from secrets" 2 "$(gcr "python3 x.py < ~/$sf")"
 expect "guard-commands allows sourcing secrets" 0 "$(gcr "source ~/$sf && run")"
 expect "guard-commands allows naming secrets in text" 0 "$(gcr "echo 'deny rule for ~/$sf added' >> log.md")"
+gca=$(python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' 'rm ~/onedrive/old/a.pdf' | HOME=/home/u "$gc" 2>/dev/null)
+grep -q '"permissionDecision": "ask"' <<<"$gca" && ok "guard-commands asks before deleting in a synced folder" || bad "guard-commands asks before deleting in a synced folder"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }
