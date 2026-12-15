@@ -77,7 +77,7 @@ kind: consequential
 ---
 X
 
-# Writable data folder with a complete README: serious (data-writable).
+# Writable data folder with a complete README: minor (data-writable).
 mkdir "$root/open/data/2026-01-01-copy"
 cat > "$root/open/data/2026-01-01-copy/README.md" <<'X'
 ---
@@ -107,26 +107,27 @@ chmod 755 "$root/secret"
 chmod 700 "$root/secret/work/2026-01-01-private"
 
 export CHECK_LAYOUT_CONF=/dev/null
-expect "serious count" 4 "$("$check" --count "$root")"
+expect "serious count" 3 "$("$check" --count "$root")"
 out=$("$check" "$root")
-for kind in no-readme data-writable no-backup private-open; do
+for kind in no-readme no-backup private-open; do
     grep -q "^serious	$kind	" <<<"$out" && ok "reports $kind" || bad "reports $kind"
 done
+grep -q "^minor	data-writable	" <<<"$out" && ok "a writable data folder is minor" || bad "a writable data folder is minor"
 grep -q "^minor	missing-field	.*2026-01-02-new/README.md	kind" <<<"$out" && ok "missing kind is minor" || bad "missing kind is minor"
 grep -q "^minor	old-format	" <<<"$out" && ok "old format reported" || bad "old format reported"
 if "$check" --serious "$root" | grep -q "^minor"; then bad "--serious hides minor"; else ok "--serious hides minor"; fi
 # The project's top folder owner-only: closed, and nothing inside it is checked.
 chmod 700 "$root/secret"; chmod 755 "$root/secret/work/2026-01-01-private"
-expect "owner-only project top closes it" 3 "$("$check" --count "$root")"
+expect "owner-only project top closes it" 2 "$("$check" --count "$root")"
 # Or a folder above it owner-only (a home or user scratch).
 chmod 755 "$root/secret"; chmod 700 "$root"
-expect "owner-only folder above closes it" 3 "$("$check" --count "$root")"
+expect "owner-only folder above closes it" 2 "$("$check" --count "$root")"
 chmod 755 "$root"
 
 # Settings are found by host name, else default.conf.
 confdir=$tmp/conf; mkdir "$confdir"
 printf 'ROOTS=("%s")\n' "$root" > "$confdir/default.conf"
-expect "default.conf used" 4 "$(env -u CHECK_LAYOUT_CONF CHECK_LAYOUT_CONF_DIR="$confdir" "$check" --count)"
+expect "default.conf used" 3 "$(env -u CHECK_LAYOUT_CONF CHECK_LAYOUT_CONF_DIR="$confdir" "$check" --count)"
 
 # Migration converts old READMEs and is idempotent.
 "$migrate" --apply "$root" >/dev/null
@@ -155,6 +156,9 @@ printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\
 printf '| name | unit |\n' > "$r2/p/previews/README.md"
 touch "$r2/stray.txt" "$r2/README.md" "$r2/p/previews/loose.html"
 ln -s "$r2/p" "$r2/compat"
+mkdir "$r2/p/work/2026-01-01-pend/inputs"
+ln -s "$r2/p/README.md" "$r2/p/work/2026-01-01-pend/inputs/working"
+ln -s "$r2/p/gone" "$r2/p/work/2026-01-01-pend/inputs/broken"
 cat > "$tmp/c2.conf" <<X
 ROOTS=("$r2")
 TOP_CHECKS=("$s2|projects cache tmp README.md")
@@ -165,8 +169,11 @@ HOME_ROOT="$h2"
 HOME_ALLOWED="code"
 X
 out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
-expect "roots + pending + loose items serious count" 8 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
-grep -q "^serious	no-backup	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "pending backup is still no-backup" || bad "pending backup is still no-backup"
+expect "roots + loose items serious count" 7 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
+grep -q "^minor	backup-pending	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "a pending backup is minor" || bad "a pending backup is minor"
+grep -q "no-backup	.*2026-01-01-pend" <<<"$out2" && bad "a pending backup is not no-backup" || ok "a pending backup is not no-backup"
+grep -q "/inputs/working" <<<"$out2" && bad "a working link in a work folder passes" || ok "a working link in a work folder passes"
+grep -q "^minor	broken-link	.*/inputs/broken	" <<<"$out2" && ok "a broken link is reported" || bad "a broken link is reported"
 grep -q "^serious	loose-top	$r2/stray.txt	" <<<"$out2" && ok "a stray file at a root's top is loose" || bad "a stray file at a root's top is loose"
 grep -q "^serious	loose-top	$r2/.hidden	" <<<"$out2" && ok "a hidden folder at a root's top is loose" || bad "a hidden folder at a root's top is loose"
 grep -q "^serious	loose-top	$r2/compat	a link -> " <<<"$out2" && ok "a link at a root's top is loose" || bad "a link at a root's top is loose"

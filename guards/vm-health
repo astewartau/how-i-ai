@@ -6,7 +6,7 @@
 # Limits: disk under 90%, available memory over 15%. Change them with the variables below.
 set -uo pipefail
 
-DISK_WARN=${DISK_WARN:-85} DISK_STOP=${DISK_STOP:-90} MEM_WARN=${MEM_WARN:-30} MEM_STOP=${MEM_STOP:-15} SESS_WARN=${SESS_WARN:-8}
+DISK_WARN=${DISK_WARN:-85} DISK_STOP=${DISK_STOP:-90} MEM_WARN=${MEM_WARN:-30} MEM_STOP=${MEM_STOP:-15}
 here=$(dirname "$(readlink -f "$0")")
 WORKTREES=${WORKTREES:-$HOME/code/.worktrees}
 
@@ -15,11 +15,9 @@ read -r mem_total mem_avail swap_total swap_free < <(awk '/^MemTotal/{t=$2} /^Me
 mem_pct=$((100 * mem_avail / mem_total))
 swap_used_gb=$(((swap_total - swap_free) / 1048576))
 tmp_pct=$(df --output=pcent /tmp | tail -1 | tr -dc 0-9)
-# One stream-json claude process per open session, however it was started.
-sessions=$(pgrep -u "$USER" -fc -- '--output-format stream-json' || true)
 orphans=$("$here"/reap-orphans 2>/dev/null | grep -c '^\(KILL\|keep\) ' || true)
 
-echo "$(uname -n) resources: disk ${disk}% used, memory ${mem_pct}% available ($((mem_avail / 1048576)) of $((mem_total / 1048576)) GB), swap ${swap_used_gb} GB used, /tmp (RAM) ${tmp_pct}%, ${sessions} Claude sessions open, ${orphans} orphaned processes."
+echo "$(uname -n) resources: disk ${disk}% used, memory ${mem_pct}% available ($((mem_avail / 1048576)) of $((mem_total / 1048576)) GB), swap ${swap_used_gb} GB used, /tmp (RAM) ${tmp_pct}%, ${orphans} orphaned processes."
 
 problems=()
 # Over a limit, start the automatic fixes first (they run in the background), then say what is left to decide.
@@ -32,7 +30,7 @@ if ((mem_pct < MEM_WARN)); then
   systemctl --user start --no-block reap-orphans.service 2>/dev/null
   problems+=("Memory is low (${mem_pct}% available). Leftover processes from ended sessions are being reaped. Keep subagents and dev servers to a minimum, and stop the ones you started when done.")
 fi
-((mem_pct < MEM_STOP)) && problems+=("Memory is critical: do not start heavy work or more agents. Tell the user which sessions are open (${sessions}) and suggest closing idle ones; earlyoom will kill the largest Claude, node or browser process if it gets worse.")
+((mem_pct < MEM_STOP)) && problems+=("Memory is critical: do not start heavy work or more agents; earlyoom will kill the largest Claude, node or browser process if it gets worse.")
 
 # What the last cleanup could not fix: it needs a person.
 state=${XDG_STATE_HOME:-$HOME/.local/state}/vm-cleanup/last.json
@@ -41,7 +39,6 @@ if [[ -f $state ]] && ((disk >= DISK_WARN)); then
   [[ -n $attention ]] && problems+=("Left after the last cleanup, for the user to decide:
 $attention")
 fi
-((sessions > SESS_WARN)) && problems+=("${sessions} Claude sessions are open (guideline: at most ${SESS_WARN}). Suggest the user close idle ones.")
 ((tmp_pct >= 50)) && problems+=("/tmp is a RAM disk and is ${tmp_pct}% full; that memory is not available to programs. Move or delete large files there.")
 ((swap_used_gb >= 3)) && problems+=("${swap_used_gb} GB of swap is in use, so memory has been tight.")
 # Serious layout problems (layout/check-layout.sh). Always said, so a missing config shows.
@@ -51,7 +48,7 @@ if ((layout_rc == 2)); then
   echo "Layout check: no config on ${host} (see how-i-ai docs/03-folder-layout.md, Checking it), so nothing here is checked."
 elif [[ $layout =~ ^[0-9]+$ ]]; then
   echo "Layout: ${layout} serious problems."
-  ((layout > 0)) && problems+=("The layout has ${layout} serious problems (no README, private data in a folder others can open, writable data, results with no backup, items outside the layout, envs in temporary space). \`$here/../layout/check-layout.sh --serious\` lists them; propose fixes to the user.")
+  ((layout > 0)) && problems+=("The layout has ${layout} serious problems (no README, private data in a folder others can open, results with no backup, items outside the layout). \`$here/../layout/check-layout.sh --serious\` lists them; propose fixes to the user.")
 else
   echo "Layout check: did not finish (exit ${layout_rc})."
 fi

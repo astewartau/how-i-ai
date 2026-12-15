@@ -37,7 +37,7 @@ A big job across many chats is itself a work folder (see [Running big pieces of 
 
 ## Moving means fixing every reference
 
-When something moves, everything that names it is fixed in the same step: scripts, configs, services, scheduled tasks, memory, READMEs, symlinks, and the files a Python editable install leaves in a venv (`.pth`, `__editable__*finder.py`, `direct_url.json`). I don't leave a link at the old path "for now": those links are never removed, and a later session can't tell which path is the real one. If a reference can't be fixed yet, the thing doesn't move yet. Deleting works the same way: every `rm` names the paths it deletes, and on a cluster every running and pending job is checked first.
+When something moves, everything that names it is fixed in the same step: scripts, configs, services, scheduled tasks, memory, READMEs, symlinks, and the files a Python editable install leaves in a venv (`.pth`, `__editable__*finder.py`, `direct_url.json`). I don't leave a link at the old path "for now": those links are never removed, and a later session can't tell which path is the real one. Broken links are deleted. A working link inside a work folder (to shared data, say) is just a reference by path. If a reference can't be fixed yet, the thing doesn't move yet. Deleting works the same way: every `rm` names the paths it deletes, and on a cluster every running and pending job is checked first.
 
 ## Small files loaded always, big files loaded when needed
 

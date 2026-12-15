@@ -92,7 +92,7 @@ A work folder that produces results anyone may need again has a `run.sh` that re
 
 Untouched copies of external data, and results promoted from `work/`.
 
-- Make it read-only straight after copying: `chmod -R a-w <dir>`.
+- Make it read-only straight after copying: `chmod -R a-w <dir>`. This guards against accidental edits; the check lists a writable one as minor.
 - README from [`templates/data-README.md`](../templates/data-README.md). Required: `what`, `source`, `manifest` (file list and checksums, or the manifest file's name), `backup` (or "not needed: copy of <source>"), `updated`. Optional: `by`, `changed` (only if it changed since it was copied), `privacy`.
 - Shared data lives in one project's `data/`; other projects refer to it by path. Never keep a second copy.
 
@@ -128,18 +128,20 @@ A branch records what it is for in git itself, so any later session can pick it 
 - It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <claude-whoami output>, "<chat title>"`. [`branches/branch-start`](../branches/branch-start) makes the branch (as a worktree in `WORKTREES_DIR` if you use worktrees) and writes that commit; `--pr` also opens a draft pull request with the goal as its body.
 - When work pauses: one empty commit, `Status: <done | next: ... | blocked: ...>`.
 - Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch under `~/code` with its goal, latest status and last commit date, and flags branches with no goal.
-- No notes files or decision logs in the branch: those belong in the work folder. A squash merge folds the empty commits away.
+- No progress or handover notes in the branch: those belong in the work folder. Documents of decisions the repo needs (a design note, the figures behind a choice) are fine. A squash merge folds the empty commits away.
 
 ## Checking it
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: a folder with no README, a private-class project with no owner-only folder at or above it, a `data/` folder that is writable, consequential work marked done with no backup (`backup: pending` included), a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
-- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, a project with no README, envs inside work folders (they belong in `env/`), a `tmp/` left in done or abandoned work, a `previews/` with no README or with loose files, and settings that are no longer read.
+- **serious**: a folder with no README, a private-class project with no owner-only folder at or above it, consequential work marked done with no backup, a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
+- **minor**: a writable `data/` folder, finished work whose backup is `pending`, a broken link anywhere in a project, blank or placeholder fields, unknown status or kind words, bad folder names, a project with no README, envs inside work folders (they belong in `env/`), a `tmp/` left in done or abandoned work, a `previews/` with no README or with loose files, and settings that are no longer read.
 
 There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it. An old folder that scripts still use is not an exception: fix the scripts, then move it.
 
-`backup: pending: <where>` labels finished work whose backup waits on something; it still counts as no backup until the copy is made and verified.
+`backup: pending: <where>` labels finished work whose backup waits on something (RDM down, a collection not yet approved). The check lists it as minor (`backup-pending`) so the serious count stays something a session can act on; update `backup:` once the copy is made and verified.
+
+Links: a working link inside a project's folders (a work folder pointing at shared data, say) is a reference by path and is fine. A link at the old path of something moved is not (see Moving things), and a broken link is deleted.
 
 `check-layout.sh --serious` lists only the serious ones, and `--count` prints just their number. I show that number in the session-start health line (`guards/vm-health --hook`) on every machine that runs Claude, so serious problems get noticed. A machine with no config says so in that line instead of staying silent. Minor ones get fixed in batches during a weekly tidy-up (`tidy-check` skill).
 
@@ -155,7 +157,7 @@ READMEs written in the earlier format (`Goal: ...` lines under the title) still 
 
 1. **Rules moved into [`RULES.md`](../RULES.md).** Your machine file imports it (`@~/code/how-i-ai/RULES.md`); your own files keep only facts. Delete the rule sections your machine file copied from the old `templates/CLAUDE.md` ("Layout rules", "Where Claude may write", "Memory"), and move your machine table and places into a `MY-COMPUTERS.md` from [`templates/my-computers.md`](../templates/my-computers.md). Anything you want to work differently goes under "Where I differ from how-i-ai".
 2. **No exceptions.** `TOP_LEGACY` and `WRITE_EXCEPTIONS` are no longer read, and the check lists them as `old-setting`: delete them from your configs. Former exceptions now show as loose (serious) until you move them or add them to `OWNER_KEEPS`. A link at the top of a root is loose too. jsub no longer reads `~/.config/jsub/legacy`: move those job folders into work folders first.
-3. **No compatibility links.** When you move something, fix what refers to it; don't leave a link at the old path. Remove the links you have once their users are fixed.
+3. **No compatibility links.** When you move something, fix what refers to it; don't leave a link at the old path. Remove the links you have once their users are fixed, and delete broken links. Working links inside work folders can stay.
 4. **No handover files.** A big job is a work folder whose README holds its state, with its own `log.md` ([docs/10](10-orchestration.md)); decisions go in the file they govern. Finish your current `STATE.md`/`DECISIONS.md`/`LOG.md` by moving open items into the READMEs and docs they belong to, then delete them.
 5. **Memory holds less** ([docs/09](09-memory.md)): move project facts and decisions out of memory into the project's README or repo docs.
 6. **Code branches** start with a `Goal:` commit (above).
