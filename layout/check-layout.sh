@@ -9,7 +9,7 @@
 #   check-layout.sh [opts] <root>  # check these roots instead of the config's
 #
 # Each finding is one line: SEVERITY<TAB>KIND<TAB>path<TAB>detail.
-#   serious: no-readme, no-permissions, private-open, no-backup, no-root, loose-top, loose-home,
+#   serious: no-readme, no-permissions, not-for-group, no-backup, no-root, loose-top, loose-home,
 #            loose-code, loose-project (only the person keeps things outside the
 #            layout, and what they keep is listed in OWNER_KEEPS; there are no other
 #            exceptions, and a link at one of these tops is loose like anything else)
@@ -35,6 +35,9 @@
 #   HOME_DOT_FORBIDDEN  dot items in HOME_ROOT that are reported too, e.g. ".venvs"
 #   CODE_ROOTS       optional: code folders, e.g. ("$HOME/code"). Each item there must
 #                    be a git repo or listed in CODE_ALLOWED; anything else is loose-code
+#   GROUP_ROOTS      optional: roots in folders the group shares (shared project space),
+#                    e.g. ("/scratch/project/<space>/projects"); checked like ROOTS, and
+#                    data there must be shareable in the group (see not-for-group below)
 #   CODE_ALLOWED     non-repo items allowed in a code root (default: .worktrees ref
 #                    ref-untrusted CLAUDE.md README.md)
 #   OWNER_KEEPS      full paths the person keeps outside the layout on purpose; never
@@ -56,16 +59,17 @@
 # not a finding by itself, with one exception: a data/ folder always holds research data,
 # so a data folder with no line of its own and none from its project is no-permissions.
 # A line that doesn't start with a preset is unknown-permissions (minor) and counts as ask.
-# Where a line names anything but open access, the folder must sit inside a folder only
-# its owner can open: the project folder or any folder above it (home, user scratch, or
-# the project's own top folder in shared space). A group counts as closed when it is the
-# owner's own group with no other members. Anything else is private-open.
+# File modes are never checked or changed (only the read-only data/ folders above). The one
+# rule about where data sits: in a GROUP_ROOTS root, a folder whose line doesn't allow
+# sharing in the group (Q3 isn't yes: the ask preset, an unknown line, or "Q3 no"/"Q3 ask")
+# is not-for-group, unless it or a folder above it in that root is owner-only (no access
+# for group or others: the one exception, set once by hand). Personal roots need nothing.
 set -u
 
 mode=all
 case "${1:-}" in --serious) mode=serious; shift ;; --count) mode=count; shift ;; esac
 
-ROOTS=(); TOP_CHECKS=(); TOP_ALLOWED=""; TOP_LEGACY=""; WRITE_EXCEPTIONS=""; REQUIRE_SLURM=0
+ROOTS=(); GROUP_ROOTS=(); TOP_CHECKS=(); TOP_ALLOWED=""; TOP_LEGACY=""; WRITE_EXCEPTIONS=""; REQUIRE_SLURM=0
 HOME_ROOT=""; HOME_ALLOWED="README.md"; HOME_DOT_FORBIDDEN=""
 CODE_ROOTS=(); CODE_ALLOWED=".worktrees ref ref-untrusted CLAUDE.md README.md"
 SCRATCH_DIRS=(); OWNER_KEEPS=""
@@ -89,18 +93,19 @@ if [ "$REQUIRE_SLURM" = 1 ] && [ -z "${SLURM_JOB_ID:-}" ] && [ "${CHECK_LAYOUT_A
     echo "check-layout.sh: run this inside a Slurm job, not on the login node" >&2
     exit 2
 fi
-[ $# -gt 0 ] && ROOTS=("$@")
+in_list() { local w=$1; shift; for x in $1; do [ "$x" = "$w" ] && return 0; done; return 1; }
+if [ $# -gt 0 ]; then ROOTS=("$@")
+else for g in "${GROUP_ROOTS[@]}"; do in_list "$g" "${ROOTS[*]}" || ROOTS+=("$g"); done; fi
 
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status"
 PRESETS="open access, derived only, group only, ethics-approved patient data"
 STATUSES="active waiting parked done abandoned"
-SERIOUS="no-readme no-permissions private-open no-backup no-root loose-top loose-home loose-code loose-project"
+SERIOUS="no-readme no-permissions not-for-group no-backup no-root loose-top loose-home loose-code loose-project"
 
 declare -A count=()
 serious_lines=(); minor_lines=()
-in_list() { local w=$1; shift; for x in $1; do [ "$x" = "$w" ] && return 0; done; return 1; }
 kept() { in_list "$1" "$OWNER_KEEPS"; }  # the person keeps it here on purpose
 report() { # kind path detail
     local line
@@ -182,33 +187,19 @@ preset() {
         [ "$p" = "$x" ] && { echo "$x"; return; }
     done
 }
-# is_private PERMISSIONS: a line naming anything but open access keeps data closed (an
-# unknown line counts as ask). No line means no research data: nothing to keep closed.
-is_private() { [ -n "$1" ] && [ "$(preset "$1")" != "open access" ]; }
-# owner_only DIR: only DIR's owner can open it (no access for others, and none for the
-# group unless it is the owner's own group with no other members).
-owner_only() {
-    local m u g members
-    read -r m u g < <(stat -c '%a %U %G' "$1" 2>/dev/null) || return 1
-    m=${m: -3}
-    [ "${m:2:1}" = 0 ] || return 1
-    [ "${m:1:1}" = 0 ] && return 0
-    [ "$g" = "$u" ] || return 1
-    members=$(getent group "$g" 2>/dev/null | cut -d: -f4)
-    [ -z "$members" ] || [ "$members" = "$u" ]
-}
-# check_private DIR PERMISSIONS: data whose preset isn't open access needs DIR or a folder
-# above it to be owner-only.
-check_private() {
-    is_private "$2" || return 0
-    local d
-    d=$(cd "$1" 2>/dev/null && pwd -P) || return 0
-    while :; do
-        owner_only "$d" && return 0
-        [ "$d" = / ] && break
+# check_group DIR PERMISSIONS: in a group root, data must be shareable in the group (Q3 yes).
+# No line means no research data; an unknown line counts as ask.
+check_group() {
+    [ "$group" = 1 ] && [ -n "$2" ] || return 0
+    local p q3='(^|[;,[:space:]])q3[[:space:]]+(no|ask)'
+    p=$(preset "$2")
+    [ -n "$p" ] && [ "$p" != ask ] && ! [[ ${2,,} =~ $q3 ]] && return 0
+    local d=$1  # the exception: an owner-only folder from here up to the group root
+    while [ "${d#"$root"}" != "$d" ]; do
+        [ "$(stat -c %a "$d" 2>/dev/null | tail -c 3)" = 00 ] && return 0
         d=$(dirname "$d")
     done
-    report private-open "$1" "permissions: $2; no folder from here up is owner-only: chmod 700 this project folder (shared space) or its root"
+    report not-for-group "$1" "permissions: $2; Q3 isn't yes, so it doesn't go in a group folder: move it to a personal one (home, user scratch), or make its project folder owner-only"
 }
 check_name() {
     [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
@@ -223,7 +214,7 @@ check_data() { # dir project-permissions
         check_fields "$d/README.md" "$DATA_FIELDS"
         perm=${F[permissions]:-$2}
         [ -z "$perm" ] && report no-permissions "$d" "a data folder holds research data: give it (or its project) a permissions: line (docs/12-data-permissions.md)"
-        [ "$perm" != "$2" ] && check_private "$d" "$perm"
+        [ "$perm" != "$2" ] && check_group "$d" "$perm"
     fi
     hit=$(find "$d" -perm /222 ! -type l -print -quit 2>/dev/null)
     [ -n "$hit" ] && report data-writable "$d" "e.g. $hit: chmod -R a-w once it is complete"
@@ -239,7 +230,7 @@ check_work() { # dir project-permissions
     read_readme "$d/README.md"
     check_format "$d/README.md"
     check_fields "$d/README.md" "$WORK_FIELDS"
-    [ "${F[permissions]:-$2}" != "$2" ] && check_private "$d" "${F[permissions]}"
+    [ "${F[permissions]:-$2}" != "$2" ] && check_group "$d" "${F[permissions]}"
     status=${F[status]:-}; kind=${F[kind]:-}; backup=${F[backup]:-}
     if [[ ${status,,} =~ ^(done|finished) && ${kind,,} == consequential* ]]; then
         case "${backup,,}" in
@@ -292,6 +283,7 @@ loose_item() {
 [ ${#SCRATCH_DIRS[@]} -gt 0 ] && report old-setting "${conf:-config}" "SCRATCH_DIRS is no longer read: temporary files go in the work folder's tmp/"
 
 for root in "${ROOTS[@]}"; do
+    group=0; in_list "$root" "${GROUP_ROOTS[*]}" && group=1
     [ -d "$root" ] || { report no-root "$root" "not a directory"; continue; }
     for item in "$root"/* "$root"/.[!.]*; do
         [ -e "$item" ] || [ -L "$item" ] || continue
@@ -315,7 +307,7 @@ for root in "${ROOTS[@]}"; do
         else
             report no-project-readme "$proj" "say the project's purpose and status (and permissions, if it holds research data)"
         fi
-        check_private "$proj" "$project_perm"
+        check_group "$proj" "$project_perm"
         for item in "$proj"/*; do
             [ -e "$item" ] || [ -L "$item" ] || continue
             in_list "$(basename "$item")" "$PROJECT_ALLOWED" || kept "$item" ||

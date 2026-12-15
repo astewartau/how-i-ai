@@ -48,7 +48,7 @@ if ((layout_rc == 2)); then
   echo "Layout check: no config on ${host} (see how-i-ai docs/03-folder-layout.md, Checking it), so nothing here is checked."
 elif [[ $layout =~ ^[0-9]+$ ]]; then
   echo "Layout: ${layout} serious problems."
-  ((layout > 0)) && problems+=("The layout has ${layout} serious problems (no README, private data in a folder others can open, results with no backup, items outside the layout). \`$here/../layout/check-layout.sh --serious\` lists them; propose fixes to the user.")
+  ((layout > 0)) && problems+=("The layout has ${layout} serious problems (no README, data the group may not see in a group folder, results with no backup, items outside the layout). \`$here/../layout/check-layout.sh --serious\` lists them; propose fixes to the user.")
 else
   echo "Layout check: did not finish (exit ${layout_rc})."
 fi

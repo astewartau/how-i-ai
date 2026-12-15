@@ -1,6 +1,6 @@
 ---
 name: tidy-check
-description: Check the work layout for problems (missing READMEs, private data in a folder others can open, writable data folders, finished work with no backup, blank fields, loose files) and fix them, serious ones first. Deletes nothing without asking. Use for a weekly tidy-up or when asked to check the layout.
+description: Check the work layout for problems (missing READMEs, data the group may not see in a group folder, writable data folders, finished work with no backup, blank fields, loose files) and fix them, serious ones first. Deletes nothing without asking. Use for a weekly tidy-up or when asked to check the layout.
 ---
 
 **The person's own places** (home, Downloads, Desktop, anything in `OWNER_KEEPS`): only suggest. Never move, rename or delete anything there unless the person asks for that item.
@@ -10,7 +10,7 @@ description: Check the work layout for problems (missing READMEs, private data i
 1. **Serious problems first**: `~/code/how-i-ai/layout/check-layout.sh --serious`. It is read-only. For each one:
    - `no-readme`: write the README from the folder's contents, file dates and git history; ask about what you can't work out.
    - `no-permissions`: a `data/` folder with no `permissions:` line of its own or from its project. Ask the person which preset applies (`~/code/how-i-ai/templates/data-permissions.md`) and write it in the project README, or set `ask` until they answer.
-   - `private-open`: a folder whose `permissions:` line names anything but `open access` (an unrecognised line counts as `ask`) with no owner-only folder at or above it. In shared project space, `chmod 700` the project's own folder. If the open folder is a root or home, tell the person instead of changing it.
+   - `not-for-group`: a folder in a group root (`GROUP_ROOTS`) whose data the group may not see (Q3 isn't `yes`; the `ask` preset and an unrecognised line count). Propose moving the project to a personal folder (user scratch, home), or ask the person whether to set that project folder owner-only by hand. Change no permissions yourself.
    - `no-backup`: propose where to back it up; ask before copying anything large. If the backup can't be made now, leave it in place and set `backup: pending: ...` (finish-work, step 2); the check then lists it as minor.
    - `loose-top`, `loose-home`, `loose-code`, `loose-project`: something outside the layout, links included. Work out what it is and propose where it goes (`where-does-this-go` skill), or, if the person keeps it there on purpose, that they add it to `OWNER_KEEPS`. Move nothing without a yes.
    Skip folders an active session or running job is working in (check `owner:`, recent changes and running jobs); list them instead.
