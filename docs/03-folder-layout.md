@@ -105,6 +105,8 @@ An input from elsewhere (a download, an email attachment, another folder, a path
 
 When the person points at a loose file, Claude offers to bring it into the layout (`where-does-this-go`) and never adds files beside it. The `guard-writes` hook (`settings/`) enforces this: a write elsewhere shows the person a permission prompt with the reason, and only the person can approve it.
 
+The person's own places (home, Downloads, Desktop, and anything listed in `OWNER_KEEPS`) are theirs to tidy. When Claude comes across loose files there, for any reason, it may suggest a tidy; it never moves, renames or deletes anything there on its own initiative, only when asked.
+
 ## Rules I give agents
 
 - The rules above. New work goes in a new dated `work/` folder, README written first. Nothing loose at the top of `~/work`.

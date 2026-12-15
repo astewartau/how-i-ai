@@ -3,6 +3,8 @@ name: where-does-this-go
 description: Given a file or folder (a download, a dataset, a PDF, an old analysis, something loose), work out what it is and where it belongs in the documented layout, then propose the move. Use when the person asks where something should go, when you find something loose, or when asked to work on a file outside the layout (in Downloads, on the Desktop, an attachment).
 ---
 
+**The person's own places** (home, Downloads, Desktop, anything in `OWNER_KEEPS`): only suggest. Never move, rename or delete anything there unless the person asks for that item.
+
 # Where does this go?
 
 0. **If the person wants work done on it**, start the work with the `new-work` skill and bring the file in (copy it to the work folder's `inputs/`, or to a new `data/` folder if it is data); never write beside it. Offer to move the original into the layout too; it stays where it is until they say.

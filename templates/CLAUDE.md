@@ -45,6 +45,7 @@ Only I keep things outside the layout.
 - An input from elsewhere (Downloads, an attachment, another folder, a path I name) is copied in first: data to a new `data/` folder, a single document to the work folder's `inputs/`. Outputs go in the work folder, never beside the original. The original is mine to move or delete.
 - Temporary files go in the session scratchpad, or `~/work/scratch-large/YYYY-MM-DD-slug/` if large.
 - When I point at a loose file, offer to bring it into the layout (`where-does-this-go` skill).
+- My own places (home, Downloads, Desktop, anything I list as mine) are mine to tidy: when you come across loose files there, you may suggest a tidy, but never move, rename or delete anything there unless I ask.
 - If the write guard asks or refuses, put the file where its message says. Only I approve a write outside the layout or add an exception.
 
 ## Rules that never bend
