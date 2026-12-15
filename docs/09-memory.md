@@ -6,7 +6,7 @@ Claude Code keeps its own notes as it works: its memory. Each memory is a small 
 
 ## Memory belongs to where a session starts
 
-Memory is stored per project. The project is the git repository a session starts in (all its subfolders and worktrees share one memory), or the folder itself when it isn't inside a repository. A session started in `~/work` does not see what a session started in `~/code` learned, and the other way round.
+Memory is stored per project. The project is the git repository a session starts in (all its subfolders and worktrees share one memory), or the folder itself when it isn't inside a repository. A session started in `~/projects` does not see what a session started in `~/code` learned, and the other way round.
 
 So I start every session from one folder (`~/code`), including the Remote Control service. Anything every session must know, wherever it starts, goes in `~/.claude/CLAUDE.md` or a file it imports.
 

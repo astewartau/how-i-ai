@@ -4,13 +4,23 @@
 
 ## The big job is a work folder
 
-A big job lives where any other piece of work does: `projects/<p>/work/YYYY-MM-DD-slug/`, README written first (`new-work` skill). Nothing about it lives in a global file.
+A big job lives where any other piece of work does: `~/projects/<p>/work/YYYY-MM-DD-slug/`, README written first (`new-work` skill). Nothing about it lives in a global file or a separate handovers folder.
 
 - **The README holds the state**: the goal, what is running, what is done, what is next, the decisions made for this job (with their dates), and what waits on the person (each with options and a recommendation). It is rewritten as things change, so it always describes now, and kept to about a page.
 - **`log.md` in the same folder**: one dated line each time a worker, agent or check finishes something, gets blocked or changes the plan, for example `2026-12-14 16:20 scoring worker: re-score done, results in work/2026-12-14-rescore`. Lines are only added, never edited. It belongs to this job and ends with it: `finish-work` keeps what matters in the README.
 - **Pieces that are work of their own** (one worker's analysis, a cluster run) get their own work folders, named in the big job's README.
 - **Decisions that outlast the job** go where they apply: the repo's docs or `CONTRIBUTING.md`, the project's README, a `CLAUDE.md`. Not in a decisions file that grows forever.
 - **History across chats** comes from git, the session transcripts, and each work README's `## Sessions` list.
+
+**Where the rest lives:**
+
+| What | Where |
+|---|---|
+| The job's state, what waits on the person | the big job's work README |
+| The lead's standing rules for a project (how it merges, what it may decide alone) | the project's README, or the repo's `CONTRIBUTING.md` or `CLAUDE.md` |
+| Rules for a machine (services, guards, what never connects) | the person's machine file |
+| The person's own to-do items that come out of the job | the notes vault's to-do list |
+| A worker's brief | `brief.md` in the work folder it is for |
 
 Any new chat can read the README and the log and carry on. That matters, because chats end, machines restart and context runs out.
 
@@ -29,4 +39,4 @@ Some decisions aren't the lead's to make: changing a default users rely on, chan
 
 ## Before 15 December 2026
 
-This page used to recommend three fixed files for the lead (`STATE.md`, `DECISIONS.md`, `LOG.md`). They grew without end and mixed every job together. To move off them: give each open item a home (its work folder's README, a project README, a repo doc), then stop writing to them.
+This page used to recommend three fixed files for the lead (`STATE.md`, `DECISIONS.md`, `LOG.md`). They grew without end and mixed every job together. To move off them: give each open item a home (its work folder's README, a project README, a repo doc, the to-do list), then delete them and the folder that held them.
