@@ -6,9 +6,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 check=$repo/layout/check-layout.sh
 migrate=$repo/layout/migrate-readmes
-# In /tmp itself (open to all), so no folder above the fixture is owner-only.
 tmp=$(mktemp -d /tmp/how-i-ai-tests.XXXXXX)
-chmod 755 "$tmp"
 trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
 fail=0
 ok()  { echo "ok    $1"; }
@@ -92,8 +90,7 @@ X
 # Work folder with no README: serious (no-readme).
 mkdir "$root/open/work/2026-01-05-bare"
 
-# Project with group-only data and no owner-only folder above its data: serious (private-open).
-# Its work folder is closed, but that no longer counts: the project's top folder is checked.
+# Project with group-only data in a personal root: nothing to report about where it sits.
 mkdir "$root/secret/work/2026-01-01-private"
 cat > "$root/secret/work/2026-01-01-private/README.md" <<'X'
 ---
@@ -103,31 +100,42 @@ updated: 2026-01-01
 kind: throwaway
 ---
 X
-chmod 755 "$root/secret"
-chmod 700 "$root/secret/work/2026-01-01-private"
 
 export CHECK_LAYOUT_CONF=/dev/null
-expect "serious count" 3 "$("$check" --count "$root")"
+expect "serious count" 2 "$("$check" --count "$root")"
 out=$("$check" "$root")
-for kind in no-readme no-backup private-open; do
+for kind in no-readme no-backup; do
     grep -q "^serious	$kind	" <<<"$out" && ok "reports $kind" || bad "reports $kind"
 done
 grep -q "^minor	data-writable	" <<<"$out" && ok "a writable data folder is minor" || bad "a writable data folder is minor"
 grep -q "^minor	missing-field	.*2026-01-02-new/README.md	kind" <<<"$out" && ok "missing kind is minor" || bad "missing kind is minor"
 grep -q "^minor	old-format	" <<<"$out" && ok "old format reported" || bad "old format reported"
-if "$check" --serious "$root" | grep -q "^minor"; then bad "--serious hides minor"; else ok "--serious hides minor"; fi
-# The project's top folder owner-only: closed, and nothing inside it is checked.
-chmod 700 "$root/secret"; chmod 755 "$root/secret/work/2026-01-01-private"
-expect "owner-only project top closes it" 2 "$("$check" --count "$root")"
-# Or a folder above it owner-only (a home or user scratch).
-chmod 755 "$root/secret"; chmod 700 "$root"
-expect "owner-only folder above closes it" 2 "$("$check" --count "$root")"
-chmod 755 "$root"
+if grep -q "^minor	[^	]*	/" <<<"$("$check" --serious "$root")"; then bad "--serious hides minor"; else ok "--serious hides minor"; fi
+grep -q "private-open\|not-for-group" <<<"$out" && bad "a personal root needs no permission check" || ok "a personal root needs no permission check"
 
 # Settings are found by host name, else default.conf.
 confdir=$tmp/conf; mkdir "$confdir"
 printf 'ROOTS=("%s")\n' "$root" > "$confdir/default.conf"
-expect "default.conf used" 3 "$(env -u CHECK_LAYOUT_CONF CHECK_LAYOUT_CONF_DIR="$confdir" "$check" --count)"
+expect "default.conf used" 2 "$(env -u CHECK_LAYOUT_CONF CHECK_LAYOUT_CONF_DIR="$confdir" "$check" --count)"
+
+# A group root (GROUP_ROOTS): data the group may not see (Q3 isn't yes) is not-for-group,
+# unless an owner-only folder holds it there; data the group may see is fine.
+g=$tmp/group; mkdir -p "$g/ok" "$g/k" "$g/q3" "$g/u" "$g/closed" "$g/n" "$g/ok/work/2026-01-01-own"
+pr() { printf -- '---\npurpose: x\nstatus: active\n%b---\n' "$2" > "$g/$1/README.md"; }
+pr ok 'permissions: group only; Q5 yes\n'; pr k 'permissions: ask\n'; pr q3 'permissions: derived only; Q3 no, Q4 no\n'
+pr u 'permissions: consortium data\n'; pr closed 'permissions: ask\n'; pr n ''
+printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\npermissions: ethics-approved patient data; Q3 ask\n---\n' \
+    > "$g/ok/work/2026-01-01-own/README.md"
+chmod 700 "$g/closed"
+printf 'GROUP_ROOTS=("%s")\n' "$g" > "$tmp/g.conf"
+outg=$(CHECK_LAYOUT_CONF=$tmp/g.conf "$check")
+for x in k q3 u ok/work/2026-01-01-own; do
+    grep -q "^serious	not-for-group	$g/$x	" <<<"$outg" && ok "not-for-group: $x" || bad "not-for-group: $x"
+done
+for x in ok closed n; do
+    grep -q "not-for-group	$g/$x	" <<<"$outg" && bad "fine in a group root: $x" || ok "fine in a group root: $x"
+done
+grep -q "not-for-group" <<<"$(CHECK_LAYOUT_CONF=/dev/null "$check" "$g")" && bad "only group roots are checked" || ok "only group roots are checked"
 
 # Migration converts old READMEs and is idempotent.
 "$migrate" --apply "$root" >/dev/null
@@ -184,7 +192,7 @@ HOME_ROOT="$h2"
 HOME_ALLOWED="code"
 X
 out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
-expect "roots + loose items serious count" 12 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
+expect "roots + loose items serious count" 8 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
 grep -q "^minor	backup-pending	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "a pending backup is minor" || bad "a pending backup is minor"
 grep -q "no-backup	.*2026-01-01-pend" <<<"$out2" && bad "a pending backup is not no-backup" || ok "a pending backup is not no-backup"
 grep -q "/inputs/working" <<<"$out2" && bad "a working link in a work folder passes" || ok "a working link in a work folder passes"
@@ -194,21 +202,14 @@ grep -q "^serious	loose-top	$r2/.hidden	" <<<"$out2" && ok "a hidden folder at a
 grep -q "^serious	loose-top	$r2/compat	a link -> " <<<"$out2" && ok "a link at a root's top is loose" || bad "a link at a root's top is loose"
 grep -q "$r2/README.md" <<<"$out2" && bad "README.md at a root's top passes" || ok "README.md at a root's top passes"
 grep -q "no-project-readme	$r2/old	" <<<"$out2" && ok "a folder at a root's top is a project" || bad "a folder at a root's top is a project"
-grep -q "private-open	$r2/old	" <<<"$out2" && bad "a project with no README needs no closed folder" || ok "a project with no README needs no closed folder"
 grep -q "$r2/n/README.md" <<<"$out2" && bad "no permissions line is no finding by itself" || ok "no permissions line is no finding by itself"
-grep -q "private-open	$r2/n	" <<<"$out2" && bad "no permissions line needs no closed folder" || ok "no permissions line needs no closed folder"
 grep -q "^serious	no-permissions	$r2/n/data/2026-01-01-nop	" <<<"$out2" && ok "a data folder with no permissions line anywhere" || bad "a data folder with no permissions line anywhere"
 grep -q "no-permissions	$r2/n/data/2026-01-01-own	" <<<"$out2" && bad "a data folder with its own line passes" || ok "a data folder with its own line passes"
 grep -q "no-permissions	$r2/p/data/2026-01-01-inh	" <<<"$out2" && bad "a data folder inherits its project's line" || ok "a data folder inherits its project's line"
 grep -q "^minor	unfilled-field	$r2/t/README.md	permissions" <<<"$out2" && ok "a placeholder permissions line is unfilled" || bad "a placeholder permissions line is unfilled"
-grep -q "private-open	$r2/[pq]	" <<<"$out2" && bad "open access needs no closed folder" || ok "open access needs no closed folder"
-grep -q "private-open	$r2/o	" <<<"$out2" && bad "open access with notes needs no closed folder" || ok "open access with notes needs no closed folder"
-grep -q "^serious	private-open	$r2/k	" <<<"$out2" && ok "ask keeps data closed" || bad "ask keeps data closed"
-grep -q "^serious	private-open	$r2/d	" <<<"$out2" && ok "derived only keeps data closed" || bad "derived only keeps data closed"
 grep -q "unknown-permissions	$r2/[okdpqn]/" <<<"$out2" && bad "presets are recognised" || ok "presets are recognised"
 grep -q "^minor	unknown-permissions	$r2/v/README.md	" <<<"$out2" && ok "private is no longer a preset" || bad "private is no longer a preset"
 grep -q "^minor	unknown-permissions	$r2/u/README.md	" <<<"$out2" && ok "a removed preset is unknown-permissions" || bad "a removed preset is unknown-permissions"
-grep -q "^serious	private-open	$r2/u	" <<<"$out2" && ok "an unknown permissions line counts as ask" || bad "an unknown permissions line counts as ask"
 grep -q "^serious	loose-top	$s2/old	" <<<"$out2" && ok "TOP_CHECKS: a stray folder is loose" || bad "TOP_CHECKS: a stray folder is loose"
 grep -q "loose-top	$s2/\(cache\|projects\)	" <<<"$out2" && bad "TOP_CHECKS: allowed items pass" || ok "TOP_CHECKS: allowed items pass"
 grep -q "^serious	loose-project	.*/p/notes	" <<<"$out2" && ok "a loose item in a project" || bad "a loose item in a project"
