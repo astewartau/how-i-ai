@@ -85,7 +85,7 @@ Every project has the same shape, on Bunya and on the person's own machines:
 
 ```
 $SCR/projects/<project>/
-  README.md               what the project is, status, permissions
+  README.md               what the project is, status, permissions (research data only)
   data/YYYY-MM-DD-slug/   copies of data and promoted results; read-only; README required
   work/YYYY-MM-DD-slug/   one piece of work; README required
     logs/                 its job logs (jsub writes here)
@@ -97,7 +97,7 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 
 **READMEs** start with front matter: `key: value` lines between two `---` lines, as in the notes vault. Templates are in `templates/` of the how-i-ai repo (`work-README.md`, `data-README.md`, `project-README.md`). Status words are the vault's: `active`, `waiting`, `parked`, `done`, `abandoned`. A value still in `<angle brackets>` is a placeholder and counts as unfilled.
 
-**The project README** gives `purpose`, `status` and `permissions`, optionally `repos` (the repos in `~/code` it uses), and the project's lasting decisions in its text. Its `permissions:` line (the data's preset, then answers that differ) applies to every folder in the project unless a folder's README gives its own.
+**The project README** gives `purpose` and `status`, `permissions` when it holds research data, optionally `repos` (the repos in `~/code` it uses), and the project's lasting decisions in its text. Its `permissions:` line (the data's preset, then answers that differ) applies to every folder in the project unless a folder's README gives its own.
 
 **`data/`** holds copies of RDM or external data, untouched, and results promoted from `work/`.
 - Make it read-only straight after copying: `chmod -R a-w <dir>`.
@@ -124,7 +124,7 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 
 **Moving to this layout:** all new work follows it at once. Existing campaigns move as each finishes. A move fixes every reference to the old path in the same step (scripts, job scripts and the files they source, READMEs, venv editable-install files); no link is left at the old path. If a reference can't be fixed yet, the item stays where it is.
 
-**Check:** `check-layout.sh` (in the how-i-ai repo, `layout/`) is read-only. Its findings are serious (data or work folders with no README, projects whose data isn't `open access` with no owner-only folder at or above them, finished consequential work with no backup) or minor (writable `data/` folders, `backup: pending`, broken links, blank or placeholder fields, unknown status or kind words, a `permissions:` line with no preset, bad folder names, old-format READMEs). Loose items at the top of `$SCR` or home are serious too: only you keep things outside the layout. Writes made on the cluster through ssh are seen only by this check, not by any hook on the work machine. `--serious` shows only the serious ones; `--count` prints their number. On Bunya:
+**Check:** `check-layout.sh` (in the how-i-ai repo, `layout/`) is read-only. Its findings are serious (data or work folders with no README, `data/` folders with no `permissions:` line, folders whose line names anything but `open access` with no owner-only folder at or above them, finished consequential work with no backup) or minor (writable `data/` folders, `backup: pending`, broken links, blank or placeholder fields, unknown status or kind words, a `permissions:` line with no preset, bad folder names, old-format READMEs). Loose items at the top of `$SCR` or home are serious too: only you keep things outside the layout. Writes made on the cluster through ssh are seen only by this check, not by any hook on the work machine. `--serious` shows only the serious ones; `--count` prints their number. On Bunya:
 
 1. Copy the scripts: `scp check-layout.sh migrate-readmes bunya:bin/`.
 2. Copy `layout/bunya.conf` to `~/.config/work-layout/default.conf` on Bunya. The check runs on a compute node, whose name changes from job to job, so it reads `default.conf`.

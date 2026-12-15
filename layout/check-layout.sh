@@ -9,7 +9,7 @@
 #   check-layout.sh [opts] <root>  # check these roots instead of the config's
 #
 # Each finding is one line: SEVERITY<TAB>KIND<TAB>path<TAB>detail.
-#   serious: no-readme, private-open, no-backup, no-root, loose-top, loose-home,
+#   serious: no-readme, no-permissions, private-open, no-backup, no-root, loose-top, loose-home,
 #            loose-code, loose-project (only the person keeps things outside the
 #            layout, and what they keep is listed in OWNER_KEEPS; there are no other
 #            exceptions, and a link at one of these tops is loose like anything else)
@@ -47,15 +47,19 @@
 # A project's previews/ holds one folder per preview (what a preview service serves) and a
 # README.md listing them (name, service, port, URL path); the folders need no README.
 # A project README may list the repos it uses (repos:); that field is optional.
-# A project README's permissions: line names its data's preset (docs/12-data-permissions.md:
-# open access, derived only, group only, ethics-approved patient data, private, or ask while
-# undecided), then any answers that differ, separated by ";"; a work or data folder has
-# its own only when it differs. A line that doesn't start with a preset is
-# unknown-permissions (minor) and counts as ask. Data whose preset isn't open access
-# (a missing line counts as ask) must sit inside a folder only its owner can open: the project folder or
-# any folder above it (home, user scratch, or the project's own top folder in shared
-# space). A group counts as closed when it is the owner's own group with no other
-# members. Anything else is private-open.
+# A permissions: line belongs only on the README of a folder that holds research data
+# (a dataset, or results derived from one): it names the data's preset
+# (docs/12-data-permissions.md: open access, derived only, group only, ethics-approved
+# patient data, or ask while undecided), then any answers that differ, separated by ";".
+# A project that holds no research data (a talk, a grant application) has no line; a work
+# or data folder has its own only when it differs from the project's. A missing line is
+# not a finding by itself, with one exception: a data/ folder always holds research data,
+# so a data folder with no line of its own and none from its project is no-permissions.
+# A line that doesn't start with a preset is unknown-permissions (minor) and counts as ask.
+# Where a line names anything but open access, the folder must sit inside a folder only
+# its owner can open: the project folder or any folder above it (home, user scratch, or
+# the project's own top folder in shared space). A group counts as closed when it is the
+# owner's own group with no other members. Anything else is private-open.
 set -u
 
 mode=all
@@ -89,10 +93,10 @@ fi
 
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
-PROJECT_FIELDS="purpose status permissions"
-PRESETS="open access, derived only, group only, ethics-approved patient data, private"
+PROJECT_FIELDS="purpose status"
+PRESETS="open access, derived only, group only, ethics-approved patient data"
 STATUSES="active waiting parked done abandoned"
-SERIOUS="no-readme private-open no-backup no-root loose-top loose-home loose-code loose-project"
+SERIOUS="no-readme no-permissions private-open no-backup no-root loose-top loose-home loose-code loose-project"
 
 declare -A count=()
 serious_lines=(); minor_lines=()
@@ -156,7 +160,9 @@ check_fields() { # readme fields
         report bad-kind "$1" "$v (want consequential or throwaway)"
     fi
     v=${F[permissions]:-}
-    if [ "$FORMAT" = new ] && [ -n "$v" ] && [ "${v#<}" = "$v" ] && [ -z "$(preset "$v")" ]; then
+    if [ "$FORMAT" = new ] && [ "${v#<}" != "$v" ]; then
+        report unfilled-field "$1" "permissions (fill it in, or delete the line if the folder holds no research data)"
+    elif [ "$FORMAT" = new ] && [ -n "$v" ] && [ -z "$(preset "$v")" ]; then
         report unknown-permissions "$1" "$v (want a preset first: $PRESETS, or ask)"
     fi
 }
@@ -172,13 +178,13 @@ preset() {
     local p=${1%%;*} x
     p=${p%%(*}; p=${p,,}
     p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
-    for x in "open access" "derived only" "group only" "ethics-approved patient data" private ask; do
+    for x in "open access" "derived only" "group only" "ethics-approved patient data" ask; do
         [ "$p" = "$x" ] && { echo "$x"; return; }
     done
 }
-# is_private PERMISSIONS: every preset but open access keeps data closed (a missing or
-# unknown line counts as ask).
-is_private() { [ "$(preset "$1")" != "open access" ]; }
+# is_private PERMISSIONS: a line naming anything but open access keeps data closed (an
+# unknown line counts as ask). No line means no research data: nothing to keep closed.
+is_private() { [ -n "$1" ] && [ "$(preset "$1")" != "open access" ]; }
 # owner_only DIR: only DIR's owner can open it (no access for others, and none for the
 # group unless it is the owner's own group with no other members).
 owner_only() {
@@ -202,7 +208,7 @@ check_private() {
         [ "$d" = / ] && break
         d=$(dirname "$d")
     done
-    report private-open "$1" "permissions: ${2:-ask (no permissions: line)}; no folder from here up is owner-only: chmod 700 this project folder (shared space) or its root"
+    report private-open "$1" "permissions: $2; no folder from here up is owner-only: chmod 700 this project folder (shared space) or its root"
 }
 check_name() {
     [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
@@ -216,6 +222,7 @@ check_data() { # dir project-permissions
         check_format "$d/README.md"
         check_fields "$d/README.md" "$DATA_FIELDS"
         perm=${F[permissions]:-$2}
+        [ -z "$perm" ] && report no-permissions "$d" "a data folder holds research data: give it (or its project) a permissions: line (docs/12-data-permissions.md)"
         [ "$perm" != "$2" ] && check_private "$d" "$perm"
     fi
     hit=$(find "$d" -perm /222 ! -type l -print -quit 2>/dev/null)
@@ -306,7 +313,7 @@ for root in "${ROOTS[@]}"; do
             project_perm=${F[permissions]:-}
             [ "${project_perm#<}" != "$project_perm" ] && project_perm=""
         else
-            report no-project-readme "$proj" "say the project's purpose, status and data permissions"
+            report no-project-readme "$proj" "say the project's purpose and status (and permissions, if it holds research data)"
         fi
         check_private "$proj" "$project_perm"
         for item in "$proj"/*; do

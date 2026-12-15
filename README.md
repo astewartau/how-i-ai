@@ -17,7 +17,7 @@ every machine that does work (laptop, work VM)        Bunya (UQ's cluster; Claud
                             templates, scripts        $SCR/{cache,tmp}/
 ~/code/<private-repo>/      the person's own facts    RDM /QRISdata/Qxxxx/            one collection per research
 ~/projects/<project>/                                                                 project: archives + READMEs
-    README.md               purpose, status, permissions, repos, decisions
+    README.md               purpose, status, permissions (research data), repos, decisions
     work/YYYY-MM-DD-slug/   one piece of work, README first; tmp/ inside for its temporary files
     data/YYYY-MM-DD-slug/   copies and promoted results, read-only
     env/                    the project's environment (uv, from a lock file)
@@ -80,7 +80,7 @@ On top of that, optional and independent of the above:
 9. [Memory](docs/09-memory.md): what Claude remembers between sessions, and keeping it small
 10. [Running big pieces of work](docs/10-orchestration.md): a lead chat, workers and agents, with the job's state in its own work folder
 11. [Optional extras](docs/11-extras.md): web previews and a page for passing secrets in, over Tailscale
-12. [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and five presets
+12. [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and four presets
 
 ## This is my setup
 

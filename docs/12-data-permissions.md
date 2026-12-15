@@ -1,6 +1,6 @@
 # Data permissions
 
-What may happen to each dataset: whether Claude may see its personal information and view its images, who it may be shared with, whether it may go in private online spaces, and what may be published. The short rule is in [`RULES.md`](../RULES.md), "Data permissions"; this page holds the questions and the presets.
+What may happen to each dataset: whether Claude may see its personal information and view its images, who it may be shared with, whether it may go in private online spaces, and what may be published. The short rule is in [`RULES.md`](../RULES.md), "Data permissions"; this page holds the questions and the presets. They apply to research data: datasets and results derived from them. A project or folder with no research data (a talk, a grant application, admin notes) needs none of this and has no `permissions:` line.
 
 ## General rules
 
@@ -37,33 +37,32 @@ Answers are `yes`, `no` or `ask`. `ask` means the person answers it for each dat
 
 ## Presets
 
-Most datasets match one of five presets. `–` means the question doesn't apply: the dataset holds no personal information, or nothing from it is published.
+Most datasets match one of four presets. `–` means the question doesn't apply: the dataset holds no personal information, or nothing from it is published.
 
-| | Open access | Derived only | Group only | Ethics-approved patient data | Private |
-|---|---|---|---|---|---|
-| Q1 see personal information | – | – | no | no | yes |
-| Q2 view images | yes | yes | yes | yes | yes |
-| Q3 share in the group | yes | yes | yes | yes | no |
-| Q4 share outside the group | yes | yes | no | no | no |
-| Q5 private online spaces | yes | yes | no | no | no |
-| Q6 publish raw data | yes | no | no | no | no |
-| Q7 publish derived volumes | yes | yes | no | no | no |
-| Q8 publish derived numbers | yes | yes | no | yes | no |
-| Q9 publish trained models | yes | yes | no | ask | no |
-| Q10 example images in papers | yes | yes | no | yes | no |
-| Q11 publish personal information | – | – | no | no | no |
-| Q12 anonymise first | no | no | yes | yes | – |
-| Q14 who agrees | no one | no one | the provider | the person | – |
+| | Open access | Derived only | Group only | Ethics-approved patient data |
+|---|---|---|---|---|
+| Q1 see personal information | – | – | no | no |
+| Q2 view images | yes | yes | yes | yes |
+| Q3 share in the group | yes | yes | yes | yes |
+| Q4 share outside the group | yes | yes | no | no |
+| Q5 private online spaces | yes | yes | no | no |
+| Q6 publish raw data | yes | no | no | no |
+| Q7 publish derived volumes | yes | yes | no | no |
+| Q8 publish derived numbers | yes | yes | no | yes |
+| Q9 publish trained models | yes | yes | no | ask |
+| Q10 example images in papers | yes | yes | no | yes |
+| Q11 publish personal information | – | – | no | no |
+| Q12 anonymise first | no | no | yes | yes |
+| Q14 who agrees | no one | no one | the provider | the person |
 
 - **Open access**: public data (OpenNeuro, data published with a paper under an open licence), and synthetic or simulated data.
 - **Derived only**: the raw data may not be published, and everything else is free: a challenge dataset whose agreement stops redistribution of the files, or a study whose raw data waits for its paper. It may be shared with anyone and kept in private online spaces; anything derived may be published.
 - **Group only**: data a provider or collaborator shared for the group's work, such as patient sets for method development or a site's test scans. Claude may view and analyse it, and the group may share it; nothing goes outside the group, into private online spaces or into a publication without that provider's permission for that dataset.
 - **Ethics-approved patient data**: data collected under an ethics approval or released by a biobank. Per-subject results with study codes and a few example images may be published with the paper. The approval and the access terms set the rest; a biobank whose terms ask that images not be viewed is `Q2 no`.
-- **Private**: the person's own records that hold no research data (mail, notes backups, audits). Claude may see them and keep them on work machines; nothing is shared or published.
 
 ## In a README
 
-Each project README has one line: the preset, then any answers that differ, then Q13 and Q15 when known, separated by `;`.
+The README of a folder that holds research data has one line: the preset, then any answers that differ, then Q13 and Q15 when known, separated by `;`. Usually that is the project README, and its line covers everything in the project.
 
 ```
 permissions: open access
@@ -73,8 +72,8 @@ permissions: ethics-approved patient data; Q2 no, Q8 group statistics only; Q13 
 permissions: ask (data agreement being checked)
 ```
 
-`ask` in place of a preset means the preset isn't decided: the strictest answers hold. A work or data folder has its own line only when its data differs from the project's.
+`ask` in place of a preset means the preset isn't decided: the strictest answers hold. A work or data folder has its own line only when its data differs from the project's. A project or folder that holds no research data has no line. A `data/` folder always holds research data, so it always has a line, its own or its project's.
 
-Data whose preset isn't `open access` lives only inside a folder only its owner can open, or in storage whose access list is approved for it (`RULES.md`). `check-layout.sh` reports such a project with no owner-only folder at or above it as `private-open`, and a `permissions:` line that doesn't start with a preset or `ask` as `unknown-permissions`.
+Data whose preset isn't `open access` lives only inside a folder only its owner can open, or in storage whose access list is approved for it (`RULES.md`). `check-layout.sh` reports a folder whose line names anything but `open access` with no owner-only folder at or above it as `private-open`, a `data/` folder with no line of its own or from its project as `no-permissions`, and a line that doesn't start with a preset or `ask` as `unknown-permissions` (it counts as `ask`). A missing line is not a finding by itself.
 
 For new data, [`templates/data-permissions.md`](../templates/data-permissions.md) is the short list to go through with the person.
