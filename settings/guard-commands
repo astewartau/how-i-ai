@@ -5,35 +5,34 @@
 # Wire it up in ~/.claude/settings.json (see settings.example.json).
 # Claude Code passes the tool call as JSON on stdin. Exit 2 blocks the command,
 # and what is printed on stderr is shown to Claude as the reason.
+#
+# It refuses only what must never happen: reading the secrets file, and reaching
+# a machine this one must never reach. Everything else (deleting, moving) follows
+# the person's approval in the conversation, not a prompt.
 
-# Folders synced to other devices: deleting in them asks the person first.
-SYNCED=("$HOME/onedrive")
 # The secrets file: never read or printed.
 SECRETS="$HOME/.secrets.env"
-# Hosts this machine must never reach (names, ssh aliases or IP addresses).
-BLOCKED_HOSTS=("<personal-machine>" "<personal-machine-ip>")
+# Hosts this machine must never reach (names, ssh aliases or IP addresses). Set
+# BLOCKED_HOSTS=(...) in the machine's layout config (~/.config/work-layout/<host>.conf).
+BLOCKED_HOSTS=()
+conf_dir=${CHECK_LAYOUT_CONF_DIR:-$HOME/.config/work-layout}
+host=$(uname -n); host=${host%%.*}
+for c in "${CHECK_LAYOUT_CONF:-}" "$conf_dir/$host.conf" "$conf_dir/default.conf"; do
+  if [ -n "$c" ] && [ -f "$c" ]; then
+    # shellcheck disable=SC2016  # the inner script is single-quoted on purpose
+    mapfile -t BLOCKED_HOSTS < <(bash -c 'BLOCKED_HOSTS=(); . "$1" >/dev/null 2>&1; printf "%s\n" "${BLOCKED_HOSTS[@]}"' _ "$c")
+    break
+  fi
+done
 
 cmd=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
 [ -n "$cmd" ] || exit 0
 
 block() { echo "guard-commands: $1. Ask the person instead." >&2; exit 2; }
-# ask REASON: a permission prompt for the person (Claude can't answer it).
-ask() {
-  python3 -c 'import json,sys; print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":sys.argv[1]}}))' "guard-commands: $1"
-  exit 0
-}
 
 # Paths may be written with ~, $HOME or in full.
 norm=${cmd//\$HOME/$HOME}
 norm=${norm//\~/$HOME}
-
-deletes='(^|[;&|(` ])(rm|rmdir|unlink|shred|trash|trash-put|gio trash)([[:space:]]|$)|-delete([[:space:]]|$)|--delete|--remove-source-files|truncate[[:space:]]'
-for dir in "${SYNCED[@]}"; do
-  name=$(basename "$dir")
-  if [[ $norm =~ $deletes ]] && { [[ $norm == *"$dir"* ]] || [[ $norm == *"$name/"* ]] || [[ $norm == *"cd $name"* ]]; }; then
-    ask "this deletes inside the synced folder $dir, which deletes it on every device. Approve only if you asked for exactly these deletions"
-  fi
-done
 
 # Reading or copying the secrets file is refused; sourcing it, or a command that only
 # names it (a log line, a commit message), is not.
@@ -44,8 +43,8 @@ if [[ $norm =~ (^|[\;\&\|[:space:]\(])($readers)[[:space:]][^\;\&\|]*$secrets_re
   block "commands may not read or print the secrets file"
 fi
 
-for host in "${BLOCKED_HOSTS[@]}"; do
-  [[ $host == "<"* ]] && continue
-  [[ $norm == *"$host"* ]] && block "this machine must never connect to $host"
+for h in "${BLOCKED_HOSTS[@]}"; do
+  [ -n "$h" ] || continue
+  [[ $norm == *"$h"* ]] && block "this machine must never connect to $h"
 done
 exit 0

@@ -371,7 +371,11 @@ expect "guard-commands refuses grep of secrets" 2 "$(gcr "grep KEY /home/u/$sf |
 expect "guard-commands refuses redirect from secrets" 2 "$(gcr "python3 x.py < ~/$sf")"
 expect "guard-commands allows sourcing secrets" 0 "$(gcr "source ~/$sf && run")"
 expect "guard-commands allows naming secrets in text" 0 "$(gcr "echo 'deny rule for ~/$sf added' >> log.md")"
-gca=$(python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' 'rm ~/onedrive/old/a.pdf' | HOME=/home/u "$gc" 2>/dev/null)
-grep -q '"permissionDecision": "ask"' <<<"$gca" && ok "guard-commands asks before deleting in a synced folder" || bad "guard-commands asks before deleting in a synced folder"
+expect "guard-commands lets deletes follow the person's approval" 0 "$(gcr 'rm ~/onedrive/old/a.pdf')"
+printf 'BLOCKED_HOSTS=("nas-box" "10.9.8.7")\n' > "$tmp/gc.conf"
+gcb() { python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$1" | HOME=/home/u CHECK_LAYOUT_CONF=$tmp/gc.conf "$gc" 2>/dev/null; echo $?; }
+expect "guard-commands refuses a blocked host from the config" 2 "$(gcb 'ssh nas-box ls')"
+expect "guard-commands refuses a blocked IP from the config" 2 "$(gcb 'scp a 10.9.8.7:/x')"
+expect "guard-commands allows other hosts" 0 "$(gcb 'ssh bunya ls')"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }
