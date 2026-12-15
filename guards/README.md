@@ -21,4 +21,4 @@ Limits and clean-up for a machine where Claude runs many sessions, agents, build
 4. Add the SessionStart hook from `settings/settings.example.json`.
 5. Tell Claude in `CLAUDE.md` to run heavy builds through `~/.local/bin/buildq` (give the full path: `~/.local/bin` is not on PATH in non-interactive shells), and to stop the servers and browsers it starts.
 
-Settings: `vm-health` reads `DISK_WARN`, `DISK_STOP`, `MEM_WARN`, `MEM_STOP`, `SESS_WARN` and `WORKTREES`. `vm-cleanup` reads `CODE_DIR`, `WORKTREES_DIR` and `SCRATCH_DIR` (set them with `Environment=` in its unit). `vm-cleanup` uses passwordless `sudo -n` for the journal; without it that step just fails and the rest carries on.
+Settings: `vm-health` reads `DISK_WARN`, `DISK_STOP`, `MEM_WARN`, `MEM_STOP`, `SESS_WARN` and `WORKTREES`. `vm-cleanup` reads `CODE_DIR`, `WORKTREES_DIR` and `PROJECTS_DIR` (whose work folders' `tmp/` it lists when large, never deletes) (set them with `Environment=` in its unit). `vm-cleanup` uses passwordless `sudo -n` for the journal; without it that step just fails and the rest carries on.

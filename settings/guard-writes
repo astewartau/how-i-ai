@@ -15,7 +15,8 @@ Where Claude may write comes from the same config file as layout/check-layout.sh
   GUARD_WRITES_MODE=ask  ask the person; deny: refuse instead; log: let it through and
                          record it (the layout check reports strays later; the guard,
                          Claude's settings and the layout config still ask)
-  ROOTS=(...)            work roots: a dated work folder there needs its README first
+  ROOTS=(...)            project roots (folders of project folders): a dated work folder
+                         there needs its README first
 With no config file the hook allows everything (the machine has no written layout).
 
 Always allowed: the session scratchpad (/tmp/claude-<uid>/), /dev/null and the like,
@@ -61,10 +62,10 @@ BUILTIN_ALLOWED = [
 # Inside the allowed folders above, but only the person changes these.
 PROTECTED = ["~/.config/work-layout/**", "~/.claude/settings*.json", "~/.claude-*/settings*.json"]
 
-WHERE = ("Put it in a dated work folder instead (new-work skill: projects/<p>/work/YYYY-MM-DD-slug/, "
+WHERE = ("Put it in a dated work folder instead (new-work skill: <project>/work/YYYY-MM-DD-slug/, "
          "README first). Copy an input that lives elsewhere into that folder's inputs/ (or a data/ "
          "folder) and write outputs there, never beside the original. Temporary files go in the "
-         "session scratchpad. Only the person can approve a write outside the layout.")
+         "work folder's tmp/ or the session scratchpad. Only the person can approve a write outside the layout.")
 
 
 def log(tool, decision, path, why):
@@ -154,12 +155,12 @@ def missing_readme(path, roots):
         if not under(path, root):
             continue
         parts = os.path.relpath(path, root).split("/")
-        if len(parts) >= 4 and parts[0] == "projects" and parts[2] == "work" \
-                and re.match(r"\d{4}-\d{2}-\d{2}-", parts[3]):
-            folder = os.path.join(root, *parts[:4])
-            if len(parts) == 4:
+        if len(parts) >= 3 and parts[1] == "work" \
+                and re.match(r"\d{4}-\d{2}-\d{2}-", parts[2]):
+            folder = os.path.join(root, *parts[:3])
+            if len(parts) == 3:
                 return None  # creating the folder itself
-            if parts[4:] == ["README.md"]:
+            if parts[3:] == ["README.md"]:
                 return None
             readme = os.path.join(folder, "README.md")
             if not os.path.exists(readme) and readme not in PENDING:
@@ -193,8 +194,8 @@ def decide_ask(path, cfg):
         return "allow", "layout", ""
     if under(norm, TMP) or under(real, TMP):
         return "deny", "tmp", (f"/tmp outside your session scratchpad. Temporary files go in the scratchpad "
-                        f"(/tmp/claude-{UID}/.../scratchpad) if small, or the large-scratch folder's "
-                        "dated folder for this work if large; results go in the work folder")
+                        f"(/tmp/claude-{UID}/.../scratchpad) if small, or the work folder's tmp/ "
+                        "if large; results go in the work folder")
     return "ask", "outside-layout", f"{norm} is outside the layout. " + WHERE
 
 

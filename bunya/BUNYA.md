@@ -58,7 +58,7 @@ Check quotas with `rquota`.
 | Path | Quota | Use |
 |---|---|---|
 | `/home/<username>` | 50 GB, 1M files | Code, config, small scripts. Not purged, not backed up. Caches, temp, envs and notes do not belong here. |
-| `/scratch/user/<username>` (`$SCR`) | soft limit set per user (RCC can raise it on request), 3M files | Working data: `projects/`, `cache/`, `logs/`, `tmp/`, `outbox/`. Over the soft quota for two weeks blocks writes (`mmlsquota -u $USER --block-size=auto scratch:user`). |
+| `/scratch/user/<username>` (`$SCR`) | soft limit set per user (RCC can raise it on request), 3M files | Working data: `projects/`, `cache/`, `tmp/`. Over the soft quota for two weeks blocks writes (`mmlsquota -u $USER --block-size=auto scratch:user`). |
 | `/scratch/project/<project-space>` (`$PROJ`) | per project | Larger shared project space, laid out the same way under `projects/`. |
 | `/QRISdata/Qxxxx` | per collection (1M files, hard limit at +10%) | RDM, long-term. Anything precious goes here. |
 
@@ -88,6 +88,8 @@ $SCR/projects/<project>/
   README.md               what the project is, status, privacy class
   data/YYYY-MM-DD-slug/   copies of data and promoted results; read-only; README required
   work/YYYY-MM-DD-slug/   one piece of work; README required
+    logs/                 its job logs (jsub writes here)
+    tmp/                  its temporary files between jobs; deleted when the work finishes
   env/                    the project's uv env (see "Python environments")
 ```
 
@@ -95,7 +97,7 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 
 **READMEs** start with front matter: `key: value` lines between two `---` lines, as in the notes vault. Templates are in `templates/` of the how-i-ai repo (`work-README.md`, `data-README.md`, `project-README.md`). Status words are the vault's: `active`, `waiting`, `parked`, `done`, `abandoned`. A value still in `<angle brackets>` is a placeholder and counts as unfilled.
 
-**The project README** gives `purpose`, `status` and `privacy`. The privacy class set there applies to every folder in the project unless a folder's README gives its own.
+**The project README** gives `purpose`, `status` and `privacy`, optionally `repos` (the repos in `~/code` it uses), and the project's lasting decisions in its text. The privacy class set there applies to every folder in the project unless a folder's README gives its own.
 
 **`data/`** holds copies of RDM or external data, untouched, and results promoted from `work/`.
 - Make it read-only straight after copying: `chmod -R a-w <dir>`.
@@ -110,7 +112,7 @@ The date in a folder name is the start date (work) or the copy date (data). The 
   - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder whose source is this work folder and repo@commit, upload it to RDM, and record the RDM path in both READMEs.
   - **throwaway**: bug hunts, test reconstructions. Keep only the README, numbers and figures. The full result data is not uploaded.
 - When the work ends, delete what isn't needed any more, once the important parts are promoted and backed up. There are no fields for what to keep or when to delete: that is the default.
-- Job logs go in the work folder's `logs/`.
+- Job logs go in the work folder's `logs/`; temporary files between jobs in its `tmp/`, which `finish-work` deletes.
 
 **Shared data** lives in one project's `data/`. Other projects point to it, by path in their README or by symlink. Never keep a second copy.
 
@@ -128,7 +130,7 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 2. Copy `layout/bunya.conf` to `~/.config/work-layout/default.conf` on Bunya. The check runs on a compute node, whose name changes from job to job, so it reads `default.conf`.
 3. Run it only in a job (it refuses to run outside Slurm). Keep one long-lived work folder for the checks, `$SCR/projects/admin/work/YYYY-MM-DD-layout-checks/`, with a README and a `check.slurm` made from the job template (`--qos=debug`, 1 CPU, 2G, 30 min, `--output` into its `logs/`, running `$HOME/bin/check-layout.sh`), and submit it with `~/bin/jsub`.
 
-READMEs written before the front matter (`Key: value` lines under the title, with `RDM:` for the backup) are still read, and reported as `old-format`. Convert them with `migrate-readmes --apply $SCR $PROJ`, also in a debug job. Without `--apply` it only lists what it would change.
+READMEs written before the front matter (`Key: value` lines under the title, with `RDM:` for the backup) are still read, and reported as `old-format`. Convert them with `migrate-readmes --apply $SCR/projects $PROJ/projects`, also in a debug job. Without `--apply` it only lists what it would change.
 
 ### Where each kind of thing goes
 
@@ -141,12 +143,12 @@ READMEs written before the front matter (`Key: value` lines under the title, wit
 | Caches | `$SCR/cache/{apptainer,apptainer-tmp,pip,uv,huggingface,conda-pkgs,xdg,npm,pw-browsers}` | Set by the env vars in `bashrc-snippet.sh`. Safe to delete any time. |
 | Python envs | one per project, built with uv from a lock file in the project's repo: `$SCR/projects/<p>/env` (big: `$PROJ/projects/<p>/env`) | Rebuildable after a purge, so scratch is fine. |
 | Job logs | `<work dir>/logs/%x-%j.out`, always in the work folder the job belongs to; one-off jobs get a work folder under `projects/admin/work/` | Never `--output` into a repo, into home or into RDM. |
-| Temp | in jobs `/scratch/temp/$SLURM_JOB_ID` (Slurm's `$TMPDIR`); on the login node `$SCR/tmp` | Never `~/tmp`. |
-| Finished / precious | a new `data/` folder, then RDM: one dated folder per item with README, CONTENTS.txt, SHA256SUMS and the archives (see Storage) | Copy out of scratch before 90 days idle. Stage tars in `$SCR/outbox/`. |
+| Temp | in jobs `/scratch/temp/$SLURM_JOB_ID` (Slurm's `$TMPDIR`); between jobs the work folder's `tmp/`; on the login node `$SCR/tmp` | Never `~/tmp`. |
+| Finished / precious | a new `data/` folder, then RDM: one dated folder per item with README, CONTENTS.txt, SHA256SUMS and the archives (see Storage) | Copy out of scratch before 90 days idle. Build the tars in the work folder's `tmp/` and delete them once the RDM copy is verified. |
 
-Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only `projects/`, `cache/` (regenerable caches), `logs/` (for tools that need one fixed log place; job logs go in their work folder), `tmp/`, `outbox/` and `README.md`. The top of `$PROJ` holds only `projects/` and `README.md`. Home holds only `code/` (repos, flat), `bin/` (your scripts), `archive/` (read-only history) if you have one, `README.md`, links to `$SCR`, `$PROJ` and RDM, and what RCC's tools make (`Desktop/` and `ondemand/` from Open OnDemand). Notes go in the project's READMEs or your notes vault, envs in `projects/<p>/env`. No git repository at the top of home: every folder under it would count as inside that repo.
+Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only `projects/`, `cache/` (regenerable caches), `tmp/` and `README.md`; job logs go in their work folder's `logs/`. The top of `$PROJ` holds only `projects/` and `README.md`. Home holds only `code/` (repos, flat), `bin/` (your scripts), `archive/` (read-only history) if you have one, `README.md`, links to `$SCR`, `$PROJ` and RDM, and what RCC's tools make (`Desktop/` and `ondemand/` from Open OnDemand). Notes go in the project's READMEs or your notes vault, envs in `projects/<p>/env`. No git repository at the top of home: every folder under it would count as inside that repo.
 
-**Outbox:** anything that should go to RDM but can't yet (RDM is down, the collection isn't approved yet) waits in `$SCR/outbox/` as a dated folder with a README (`what`, `destination`, `status: waiting`, `updated`, and what it waits on). Results that stay in their work folder until then get `backup: pending: <destination>` in their README, which the layout check still counts as no backup. Empty the outbox once each RDM copy is verified.
+**Waiting for a backup:** anything that should go to RDM but can't yet (RDM is down, the collection isn't approved yet) waits where it is, in its `data/` or work folder, with `backup: pending: <destination>, waiting on <what>` in its README. The layout check still counts it as no backup. Once the RDM copy is verified, update `backup:`.
 
 **No exceptions.** Only `OWNER_KEEPS` (full paths the person keeps outside the layout on purpose, added only by the person) is never reported. An old top-level folder or link that scripts still use is loose until the scripts are fixed and it is moved or removed.
 

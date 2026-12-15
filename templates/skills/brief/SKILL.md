@@ -10,7 +10,7 @@ Fill in this template and send it as the brief. Leave out a line only if it can'
 ```
 Goal: <what to do and why, in two or three lines>
 Owner: <who owns this work: the session or person the agent reports to; others leave its folders alone>
-Work folder: <~/work/projects/<p>/work/YYYY-MM-DD-slug/ (create it with the new-work skill if it doesn't exist)>
+Work folder: <~/projects/<p>/work/YYYY-MM-DD-slug/ (create it with the new-work skill if it doesn't exist)>
 Repos: <repo, branch or worktree to use; for a new branch, its name>
 Inputs: <data folders, files, issues, PRs to read first>
 Done or ruled out: <what has been tried, what is already known, so it isn't repeated>
@@ -19,7 +19,7 @@ Stop and report if: <the conditions to come back instead of carrying on, e.g. a 
 
 Standing rules:
 - You work under the chat that started you: don't change a README's `claude:` line. (A worker *session* given this brief sets `claude:` when it starts, with `claude-whoami` and its chat title, and adds a `## Sessions` line.)
-- Write only in the work folder above, the repo you are changing, or your session scratchpad (temporary files). Never in the current folder unless it is one of those, never in home, Downloads or /tmp outside the scratchpad, and never beside an input that lives elsewhere: bring outside inputs in first (new-work skill, step 5). If the write guard asks or refuses, put the file where its message says. When the work ends, follow the finish-work skill; never set `status: done` without it.
+- Write only in the work folder above (temporary files in its `tmp/`), the repo you are changing, or your session scratchpad. Never in the current folder unless it is one of those, never in home, Downloads or /tmp outside the scratchpad, and never beside an input that lives elsewhere: bring outside inputs in first (new-work skill, step 5). If the write guard asks or refuses, put the file where its message says. When the work ends, follow the finish-work skill; never set `status: done` without it.
 - Push early and often; never leave work only on this machine.
 - Run heavy builds through buildq if this machine has it (~/code/how-i-ai/guards/buildq).
 - Don't touch other people's or sessions' folders, branches or running jobs.
@@ -34,4 +34,4 @@ Standing rules:
 Report: <what to send back: e.g. a short summary, the PR link, the paths of results, what is left open>
 ```
 
-Add any project rules the agent must follow (from the repo's `CONTRIBUTING.md` or `CLAUDE.md`) by pointing to the file, not by copying it.
+Add any project rules the agent must follow (the project README's decisions, the repo's `CONTRIBUTING.md` or `CLAUDE.md`) by pointing to the file, not by copying it. A worker session's brief is saved in the work folder it is for (`brief.md`), so a later session can read what was asked.

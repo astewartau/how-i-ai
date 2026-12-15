@@ -1,5 +1,5 @@
 #!/bin/bash
-# check-layout.sh: report folders that break the projects/<p>/{data,work,env}
+# check-layout.sh: report folders that break the <root>/<project>/{data,work,env,previews}
 # layout (how-i-ai repo, docs/03-folder-layout.md). Read-only: it never changes,
 # moves or deletes anything.
 #
@@ -12,18 +12,22 @@
 #   serious: no-readme, private-open-perms, data-writable, no-backup, no-root,
 #            loose-top, loose-home, loose-code, loose-project (only the person keeps
 #            things outside the layout, and what they keep is listed in OWNER_KEEPS;
-#            there are no other exceptions, and a link is loose like anything else),
-#            scratch-env
+#            there are no other exceptions, and a link is loose like anything else)
 #   minor:   everything else (blank or placeholder fields, names, envs inside work
-#            folders, undated or old scratch items, settings that are no longer read)
+#            folders, previews without a README, tmp/ left in finished work, settings
+#            that are no longer read)
 # Exit 0 unless the script itself fails.
 #
 # Settings come from a config file: $CHECK_LAYOUT_CONF if set, otherwise the first of
 # <host>.conf, <slurm cluster>.conf, default.conf in ~/.config/work-layout/
 # (or $CHECK_LAYOUT_CONF_DIR). Variables (bash):
-#   ROOTS            roots to check, e.g. ("$HOME/work")
-#   TOP_ALLOWED      what may sit at the top of a root
-#   PROJECT_ALLOWED  what may sit in projects/<p>/
+#   ROOTS            roots to check: folders that hold project folders, e.g. ("$HOME/projects").
+#                    At a root's top only project folders and README.md belong; anything
+#                    else (files, links, hidden items) is loose-top
+#   PROJECT_ALLOWED  what may sit in a project folder (default: data work env previews README.md)
+#   TOP_CHECKS       optional: other folders whose top is checked, each "DIR|allowed names",
+#                    e.g. ("/scratch/user/$USER|projects cache tmp README.md"); anything
+#                    else there is loose-top
 #   HOME_ROOT        optional: a home folder to check too (a cluster home, say).
 #   HOME_ALLOWED     what may sit at the top of HOME_ROOT (dotfiles are not checked);
 #                    anything else is loose-home, and a .git there is home-git
@@ -32,32 +36,26 @@
 #                    be a git repo or listed in CODE_ALLOWED; anything else is loose-code
 #   CODE_ALLOWED     non-repo items allowed in a code root (default: .worktrees ref
 #                    ref-untrusted CLAUDE.md README.md)
-#   SCRATCH_DIRS     optional: temporary folders, e.g. ("$HOME/work/scratch-large").
-#                    Each item should be a dated folder (scratch-undated), younger than
-#                    (SCRATCH_ALLOWED, default "README.md cache", are exempt),
-#                    SCRATCH_MAX_DAYS (default 30; scratch-stale), and hold no Python
-#                    or conda environment (scratch-env, serious)
 #   OWNER_KEEPS      full paths the person keeps outside the layout on purpose; never
 #                    reported. Only the person adds to it
 #   REQUIRE_SLURM    1 on a cluster: refuse to run outside a job
 #
 # Envs (a folder holding pyvenv.cfg or conda-meta) inside work folders are reported as
-# work-env: they belong in the project's env/.
-#
-# An outbox/ at the top of a root holds items waiting to go to their backup (RDM,
-# say). Each item is a folder with a README saying what it is, where it goes and
-# what it waits on (fields: what destination status updated).
+# work-env: they belong in the project's env/. A work folder's tmp/ holds its temporary
+# files; finish-work deletes it, so a tmp/ in done or abandoned work is tmp-left.
+# A project's previews/ holds one folder per preview (what a preview service serves) and a
+# README.md listing them (name, service, port, URL path); the folders need no README.
+# A project README may list the repos it uses (repos:); that field is optional.
 set -u
 
 mode=all
 case "${1:-}" in --serious) mode=serious; shift ;; --count) mode=count; shift ;; esac
 
-ROOTS=(); TOP_ALLOWED="projects README.md"; TOP_LEGACY=""; WRITE_EXCEPTIONS=""; REQUIRE_SLURM=0
+ROOTS=(); TOP_CHECKS=(); TOP_ALLOWED=""; TOP_LEGACY=""; WRITE_EXCEPTIONS=""; REQUIRE_SLURM=0
 HOME_ROOT=""; HOME_ALLOWED="README.md"; HOME_DOT_FORBIDDEN=""
 CODE_ROOTS=(); CODE_ALLOWED=".worktrees ref ref-untrusted CLAUDE.md README.md"
-SCRATCH_DIRS=(); SCRATCH_MAX_DAYS=30; OWNER_KEEPS=""
-SCRATCH_ALLOWED="README.md cache"
-PROJECT_ALLOWED="data work env README.md"
+SCRATCH_DIRS=(); OWNER_KEEPS=""
+PROJECT_ALLOWED="data work env previews README.md"
 conf=${CHECK_LAYOUT_CONF:-}
 if [ -z "$conf" ]; then
     dir=${CHECK_LAYOUT_CONF_DIR:-$HOME/.config/work-layout}
@@ -82,9 +80,8 @@ fi
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status privacy"
-OUTBOX_FIELDS="what destination status updated"
 STATUSES="active waiting parked done abandoned"
-SERIOUS="no-readme private-open-perms data-writable no-backup no-root loose-top loose-home loose-code loose-project scratch-env"
+SERIOUS="no-readme private-open-perms data-writable no-backup no-root loose-top loose-home loose-code loose-project"
 
 declare -A count=()
 serious_lines=(); minor_lines=()
@@ -199,6 +196,28 @@ check_work() { # dir project-privacy
             pending*) report no-backup "$d" "done + consequential, backup $backup" ;;
         esac
     fi
+    [[ ${status,,} =~ ^(done|finished|abandoned) ]] && [ -e "$d/tmp" ] &&
+        report tmp-left "$d/tmp" "temporary files of finished work: delete them (finish-work)"
+}
+check_previews() { # dir: README.md (a table of the previews) and one folder per preview
+    local item
+    [ -f "$1/README.md" ] || report no-preview-readme "$1" "list each preview: name, service (unit), port, URL path"
+    for item in "$1"/*; do
+        [ -e "$item" ] || [ -L "$item" ] || continue
+        [ "$(basename "$item")" = README.md ] && continue
+        kept "$item" && continue
+        [ -d "$item" ] && [ ! -L "$item" ] || loose_item loose-preview "$item"
+    done
+}
+# check_top DIR ALLOWED: anything at DIR's top that isn't allowed is loose-top.
+check_top() {
+    local item
+    for item in "$1"/* "$1"/.[!.]*; do
+        [ -e "$item" ] || [ -L "$item" ] || continue
+        in_list "$(basename "$item")" "$2" && continue
+        kept "$item" && continue
+        loose_item loose-top "$item"
+    done
 }
 
 # report_envs DIR KIND DETAIL: each Python or conda environment in DIR (a few levels down).
@@ -217,33 +236,24 @@ loose_item() {
 # Settings from before 15 Dec 2026, when dated exceptions were dropped: no longer read.
 [ -n "$TOP_LEGACY" ] && report old-setting "${conf:-config}" "TOP_LEGACY is no longer read: remove it (its items are reported as loose)"
 [ -n "$WRITE_EXCEPTIONS" ] && report old-setting "${conf:-config}" "WRITE_EXCEPTIONS is no longer read: remove it (put lasting places in WRITE_ALLOWED)"
-check_outbox() { # dir
-    local item
-    for item in "$1"/*; do
-        [ -e "$item" ] || continue
-        [ "$(basename "$item")" = README.md ] && continue
-        if [ ! -d "$item" ]; then report loose-outbox "$item" "put it in a dated folder with a README"; continue; fi
-        check_name "$item"
-        if [ ! -f "$item/README.md" ]; then report no-readme "$item" outbox; continue; fi
-        read_readme "$item/README.md"
-        check_format "$item/README.md"
-        check_fields "$item/README.md" "$OUTBOX_FIELDS"
-    done
-}
+# Settings from before the layout of 15 Dec 2026 (roots hold project folders; no scratch or outbox).
+[ -n "$TOP_ALLOWED" ] && report old-setting "${conf:-config}" "TOP_ALLOWED is no longer read: a root holds only project folders and README.md (other tops: TOP_CHECKS)"
+[ ${#SCRATCH_DIRS[@]} -gt 0 ] && report old-setting "${conf:-config}" "SCRATCH_DIRS is no longer read: temporary files go in the work folder's tmp/"
 
 for root in "${ROOTS[@]}"; do
     [ -d "$root" ] || { report no-root "$root" "not a directory"; continue; }
     for item in "$root"/* "$root"/.[!.]*; do
         [ -e "$item" ] || [ -L "$item" ] || continue
         b=$(basename "$item")
-        in_list "$b" "$TOP_ALLOWED" && continue
+        [ "$b" = README.md ] && continue
         kept "$item" && continue
+        [ -d "$item" ] && [ ! -L "$item" ] && [ "${b#.}" = "$b" ] && continue  # a project
         loose_item loose-top "$item"
     done
-    [ -d "$root/outbox" ] && check_outbox "$root/outbox"
-    for proj in "$root"/projects/*/; do
-        [ -d "$proj" ] || continue
+    for proj in "$root"/*/; do
+        [ -d "$proj" ] && [ ! -L "${proj%/}" ] || continue
         proj=${proj%/}
+        kept "$proj" && continue
         project_privacy=""
         if [ -f "$proj/README.md" ]; then
             read_readme "$proj/README.md"
@@ -259,8 +269,9 @@ for root in "${ROOTS[@]}"; do
         for item in "$proj"/*; do
             [ -e "$item" ] || [ -L "$item" ] || continue
             in_list "$(basename "$item")" "$PROJECT_ALLOWED" || kept "$item" ||
-                report loose-project "$item" "not data/, work/, env/ or README.md"
+                report loose-project "$item" "not data/, work/, env/, previews/ or README.md"
         done
+        [ -d "$proj/previews" ] && check_previews "$proj/previews"
         for d in "$proj"/data/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_data "$d" "$project_privacy"; done
         for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d" "$project_privacy"; done
     done
@@ -279,6 +290,11 @@ if [ -n "$HOME_ROOT" ]; then
     [ -e "$HOME_ROOT/.git" ] && report home-git "$HOME_ROOT/.git" "every folder in home is inside this repo"
 fi
 
+for top in "${TOP_CHECKS[@]}"; do
+    [ -d "${top%%|*}" ] || { report no-root "${top%%|*}" "TOP_CHECKS: not a directory"; continue; }
+    check_top "${top%%|*}" "${top#*|}"
+done
+
 for code in "${CODE_ROOTS[@]}"; do
     [ -d "$code" ] || { report no-root "$code" "code root: not a directory"; continue; }
     for item in "$code"/* "$code"/.[!.]*; do
@@ -288,25 +304,6 @@ for code in "${CODE_ROOTS[@]}"; do
         kept "$item" && continue
         [ -d "$item" ] && [ -e "$item/.git" ] && continue
         report loose-code "$item" "not a git repo; only repos go in a code folder"
-    done
-done
-
-cutoff=$(date -d "-${SCRATCH_MAX_DAYS} days" +%F)
-for scratch in "${SCRATCH_DIRS[@]}"; do
-    [ -d "$scratch" ] || continue
-    for item in "$scratch"/* "$scratch"/.[!.]*; do
-        [ -e "$item" ] || [ -L "$item" ] || continue
-        kept "$item" && continue
-        b=$(basename "$item")
-        in_list "$b" "$SCRATCH_ALLOWED" && continue
-        if [[ $b =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})-.+ ]]; then
-            [[ ${BASH_REMATCH[1]} < $cutoff ]] && report scratch-stale "$item" "older than $SCRATCH_MAX_DAYS days: delete it, or move what matters to a work folder"
-        else
-            report scratch-undated "$item" "want one YYYY-MM-DD-slug folder per piece of temporary work"
-            [ -n "$(find "$item" -maxdepth 0 -mtime +"$SCRATCH_MAX_DAYS" 2>/dev/null)" ] &&
-                report scratch-stale "$item" "unchanged for over $SCRATCH_MAX_DAYS days"
-        fi
-        [ -d "$item" ] && [ ! -L "$item" ] && report_envs "$item" scratch-env "an env in temporary space: rebuild it in the project's env/"
     done
 done
 

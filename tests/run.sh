@@ -15,17 +15,17 @@ expect() { # name expected actual
     if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (expected $2, got $3)"; fi
 }
 
-root=$tmp/work
-mkdir -p "$root/projects/open/work" "$root/projects/open/data" "$root/projects/secret/work"
+root=$tmp/projects
+mkdir -p "$root/open/work" "$root/open/data" "$root/secret/work"
 
-cat > "$root/projects/open/README.md" <<'X'
+cat > "$root/open/README.md" <<'X'
 ---
 purpose: test project
 status: active
 privacy: public
 ---
 X
-cat > "$root/projects/secret/README.md" <<'X'
+cat > "$root/secret/README.md" <<'X'
 ---
 purpose: private test project
 status: active
@@ -34,8 +34,8 @@ privacy: private-test
 X
 
 # Old-format work README (should convert).
-mkdir "$root/projects/open/work/2026-01-01-old"
-cat > "$root/projects/open/work/2026-01-01-old/README.md" <<'X'
+mkdir "$root/open/work/2026-01-01-old"
+cat > "$root/open/work/2026-01-01-old/README.md" <<'X'
 # 2026-01-01-old
 
 Goal: an old analysis
@@ -54,8 +54,8 @@ Notes below the fields.
 X
 
 # New-format work README with a missing required field (kind): minor only.
-mkdir "$root/projects/open/work/2026-01-02-new"
-cat > "$root/projects/open/work/2026-01-02-new/README.md" <<'X'
+mkdir "$root/open/work/2026-01-02-new"
+cat > "$root/open/work/2026-01-02-new/README.md" <<'X'
 ---
 goal: a new analysis
 status: active
@@ -65,8 +65,8 @@ updated: 2026-01-02
 X
 
 # Done + consequential with no backup: serious (no-backup).
-mkdir "$root/projects/open/work/2026-01-03-done"
-cat > "$root/projects/open/work/2026-01-03-done/README.md" <<'X'
+mkdir "$root/open/work/2026-01-03-done"
+cat > "$root/open/work/2026-01-03-done/README.md" <<'X'
 ---
 goal: a finished analysis
 status: done
@@ -76,8 +76,8 @@ kind: consequential
 X
 
 # Writable data folder with a complete README: serious (data-writable).
-mkdir "$root/projects/open/data/2026-01-01-copy"
-cat > "$root/projects/open/data/2026-01-01-copy/README.md" <<'X'
+mkdir "$root/open/data/2026-01-01-copy"
+cat > "$root/open/data/2026-01-01-copy/README.md" <<'X'
 ---
 what: a copy
 source: somewhere
@@ -88,11 +88,11 @@ updated: 2026-01-01
 X
 
 # Work folder with no README: serious (no-readme).
-mkdir "$root/projects/open/work/2026-01-05-bare"
+mkdir "$root/open/work/2026-01-05-bare"
 
 # Private project, folder readable by others: serious (private-open-perms).
-mkdir "$root/projects/secret/work/2026-01-01-private"
-cat > "$root/projects/secret/work/2026-01-01-private/README.md" <<'X'
+mkdir "$root/secret/work/2026-01-01-private"
+cat > "$root/secret/work/2026-01-01-private/README.md" <<'X'
 ---
 goal: private work
 status: active
@@ -100,8 +100,8 @@ updated: 2026-01-01
 kind: throwaway
 ---
 X
-chmod 755 "$root/projects/secret/work/2026-01-01-private"
-chmod 700 "$root/projects/secret"
+chmod 755 "$root/secret/work/2026-01-01-private"
+chmod 700 "$root/secret"
 
 export CHECK_LAYOUT_CONF=/dev/null
 expect "serious count" 4 "$("$check" --count "$root")"
@@ -120,7 +120,7 @@ expect "default.conf used" 4 "$(env -u CHECK_LAYOUT_CONF CHECK_LAYOUT_CONF_DIR="
 
 # Migration converts old READMEs and is idempotent.
 "$migrate" --apply "$root" >/dev/null
-f=$root/projects/open/work/2026-01-01-old/README.md
+f=$root/open/work/2026-01-01-old/README.md
 [ "$(head -1 "$f")" = "---" ] && ok "migrated to front matter" || bad "migrated to front matter"
 grep -qx "status: done" "$f" && ok "finished -> done" || bad "finished -> done"
 grep -qx "kind: throwaway" "$f" && ok "kind cleaned" || bad "kind cleaned"
@@ -135,57 +135,67 @@ expect "idempotent" "0 README(s) converted" "$("$migrate" --apply "$root" | tail
 grep -q "old-format" <<<"$("$check" "$root")" && bad "no old format left" || ok "no old format left"
 
 
-# Outbox items, old exception settings (no longer read), links, a pending backup and a cluster home.
-r2=$tmp/scr; h2=$tmp/home
-mkdir -p "$h2/oldenv" "$r2/old/stuff" "$r2/projects/p/notes" "$r2/projects/p/work/2026-01-01-pend" "$r2/outbox/2026-01-01-unlabelled" "$r2/outbox/2026-01-02-labelled" "$r2/old" "$r2/older" "$h2/code" "$h2/stray" "$h2/.git"
-printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r2/projects/p/README.md"
-printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\nbackup: pending: RDM\n---\n' > "$r2/projects/p/work/2026-01-01-pend/README.md"
-printf -- '---\nwhat: a tar\ndestination: RDM\nstatus: waiting\nupdated: 2026-01-02\n---\n' > "$r2/outbox/2026-01-02-labelled/README.md"
-touch "$r2/outbox/loose.tar"
-ln -s "$r2/projects" "$r2/compat"
+# Old settings (no longer read), links, a pending backup, a project's previews and a cluster home.
+s2=$tmp/scr; r2=$s2/projects; h2=$tmp/home
+mkdir -p "$h2/oldenv" "$s2/old/stuff" "$s2/cache" "$r2/p/notes" "$r2/p/work/2026-01-01-pend" "$r2/old" "$r2/.hidden" \
+    "$r2/p/previews/site" "$r2/q/previews/site" "$h2/code" "$h2/stray" "$h2/.git"
+printf -- '---\npurpose: p\nstatus: active\nprivacy: public\nrepos: repo-a, repo-b\n---\n' > "$r2/p/README.md"
+printf -- '---\npurpose: q\nstatus: active\nprivacy: public\n---\n' > "$r2/q/README.md"
+printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\nbackup: pending: RDM\n---\n' > "$r2/p/work/2026-01-01-pend/README.md"
+printf '| name | unit |\n' > "$r2/p/previews/README.md"
+touch "$r2/stray.txt" "$r2/README.md" "$r2/p/previews/loose.html"
+ln -s "$r2/p" "$r2/compat"
 cat > "$tmp/c2.conf" <<X
 ROOTS=("$r2")
+TOP_CHECKS=("$s2|projects cache tmp README.md")
 TOP_ALLOWED="projects outbox"
+SCRATCH_DIRS=("$s2/scratch-large")
 TOP_LEGACY="old:2999-01-01 older:2000-01-01 oldenv:2999-01-01"
 HOME_ROOT="$h2"
 HOME_ALLOWED="code"
 X
 out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
-expect "outbox + pending + loose items serious count" 8 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
+expect "roots + pending + loose items serious count" 8 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
 grep -q "^serious	no-backup	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "pending backup is still no-backup" || bad "pending backup is still no-backup"
-grep -q "^serious	no-readme	.*2026-01-01-unlabelled	outbox" <<<"$out2" && ok "unlabelled outbox item is serious" || bad "unlabelled outbox item is serious"
-grep -q "labelled	" <<<"$(grep -v unlabelled <<<"$out2")" && bad "labelled outbox item passes" || ok "labelled outbox item passes"
-grep -q "^minor	loose-outbox	.*loose.tar" <<<"$out2" && ok "loose file in outbox" || bad "loose file in outbox"
-grep -q "^serious	loose-top	.*/old	" <<<"$out2" && ok "a former exception is loose" || bad "a former exception is loose"
-grep -q "^serious	loose-top	.*/older	" <<<"$out2" && ok "an expired former exception is loose" || bad "an expired former exception is loose"
-grep -q "^serious	loose-top	.*/compat	a link -> " <<<"$out2" && ok "a link at the top is loose" || bad "a link at the top is loose"
-grep -q "^serious	loose-project	.*/projects/p/notes	" <<<"$out2" && ok "a loose item in a project" || bad "a loose item in a project"
+grep -q "^serious	loose-top	$r2/stray.txt	" <<<"$out2" && ok "a stray file at a root's top is loose" || bad "a stray file at a root's top is loose"
+grep -q "^serious	loose-top	$r2/.hidden	" <<<"$out2" && ok "a hidden folder at a root's top is loose" || bad "a hidden folder at a root's top is loose"
+grep -q "^serious	loose-top	$r2/compat	a link -> " <<<"$out2" && ok "a link at a root's top is loose" || bad "a link at a root's top is loose"
+grep -q "$r2/README.md" <<<"$out2" && bad "README.md at a root's top passes" || ok "README.md at a root's top passes"
+grep -q "no-project-readme	$r2/old	" <<<"$out2" && ok "a folder at a root's top is a project" || bad "a folder at a root's top is a project"
+grep -q "^serious	loose-top	$s2/old	" <<<"$out2" && ok "TOP_CHECKS: a stray folder is loose" || bad "TOP_CHECKS: a stray folder is loose"
+grep -q "loose-top	$s2/\(cache\|projects\)	" <<<"$out2" && bad "TOP_CHECKS: allowed items pass" || ok "TOP_CHECKS: allowed items pass"
+grep -q "^serious	loose-project	.*/p/notes	" <<<"$out2" && ok "a loose item in a project" || bad "a loose item in a project"
+grep -q "loose-project	.*/previews" <<<"$out2" && bad "previews/ in a project is accepted" || ok "previews/ in a project is accepted"
+grep -q "no-preview-readme	$r2/p/" <<<"$out2" && bad "previews/ with a README passes" || ok "previews/ with a README passes"
+grep -q "^minor	no-preview-readme	$r2/q/previews	" <<<"$out2" && ok "previews/ without a README is minor" || bad "previews/ without a README is minor"
+grep -q "^minor	loose-preview	$r2/p/previews/loose.html	" <<<"$out2" && ok "a loose file in previews/" || bad "a loose file in previews/"
+grep -q "missing-field	.*	repos" <<<"$out2" && bad "repos is optional" || ok "repos is optional"
 grep -q "^minor	old-setting	.*TOP_LEGACY" <<<"$out2" && ok "TOP_LEGACY reported as an old setting" || bad "TOP_LEGACY reported as an old setting"
-grep -q "legacy" <<<"$(cut -f2 <<<"$out2")" && bad "no legacy kinds left" || ok "no legacy kinds left"
+grep -q "^minor	old-setting	.*TOP_ALLOWED" <<<"$out2" && ok "TOP_ALLOWED reported as an old setting" || bad "TOP_ALLOWED reported as an old setting"
+grep -q "^minor	old-setting	.*SCRATCH_DIRS" <<<"$out2" && ok "SCRATCH_DIRS reported as an old setting" || bad "SCRATCH_DIRS reported as an old setting"
+grep -q "legacy\|outbox\|scratch" <<<"$(cut -f2 <<<"$out2")" && bad "no legacy, outbox or scratch kinds left" || ok "no legacy, outbox or scratch kinds left"
 grep -q "^serious	loose-home	.*/stray" <<<"$out2" && ok "loose item in home is serious" || bad "loose item in home is serious"
 grep -q "loose-home	.*/code" <<<"$out2" && bad "allowed item in home" || ok "allowed item in home"
 grep -q "^serious	loose-home	.*/home/oldenv	" <<<"$out2" && ok "a former exception in home is loose" || bad "a former exception in home is loose"
 grep -q "^minor	home-git	" <<<"$out2" && ok "git repo at home" || bad "git repo at home"
 
 
-# Code roots, scratch, envs in work folders, forbidden dot items, the owner's own items.
-r3=$tmp/r3; h3=$r3/home; c3=$h3/code; s3=$r3/work/scratch-large; w3=$r3/work/projects/p/work/2026-01-01-w
+# Code roots, envs and tmp/ in work folders, forbidden dot items, the owner's own items.
+r3=$tmp/r3; h3=$r3/home; c3=$h3/code; w3=$r3/projects/p/work/2026-01-01-w; d3=$r3/projects/p/work/2026-01-02-d
 mkdir -p "$c3/repo/.git" "$c3/wt" "$c3/stray-dir" "$c3/.worktrees" "$c3/ref" "$c3/.playwright-mcp" "$c3/mine" \
-    "$s3/2000-01-01-old" "$s3/$(date +%F)-new/venv" "$s3/undated" "$s3/cache" "$w3/venv" "$h3/.venvs" "$h3/.cache" "$h3/Downloads" "$h3/loose"
-touch "$c3/wt/.git" "$c3/wd.log" "$c3/CLAUDE.md" "$s3/$(date +%F)-new/venv/pyvenv.cfg" "$w3/venv/pyvenv.cfg"
+    "$w3/venv" "$w3/tmp/big" "$d3/tmp" "$h3/.venvs" "$h3/.cache" "$h3/Downloads" "$h3/loose"
+touch "$c3/wt/.git" "$c3/wd.log" "$c3/CLAUDE.md" "$w3/venv/pyvenv.cfg" "$w3/tmp/big/x.nii"
 printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\n---\n' > "$w3/README.md"
-printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r3/work/projects/p/README.md"
+printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-02\nkind: throwaway\n---\n' > "$d3/README.md"
+printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r3/projects/p/README.md"
 cat > "$tmp/c3.conf" <<X
-ROOTS=("$r3/work")
-TOP_ALLOWED="projects scratch-large"
+ROOTS=("$r3/projects")
 HOME_ROOT="$h3"
 HOME_ALLOWED="code"
 HOME_DOT_FORBIDDEN=".venvs"
 CODE_ROOTS=("$c3")
-SCRATCH_DIRS=("$s3")
 OWNER_KEEPS="$h3/Downloads $c3/mine"
 X
-touch "$s3/README.md"
 out3=$(CHECK_LAYOUT_CONF=$tmp/c3.conf "$check")
 has() { grep -q "$2" <<<"$out3" && ok "$1" || bad "$1"; }
 hasnt() { grep -q "$2" <<<"$out3" && bad "$1" || ok "$1"; }
@@ -196,17 +206,14 @@ hasnt "repo in code passes" "loose-code	$c3/repo	"
 hasnt "worktree (.git file) passes" "loose-code	$c3/wt	"
 hasnt "allowed code items pass" "loose-code	$c3/\(ref\|.worktrees\|CLAUDE.md\)	"
 hasnt "owner's own item in code passes" "$c3/mine"
-has "old dated scratch item" "^minor	scratch-stale	$s3/2000-01-01-old	"
-hasnt "new dated scratch item is not stale" "scratch-stale	$s3/$(date +%F)-new	"
-has "undated scratch item" "^minor	scratch-undated	$s3/undated	"
-hasnt "scratch README and cache are allowed" "scratch-undated	$s3/\(README.md\|cache\)	"
-has "env in scratch is serious" "^serious	scratch-env	$s3/$(date +%F)-new/venv	"
+hasnt "tmp/ in an active work folder is accepted" "$w3/tmp"
+has "tmp/ left in finished work" "^minor	tmp-left	$d3/tmp	"
 has "env in a work folder" "^minor	work-env	$w3/venv	"
 has "forbidden dot item in home" "^serious	loose-home	$h3/.venvs	"
 hasnt "other dot items in home pass" "$h3/.cache"
 has "loose item in home" "^serious	loose-home	$h3/loose	"
 hasnt "owner's own item in home passes" "$h3/Downloads"
-expect "code/scratch serious count" 6 "$(CHECK_LAYOUT_CONF=$tmp/c3.conf "$check" --count)"
+expect "code/home serious count" 5 "$(CHECK_LAYOUT_CONF=$tmp/c3.conf "$check" --count)"
 
 # jsub: submit only jobs that follow the layout and the cluster rules.
 jsub=$repo/bunya/jsub
@@ -255,14 +262,14 @@ expect "hook ignores other commands" 0 "$(h "grep -rn sbatch .")"
 
 # guard-writes hook: where Claude may write.
 gw=$repo/settings/guard-writes
-gh=$tmp/gwhome; ok_wf=$gh/work/projects/p/work/2026-01-01-ok; bare=$gh/work/projects/p/work/2026-01-02-bare
+gh=$tmp/gwhome; ok_wf=$gh/projects/p/work/2026-01-01-ok; bare=$gh/projects/p/work/2026-01-02-bare
 mkdir -p "$ok_wf" "$bare" "$gh/code/repo/.git" "$gh/code/notrepo" "$gh/Downloads"
 echo '---' > "$ok_wf/README.md"
 cat > "$tmp/gw.conf" <<'X'
-ROOTS=("$HOME/work")
+ROOTS=("$HOME/projects")
 WRITE_ALLOWED=(
-  "$HOME/work/projects/*/work/????-??-??-*/**"
-  "$HOME/work/scratch-large/????-??-??-*/**"
+  "$HOME/projects/*/work/????-??-??-*/**"
+  "$HOME/projects/*/previews/*/**"
   "@repo:$HOME/code"
 )
 WRITE_EXCEPTIONS="$HOME/keep/**:2999-01-01"
@@ -290,7 +297,9 @@ expect "gw: Claude settings asks" ask "$(gwrun Edit file_path "$gh/.claude/setti
 expect "gw: /tmp refused" deny "$(w "$tmp/faketmp/out.txt")"
 expect "gw: work folder without README refused" deny "$(w "$bare/out.csv")"
 expect "gw: its README allowed" allow "$(w "$bare/README.md")"
-expect "gw: undated scratch asks" ask "$(w "$gh/work/scratch-large/stuff/x")"
+expect "gw: work folder's tmp/" allow "$(w "$ok_wf/tmp/big.nii")"
+expect "gw: a project's preview" allow "$(w "$gh/projects/p/previews/site/index.html")"
+expect "gw: top of the projects root asks" ask "$(w "$gh/projects/notes.md")"
 expect "gw: WRITE_EXCEPTIONS is no longer read" ask "$(w "$gh/keep/a.txt")"
 expect "gw: relative redirect in the start folder asks" ask "$(b 'echo hi > out.txt' "$gh/code")"
 expect "gw: cd into the work folder first" allow "$(b "cd $ok_wf && python x.py > log.txt 2>&1" "$gh/code")"
@@ -322,7 +331,7 @@ expect "gw: scp to a remote path" allow "$(b 'scp out.csv cluster:/scratch/x/y/'
 expect "gw: heredoc body is not parsed" ask "$(b "cat <<'EOF' > ~/x.md
 don't > /tmp/nothing
 EOF")"
-nw=$gh/work/projects/p/work/2026-01-03-new
+nw=$gh/projects/p/work/2026-01-03-new
 expect "gw: README written first in the same command" allow "$(b "mkdir -p $nw/inputs && cat > $nw/README.md <<'X'
 ---
 X

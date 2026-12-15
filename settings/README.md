@@ -29,7 +29,7 @@ Only you keep things outside the layout (`RULES.md`, "Where Claude may write"). 
 | Where | Answer |
 |---|---|
 | A place in `WRITE_ALLOWED` (the layout config, `layout/example.conf`), the session scratchpad, Claude's own folders, tool caches in home | allowed |
-| `/tmp` outside the scratchpad | refused: temporary files go in the scratchpad, large ones in `scratch-large/YYYY-MM-DD-slug/` |
+| `/tmp` outside the scratchpad | refused: temporary files go in the scratchpad, large ones in the work folder's `tmp/` |
 | A dated work folder with no README yet (unless the same command writes it) | refused: README first |
 | The layout config, this hook, Claude's `settings.json` | a permission prompt: only you change those |
 | Anywhere else: home, Downloads, Desktop, the start folder, the code folder outside a repo, undated scratch | a permission prompt, with where the file should go. `GUARD_WRITES_MODE=deny` refuses instead |

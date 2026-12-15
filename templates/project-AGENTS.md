@@ -6,7 +6,7 @@
 ## Layout
 
 - <where the code, tests and docs are>
-- Analyses for this project: `~/work/projects/<project>/work/`; data: `~/work/projects/<project>/data/`.
+- Analyses for this project: `~/projects/<project>/work/`; data: `~/projects/<project>/data/`. The project's decisions are in `~/projects/<project>/README.md`.
 
 ## How to work here
 

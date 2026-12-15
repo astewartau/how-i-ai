@@ -5,8 +5,8 @@ to front matter (key: value lines between --- lines), as in templates/*-README.m
     migrate-readmes <root>...           # show what would change (no changes)
     migrate-readmes --apply <root>...   # rewrite the READMEs
 
-<root> is a layout root such as ~/work or $SCR; it reads <root>/projects/<p>/README.md and
-<root>/projects/<p>/{work,data}/*/README.md. Only READMEs in the old format are touched.
+<root> is a layout root (a folder of project folders) such as ~/projects or $SCR/projects;
+it reads <root>/<p>/README.md and <root>/<p>/{work,data}/*/README.md. Only READMEs in the old format are touched.
 
 - Field names become lower case. RDM becomes backup; a data README's Date becomes updated.
 - Status words become the notes vault's: running -> active, finished -> done. Any text
@@ -119,7 +119,7 @@ def convert(text, kind):
 
 
 def readmes(root):
-    for proj in sorted((root / "projects").glob("*/")):
+    for proj in sorted(root.glob("[!.]*/")):
         yield proj / "README.md", "project"
         for kind in ("work", "data"):
             for d in sorted((proj / kind).glob("*/")):
