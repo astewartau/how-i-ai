@@ -6,7 +6,9 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 check=$repo/layout/check-layout.sh
 migrate=$repo/layout/migrate-readmes
-tmp=$(mktemp -d)
+# In /tmp itself (open to all), so no folder above the fixture is owner-only.
+tmp=$(mktemp -d /tmp/how-i-ai-tests.XXXXXX)
+chmod 755 "$tmp"
 trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
 fail=0
 ok()  { echo "ok    $1"; }
@@ -90,7 +92,8 @@ X
 # Work folder with no README: serious (no-readme).
 mkdir "$root/open/work/2026-01-05-bare"
 
-# Private project, folder readable by others: serious (private-open-perms).
+# Private project with no owner-only folder above its data: serious (private-open).
+# Its work folder is closed, but that no longer counts: the project's top folder is checked.
 mkdir "$root/secret/work/2026-01-01-private"
 cat > "$root/secret/work/2026-01-01-private/README.md" <<'X'
 ---
@@ -100,18 +103,25 @@ updated: 2026-01-01
 kind: throwaway
 ---
 X
-chmod 755 "$root/secret/work/2026-01-01-private"
-chmod 700 "$root/secret"
+chmod 755 "$root/secret"
+chmod 700 "$root/secret/work/2026-01-01-private"
 
 export CHECK_LAYOUT_CONF=/dev/null
 expect "serious count" 4 "$("$check" --count "$root")"
 out=$("$check" "$root")
-for kind in no-readme data-writable no-backup private-open-perms; do
+for kind in no-readme data-writable no-backup private-open; do
     grep -q "^serious	$kind	" <<<"$out" && ok "reports $kind" || bad "reports $kind"
 done
 grep -q "^minor	missing-field	.*2026-01-02-new/README.md	kind" <<<"$out" && ok "missing kind is minor" || bad "missing kind is minor"
 grep -q "^minor	old-format	" <<<"$out" && ok "old format reported" || bad "old format reported"
 if "$check" --serious "$root" | grep -q "^minor"; then bad "--serious hides minor"; else ok "--serious hides minor"; fi
+# The project's top folder owner-only: closed, and nothing inside it is checked.
+chmod 700 "$root/secret"; chmod 755 "$root/secret/work/2026-01-01-private"
+expect "owner-only project top closes it" 3 "$("$check" --count "$root")"
+# Or a folder above it owner-only (a home or user scratch).
+chmod 755 "$root/secret"; chmod 700 "$root"
+expect "owner-only folder above closes it" 3 "$("$check" --count "$root")"
+chmod 755 "$root"
 
 # Settings are found by host name, else default.conf.
 confdir=$tmp/conf; mkdir "$confdir"

@@ -9,7 +9,7 @@
 #   check-layout.sh [opts] <root>  # check these roots instead of the config's
 #
 # Each finding is one line: SEVERITY<TAB>KIND<TAB>path<TAB>detail.
-#   serious: no-readme, private-open-perms, data-writable, no-backup, no-root,
+#   serious: no-readme, private-open, data-writable, no-backup, no-root,
 #            loose-top, loose-home, loose-code, loose-project (only the person keeps
 #            things outside the layout, and what they keep is listed in OWNER_KEEPS;
 #            there are no other exceptions, and a link is loose like anything else)
@@ -46,6 +46,10 @@
 # A project's previews/ holds one folder per preview (what a preview service serves) and a
 # README.md listing them (name, service, port, URL path); the folders need no README.
 # A project README may list the repos it uses (repos:); that field is optional.
+# Private-class data (patient, ukb, private-*) must sit inside a folder only its owner
+# can open: the project folder or any folder above it (home, user scratch, or the
+# project's own top folder in shared space). A group counts as closed when it is the
+# owner's own group with no other members. Anything else is private-open.
 set -u
 
 mode=all
@@ -81,7 +85,7 @@ WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status privacy"
 STATUSES="active waiting parked done abandoned"
-SERIOUS="no-readme private-open-perms data-writable no-backup no-root loose-top loose-home loose-code loose-project"
+SERIOUS="no-readme private-open data-writable no-backup no-root loose-top loose-home loose-code loose-project"
 
 declare -A count=()
 serious_lines=(); minor_lines=()
@@ -152,11 +156,29 @@ check_format() { # readme
     esac
 }
 is_private() { case "${1,,}" in patient*|ukb*|private*) return 0 ;; *) return 1 ;; esac; }
-check_private_perms() { # dir privacy
+# owner_only DIR: only DIR's owner can open it (no access for others, and none for the
+# group unless it is the owner's own group with no other members).
+owner_only() {
+    local m u g members
+    read -r m u g < <(stat -c '%a %U %G' "$1" 2>/dev/null) || return 1
+    m=${m: -3}
+    [ "${m:2:1}" = 0 ] || return 1
+    [ "${m:1:1}" = 0 ] && return 0
+    [ "$g" = "$u" ] || return 1
+    members=$(getent group "$g" 2>/dev/null | cut -d: -f4)
+    [ -z "$members" ] || [ "$members" = "$u" ]
+}
+# check_private DIR PRIVACY: private-class data needs DIR or a folder above it to be owner-only.
+check_private() {
     is_private "$2" || return 0
-    local hit
-    hit=$(find "$1" -perm /077 ! -type l -print -quit 2>/dev/null)
-    [ -n "$hit" ] && report private-open-perms "$1" "class $2; e.g. $hit"
+    local d
+    d=$(cd "$1" 2>/dev/null && pwd -P) || return 0
+    while :; do
+        owner_only "$d" && return 0
+        [ "$d" = / ] && break
+        d=$(dirname "$d")
+    done
+    report private-open "$1" "class $2; no folder from here up is owner-only: chmod 700 this project folder (shared space) or its root"
 }
 check_name() {
     [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
@@ -171,7 +193,7 @@ check_data() { # dir project-privacy
         check_fields "$d/README.md" "$DATA_FIELDS"
         privacy=${F[privacy]:-$2}
         [ -z "$privacy" ] && report missing-field "$d/README.md" "privacy (here or in the project README)"
-        check_private_perms "$d" "$privacy"
+        [ "$privacy" != "$2" ] && check_private "$d" "$privacy"
     fi
     hit=$(find "$d" -perm /222 ! -type l -print -quit 2>/dev/null)
     [ -n "$hit" ] && report data-writable "$d" "e.g. $hit"
@@ -181,14 +203,13 @@ check_work() { # dir project-privacy
     check_name "$d"
     if [ ! -f "$d/README.md" ]; then
         report no-readme "$d" work
-        check_private_perms "$d" "$2"
         return
     fi
     report_envs "$d" work-env "envs go in the project's env/"
     read_readme "$d/README.md"
     check_format "$d/README.md"
     check_fields "$d/README.md" "$WORK_FIELDS"
-    check_private_perms "$d" "${F[privacy]:-$2}"
+    [ "${F[privacy]:-$2}" != "$2" ] && check_private "$d" "${F[privacy]}"
     status=${F[status]:-}; kind=${F[kind]:-}; backup=${F[backup]:-}
     if [[ ${status,,} =~ ^(done|finished) && ${kind,,} == consequential* ]]; then
         case "${backup,,}" in
@@ -261,8 +282,7 @@ for root in "${ROOTS[@]}"; do
             check_fields "$proj/README.md" "$PROJECT_FIELDS"
             project_privacy=${F[privacy]:-}
             [ "${project_privacy#<}" != "$project_privacy" ] && project_privacy=""
-            is_private "$project_privacy" && [ -n "$(find "$proj" -maxdepth 0 -perm /077)" ] &&
-                report private-open-perms "$proj" "project class $project_privacy"
+            check_private "$proj" "$project_privacy"
         else
             report no-project-readme "$proj" "say the project's purpose, status and privacy class"
         fi

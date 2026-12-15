@@ -22,9 +22,6 @@ export APPTAINER_TMPDIR=$TMPDIR
 export APPTAINER_CACHEDIR=/scratch/user/$USER/cache/apptainer
 export UV_CACHE_DIR=/scratch/user/$USER/cache/uv
 
-# For private data (patient, UK Biobank): outputs readable by you only.
-# umask 077
-
 WORK=/scratch/user/$USER/projects/<project>/work/<YYYY-MM-DD-slug>
 cd "$WORK"
 # Inputs come from this project's data/ folders (read-only), never straight from RDM.

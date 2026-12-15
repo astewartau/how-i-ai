@@ -1,6 +1,6 @@
 ---
 name: tidy-check
-description: Check the work layout for problems (missing READMEs, private data others can read, writable data folders, finished work with no backup, blank fields, loose files) and fix them, serious ones first. Deletes nothing without asking. Use for a weekly tidy-up or when asked to check the layout.
+description: Check the work layout for problems (missing READMEs, private data in a folder others can open, writable data folders, finished work with no backup, blank fields, loose files) and fix them, serious ones first. Deletes nothing without asking. Use for a weekly tidy-up or when asked to check the layout.
 ---
 
 **The person's own places** (home, Downloads, Desktop, anything in `OWNER_KEEPS`): only suggest. Never move, rename or delete anything there unless the person asks for that item.
@@ -9,7 +9,7 @@ description: Check the work layout for problems (missing READMEs, private data o
 
 1. **Serious problems first**: `~/code/how-i-ai/layout/check-layout.sh --serious`. It is read-only. For each one:
    - `no-readme`: write the README from the folder's contents, file dates and git history; ask about what you can't work out.
-   - `private-open-perms`: `chmod -R go-rwx` on the folder.
+   - `private-open`: a private-class project with no owner-only folder at or above it. In shared project space, `chmod 700` the project's own folder. If the open folder is a root or home, tell the person instead of changing it.
    - `data-writable`: `chmod -R a-w` on the folder (write a missing README first).
    - `no-backup`: propose where to back it up; ask before copying anything large. If the backup can't be made now, leave it in place and set `backup: pending: ...` (finish-work, step 2).
    - `loose-top`, `loose-home`, `loose-code`, `loose-project`: something outside the layout, links included. Work out what it is and propose where it goes (`where-does-this-go` skill), or, if the person keeps it there on purpose, that they add it to `OWNER_KEEPS`. Move nothing without a yes.
