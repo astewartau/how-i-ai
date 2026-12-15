@@ -12,7 +12,9 @@ Where Claude may write comes from the same config file as layout/check-layout.sh
 (~/.config/work-layout/<host>.conf, see layout/example.conf):
   WRITE_ALLOWED=(...)    globs; * is one name, ** anything below (and the folder itself);
                          "@repo:DIR" allows anything inside a git repo directly under DIR
-  GUARD_WRITES_MODE=ask  or deny: refuse instead of asking
+  GUARD_WRITES_MODE=ask  ask the person; deny: refuse instead; log: let it through and
+                         record it (the layout check reports strays later; the guard,
+                         Claude's settings and the layout config still ask)
   ROOTS=(...)            work roots: a dated work folder there needs its README first
 With no config file the hook allows everything (the machine has no written layout).
 
@@ -168,8 +170,12 @@ def missing_readme(path, roots):
 def decide(path, cfg):
     """Return (decision, kind, reason); decision is allow, ask or deny. Deny mode refuses instead of asking."""
     decision, kind, why = decide_ask(path, cfg)
-    if decision == "ask" and cfg["M"][-1] == "deny":
+    mode = cfg["M"][-1]
+    if decision == "ask" and mode == "deny":
         return "deny", kind, why + " (this machine refuses instead of asking)"
+    if decision == "ask" and mode == "log" and kind != "protected":
+        # Log mode: let it through and record it; the layout check reports strays later.
+        return "log", kind, why
     return decision, kind, why
 
 
