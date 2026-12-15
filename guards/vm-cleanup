@@ -9,7 +9,7 @@ Each level includes the ones before it:
   pressure (disk >= 85%)    cargo targets idle 1 day; all unused container images; pip/uv/npm/pnpm caches;
                             system journal down to 500 MB
   emergency (disk >= 90%)   cargo targets idle 2 hours
-Never deletes source, data, results, scratch-large or the Trash: what is left over goes in the
+Never deletes source, data, results, work folders' tmp/ or the Trash: what is left over goes in the
 "needs attention" list that `vm-health --hook` shows each new Claude session, to propose to the user.
 
     vm-cleanup                  # dry run at the level the disk calls for
@@ -25,7 +25,7 @@ HOME = Path.home()
 # Where to look. Override with environment variables (e.g. Environment= in the systemd unit).
 CODE = Path(os.environ.get("CODE_DIR", HOME / "code"))
 WORKTREES = Path(os.environ.get("WORKTREES_DIR", CODE / ".worktrees"))
-SCRATCH = Path(os.environ.get("SCRATCH_DIR", HOME / "work/scratch-large"))
+PROJECTS = Path(os.environ.get("PROJECTS_DIR", HOME / "projects"))
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "vm-cleanup"
 LEVELS = ["routine", "pressure", "emergency"]
 TARGET_IDLE_H = {"routine": 24 * 7, "pressure": 24, "emergency": 2}
@@ -193,13 +193,12 @@ def plan(level):
 def leftovers():
     """Biggest things this script will not delete, for a person to decide on."""
     out = []
-    sl = SCRATCH
-    if sl.is_dir():
-        dirs = [(size(d), d) for d in sl.iterdir() if d.is_dir() and not d.is_symlink()]
-        for b, d in sorted(dirs, reverse=True)[:6]:
-            if b >= GiB:
-                age = (time.time() - d.stat().st_mtime) / 86400
-                out.append(f"{b / GiB:.0f} GB  {d.relative_to(HOME)} (changed {age:.0f} days ago)")
+    # Work folders' tmp/: finish-work deletes them; big or old ones are listed here.
+    dirs = [(size(d), d) for d in PROJECTS.glob("*/work/*/tmp") if d.is_dir() and not d.is_symlink()]
+    for b, d in sorted(dirs, reverse=True)[:6]:
+        if b >= GiB:
+            age = (time.time() - d.stat().st_mtime) / 86400
+            out.append(f"{b / GiB:.0f} GB  {d} (changed {age:.0f} days ago; finish-work deletes it)")
     trash = HOME / ".local/share/Trash"
     if trash.exists() and (b := size(trash)) >= GiB:
         out.append(f"{b / GiB:.0f} GB  {trash.relative_to(HOME)}")
