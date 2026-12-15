@@ -7,7 +7,7 @@ Every kind of thing has one documented place, the same on every machine and on B
 | What | Where | Notes |
 |---|---|---|
 | Code | `~/code/<repo>`, flat | Every repo on GitHub. Never inside `data/` or on scratch. Worktrees in `~/code/.worktrees/`. |
-| Projects | `~/projects/<project>/` | One folder per project, README first: purpose, status, privacy, the repos it uses and its lasting decisions. |
+| Projects | `~/projects/<project>/` | One folder per project, README first: purpose, status, data permissions, the repos it uses and its lasting decisions. |
 | Analyses | `~/projects/<project>/work/YYYY-MM-DD-slug/` | One folder per piece of work, README first. Its temporary files go in its `tmp/`. |
 | Data | `~/projects/<project>/data/YYYY-MM-DD-slug/` | Copies of data and promoted results. Read-only, README required. |
 | Environments | `~/projects/<project>/env/` | One per project (named ones in `env/<name>`), built with uv from a lock file in the project's repo, with the env's Python in `env/python`. |
@@ -25,7 +25,7 @@ On Bunya the same shape lives under scratch: `$SCR/projects/<project>/{data,work
 
 ```
 ~/projects/<project>/
-  README.md               what the project is, its status, privacy class, repos and decisions
+  README.md               what the project is, its status, permissions, repos and decisions
   work/YYYY-MM-DD-slug/   one piece of work; README required
     tmp/                  its temporary files; deleted when the work finishes
   data/YYYY-MM-DD-slug/   copies of data and promoted results; read-only; README required
@@ -60,13 +60,13 @@ The first stage that goes wrong is phase unwrapping...
 
 **Status**, the same words as the notes vault: `active`, `waiting` (on someone or something), `parked` (set aside for now), `done`, `abandoned`.
 
-**Privacy class:** `public`, `cleared`, `patient`, `ukb`, or `private-<name>`. Set it once in the project README; a folder only needs its own `privacy:` when it differs. Private classes (`patient`, `ukb`, `private-*`) live only inside a folder only its owner can open, or in storage whose access list is approved for that class (an RDM collection or project space whose members are approved for it). Access is controlled at the top, not file by file: a home folder or user scratch that only its owner can open already covers everything in it, so files inside need no `chmod` and jobs no `umask`. In shared project space, the private project's own folder is the top: `chmod 700` it once. The class still decides where the data may go: which storage, what may appear in the chat, and never in a public repo. `check-layout.sh` reports a private project with no owner-only folder at or above it as `private-open`.
+**Data permissions:** what may happen to a project's data (who may see it, what may go in a repo or be published) follows the ladder and defaults in [`RULES.md`](../RULES.md), "Data permissions". The project README's `permissions:` line says only where its data differs from those defaults: `defaults`, `everything publishable (open data)`, `derived volumes publishable; raw volumes see only`, or `to confirm (<what is waiting>)` while a consent form, licence or data agreement is checked. A work or data folder needs its own `permissions:` only when it differs. Data that is not `everything publishable` lives only inside a folder only its owner can open, or in storage whose access list is approved for it (an RDM collection or project space whose members are approved for it). Access is controlled at the top, not file by file: a home folder or user scratch that only its owner can open already covers everything in it, so files inside need no `chmod` and jobs no `umask`. In shared project space, the project's own folder is the top: `chmod 700` it once. `check-layout.sh` reports such a project with no owner-only folder at or above it as `private-open`; a missing `permissions:` line counts as the defaults.
 
 ## Project README
 
-Recommended for every project, because it carries the privacy class for everything inside.
+Recommended for every project, because its `permissions:` line covers everything inside.
 
-- Required: `purpose`, `status`, `privacy`.
+- Required: `purpose`, `status`, `permissions`.
 - Optional: `owner`, `updated`, and `repos`: the repos in `~/code` the project uses, comma-separated (`repos: repo-a, repo-b`), so a session starting in the project knows which code it touches.
 - The text below the header holds the project's lasting decisions (what was chosen and why, rules for its data) and its current state. Rewrite it to describe now; history is in git, the work folders and their READMEs.
 
@@ -78,7 +78,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - One piece of work keeps one folder. Coming back to it later, carry on in that folder (and update `updated:`) instead of starting a copy.
 - No old copies: when a newer version exists, delete the older copy of data, code, drafts or figures. Keep the final version, the code (in git) and the inputs. Results of an experiment are outcomes, not old copies: keep those, small.
 - Required: `goal`, `status`, `updated`, `kind`. Once a consequential piece of work is `done`, `backup` is required too.
-- Optional: `inputs`, `code` (repo@commit), `outputs`, `owner` (so others leave it alone), `privacy`.
+- Optional: `inputs`, `code` (repo@commit), `outputs`, `owner` (so others leave it alone), `permissions`.
 - `claude`: which Claude account and chat is working here now, so a person with several accounts or chats knows where to pick the work up. Set it when a chat starts the work or takes it over, never on every edit: `claude-whoami` (in `guards/`) prints the account and session; add the chat's title in quotes when the chat can see it (a remote session's `get_session` tool gives it). Each change also gets a dated line in a `## Sessions` list at the end of the README (started, took over from, handed over to), so the history stays readable. Agents a chat starts work under that chat's line; they don't change it.
 - `kind` is one of two:
   - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive or GitHub), and record where in both READMEs.
@@ -93,7 +93,7 @@ A work folder that produces results anyone may need again has a `run.sh` that re
 Untouched copies of external data, and results promoted from `work/`.
 
 - Make it read-only straight after copying: `chmod -R a-w <dir>`. This guards against accidental edits; the check lists a writable one as minor.
-- README from [`templates/data-README.md`](../templates/data-README.md). Required: `what`, `source`, `manifest` (file list and checksums, or the manifest file's name), `backup` (or "not needed: copy of <source>"), `updated`. Optional: `by`, `changed` (only if it changed since it was copied), `privacy`.
+- README from [`templates/data-README.md`](../templates/data-README.md). Required: `what`, `source`, `manifest` (file list and checksums, or the manifest file's name), `backup` (or "not needed: copy of <source>"), `updated`. Optional: `by`, `changed` (only if it changed since it was copied), `permissions`.
 - Shared data lives in one project's `data/`; other projects refer to it by path. Never keep a second copy.
 
 ## Where Claude may write
@@ -134,7 +134,7 @@ A branch records what it is for in git itself, so any later session can pick it 
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: a folder with no README, a private-class project with no owner-only folder at or above it, consequential work marked done with no backup, a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
+- **serious**: a folder with no README, a project whose data isn't fully publishable with no owner-only folder at or above it, consequential work marked done with no backup, a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
 - **minor**: a writable `data/` folder, finished work whose backup is `pending`, a broken link anywhere in a project, blank or placeholder fields, unknown status or kind words, bad folder names, a project with no README, envs inside work folders (they belong in `env/`), a `tmp/` left in done or abandoned work, a `previews/` with no README or with loose files, and settings that are no longer read.
 
 There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it. An old folder that scripts still use is not an exception: fix the scripts, then move it.

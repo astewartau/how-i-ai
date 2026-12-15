@@ -14,7 +14,7 @@ Every session loads three files, and each thing is written in exactly one of the
 | File | Holds | Where it lives |
 |---|---|---|
 | [`RULES.md`](../RULES.md) | The rules: where things go, where Claude may write, moving and deleting, code branches, file budgets, resources, secrets | This repo, imported from your clone at `~/code/how-i-ai`. The same for everyone; `git pull` brings in changes |
-| `MY-COMPUTERS.md` | Facts about your computers: machines, connections, accounts, roots, documents and notes, projects, privacy classes, rules that never bend, and any deliberate override of `RULES.md` | Your private repo. Start from [`templates/my-computers.md`](../templates/my-computers.md) |
+| `MY-COMPUTERS.md` | Facts about your computers: machines, connections, accounts, roots, documents and notes, projects and their data permissions, rules that never bend, and any deliberate override of `RULES.md` | Your private repo. Start from [`templates/my-computers.md`](../templates/my-computers.md) |
 | `machines/<machine>.md` | Which machine this is, its layout, and what only it has (guards, services, mounts) | Your private repo, linked as `~/.claude/CLAUDE.md`. Start from [`templates/machine.md`](../templates/machine.md) |
 
 The machine file imports the other two:

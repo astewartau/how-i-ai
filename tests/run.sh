@@ -24,14 +24,14 @@ cat > "$root/open/README.md" <<'X'
 ---
 purpose: test project
 status: active
-privacy: public
+permissions: everything publishable
 ---
 X
 cat > "$root/secret/README.md" <<'X'
 ---
 purpose: private test project
 status: active
-privacy: private-test
+permissions: defaults
 ---
 X
 
@@ -92,7 +92,7 @@ X
 # Work folder with no README: serious (no-readme).
 mkdir "$root/open/work/2026-01-05-bare"
 
-# Private project with no owner-only folder above its data: serious (private-open).
+# Project on the default permissions with no owner-only folder above its data: serious (private-open).
 # Its work folder is closed, but that no longer counts: the project's top folder is checked.
 mkdir "$root/secret/work/2026-01-01-private"
 cat > "$root/secret/work/2026-01-01-private/README.md" <<'X'
@@ -149,9 +149,10 @@ grep -q "old-format" <<<"$("$check" "$root")" && bad "no old format left" || ok 
 # Old settings (no longer read), links, a pending backup, a project's previews and a cluster home.
 s2=$tmp/scr; r2=$s2/projects; h2=$tmp/home
 mkdir -p "$h2/oldenv" "$s2/old/stuff" "$s2/cache" "$r2/p/notes" "$r2/p/work/2026-01-01-pend" "$r2/old" "$r2/.hidden" \
-    "$r2/p/previews/site" "$r2/q/previews/site" "$h2/code" "$h2/stray" "$h2/.git"
-printf -- '---\npurpose: p\nstatus: active\nprivacy: public\nrepos: repo-a, repo-b\n---\n' > "$r2/p/README.md"
-printf -- '---\npurpose: q\nstatus: active\nprivacy: public\n---\n' > "$r2/q/README.md"
+    "$r2/p/previews/site" "$r2/q/previews/site" "$r2/n" "$h2/code" "$h2/stray" "$h2/.git"
+printf -- '---\npurpose: p\nstatus: active\npermissions: everything publishable\nrepos: repo-a, repo-b\n---\n' > "$r2/p/README.md"
+printf -- '---\npurpose: q\nstatus: active\npermissions: everything publishable\n---\n' > "$r2/q/README.md"
+printf -- '---\npurpose: n\nstatus: active\n---\n' > "$r2/n/README.md"
 printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\nbackup: pending: RDM\n---\n' > "$r2/p/work/2026-01-01-pend/README.md"
 printf '| name | unit |\n' > "$r2/p/previews/README.md"
 touch "$r2/stray.txt" "$r2/README.md" "$r2/p/previews/loose.html"
@@ -169,7 +170,7 @@ HOME_ROOT="$h2"
 HOME_ALLOWED="code"
 X
 out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
-expect "roots + loose items serious count" 7 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
+expect "roots + loose items serious count" 9 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
 grep -q "^minor	backup-pending	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "a pending backup is minor" || bad "a pending backup is minor"
 grep -q "no-backup	.*2026-01-01-pend" <<<"$out2" && bad "a pending backup is not no-backup" || ok "a pending backup is not no-backup"
 grep -q "/inputs/working" <<<"$out2" && bad "a working link in a work folder passes" || ok "a working link in a work folder passes"
@@ -179,6 +180,10 @@ grep -q "^serious	loose-top	$r2/.hidden	" <<<"$out2" && ok "a hidden folder at a
 grep -q "^serious	loose-top	$r2/compat	a link -> " <<<"$out2" && ok "a link at a root's top is loose" || bad "a link at a root's top is loose"
 grep -q "$r2/README.md" <<<"$out2" && bad "README.md at a root's top passes" || ok "README.md at a root's top passes"
 grep -q "no-project-readme	$r2/old	" <<<"$out2" && ok "a folder at a root's top is a project" || bad "a folder at a root's top is a project"
+grep -q "^serious	private-open	$r2/old	" <<<"$out2" && ok "a project with no README is on the defaults" || bad "a project with no README is on the defaults"
+grep -q "^minor	missing-field	$r2/n/README.md	permissions" <<<"$out2" && ok "a missing permissions line is minor" || bad "a missing permissions line is minor"
+grep -q "^serious	private-open	$r2/n	" <<<"$out2" && ok "a missing permissions line keeps the defaults" || bad "a missing permissions line keeps the defaults"
+grep -q "private-open	$r2/[pq]	" <<<"$out2" && bad "everything publishable needs no closed folder" || ok "everything publishable needs no closed folder"
 grep -q "^serious	loose-top	$s2/old	" <<<"$out2" && ok "TOP_CHECKS: a stray folder is loose" || bad "TOP_CHECKS: a stray folder is loose"
 grep -q "loose-top	$s2/\(cache\|projects\)	" <<<"$out2" && bad "TOP_CHECKS: allowed items pass" || ok "TOP_CHECKS: allowed items pass"
 grep -q "^serious	loose-project	.*/p/notes	" <<<"$out2" && ok "a loose item in a project" || bad "a loose item in a project"
@@ -204,7 +209,7 @@ mkdir -p "$c3/repo/.git" "$c3/wt" "$c3/stray-dir" "$c3/.worktrees" "$c3/ref" "$c
 touch "$c3/wt/.git" "$c3/wd.log" "$c3/CLAUDE.md" "$w3/venv/pyvenv.cfg" "$w3/tmp/big/x.nii"
 printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\n---\n' > "$w3/README.md"
 printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-02\nkind: throwaway\n---\n' > "$d3/README.md"
-printf -- '---\npurpose: p\nstatus: active\nprivacy: public\n---\n' > "$r3/projects/p/README.md"
+printf -- '---\npurpose: p\nstatus: active\npermissions: everything publishable\n---\n' > "$r3/projects/p/README.md"
 cat > "$tmp/c3.conf" <<X
 ROOTS=("$r3/projects")
 HOME_ROOT="$h3"

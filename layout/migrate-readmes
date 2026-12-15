@@ -25,12 +25,12 @@ from pathlib import Path
 REQUIRED = {
     "work": ["goal", "status", "updated", "kind"],
     "data": ["what", "source", "manifest", "backup", "updated"],
-    "project": ["purpose", "status", "privacy"],
+    "project": ["purpose", "status", "permissions"],
 }
 ORDER = {
-    "work": ["goal", "status", "updated", "kind", "backup", "inputs", "code", "outputs", "owner", "privacy"],
-    "data": ["what", "source", "manifest", "backup", "updated", "by", "changed", "privacy"],
-    "project": ["purpose", "status", "privacy", "owner", "repos", "updated"],
+    "work": ["goal", "status", "updated", "kind", "backup", "inputs", "code", "outputs", "owner", "permissions"],
+    "data": ["what", "source", "manifest", "backup", "updated", "by", "changed", "permissions"],
+    "project": ["purpose", "status", "permissions", "owner", "repos", "updated"],
 }
 STATUS = {"running": "active", "finished": "done"}
 KEY = re.compile(r"^([A-Z][A-Za-z ]*):\s*(.*)$")

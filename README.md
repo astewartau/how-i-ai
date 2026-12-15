@@ -17,7 +17,7 @@ every machine that does work (laptop, work VM)        Bunya (UQ's cluster; Claud
                             templates, scripts        $SCR/{cache,tmp}/
 ~/code/<private-repo>/      the person's own facts    RDM /QRISdata/Qxxxx/            one collection per research
 ~/projects/<project>/                                                                 project: archives + READMEs
-    README.md               purpose, status, privacy, repos, decisions
+    README.md               purpose, status, permissions, repos, decisions
     work/YYYY-MM-DD-slug/   one piece of work, README first; tmp/ inside for its temporary files
     data/YYYY-MM-DD-slug/   copies and promoted results, read-only
     env/                    the project's environment (uv, from a lock file)

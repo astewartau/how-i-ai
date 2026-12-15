@@ -25,7 +25,7 @@ Standing rules:
 - Don't touch other people's or sessions' folders, branches or running jobs.
 - Never run bunya-connect or kill ssh processes: that drops everyone's cluster connection.
 - Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.
-- Research data stays out of the chat: work on it through scripts and report summaries.
+- Data permissions (RULES.md, "Data permissions", and the project README's `permissions:`): never show identifiers in the chat (strip or map them first); no volumes in git; nothing published without the permission for it.
 - Stop the servers, browsers and background jobs you start.
 - On a new code branch, start with the goal commit (`branch-start`, or `git commit --allow-empty -m "Goal: ..."`); when you stop, add one `Status: ...` empty commit. On an existing branch, read those first (`git log --format=%B <default>..<branch>`).
 - Move nothing without fixing every reference in the same step; never leave a link at the old path. Every `rm` names literal paths.

@@ -24,7 +24,7 @@ Bunya's login address is `bunya.rcc.uq.edu.au`. `bunya` is only a short name for
 Source: RCC's documentation, https://docs.hpc.rcc.uq.edu.au/ (formerly github.com/UQ-RCC/hpc-docs). Last checked 2026-11-16. Breaking these can get jobs killed or the account suspended. Re-check the documentation from time to time and update this section with the date checked.
 
 - **No AI agents on Bunya itself.** RCC: "Commercial LLM services … such as Claude … are not permitted on Bunya." Drive Bunya only over SSH from `<work machine>`. Never start Claude on a Bunya login or compute node.
-- **Research data stays out of the model.** Agents work on Bunya data through scripts and report aggregates. Don't print or sample record-level data about people (UK Biobank, patient or other human-participant data; anything under `/QRISdata` by default) unless the person has confirmed its classification allows it.
+- **Data permissions** (how-i-ai `RULES.md`, "Data permissions") apply to Bunya data as anywhere: identifiers (names, IDs that identify people, dates of birth, scan dates, files mapping codes to people) are stripped or mapped by a script before anything reaches the chat, and the project README's `permissions:` line says where a dataset differs from the defaults (`to confirm` means the defaults hold).
 - **Login nodes: no computing at all, however small.** Only edit, list, submit and check jobs. Builds, installs (pip, conda, R, `git clone` + cargo), untar, copies to or from RDM and any script run go in a job. Short tasks: `--qos=debug` (about 4 CPUs, 32G, 1 h). Apptainer exists only on compute nodes.
 - **Scheduler etiquette.** Check status at most once a minute (prefer `--dependency`). Don't resubmit a failed job without finding out why. If a submission is rejected (account, QoS, limit), stop and report: never try other partitions, QoS or accounts. No recursive scans (`find`, `du`, `ls -R`, `rg`) over the `/scratch`, `/home` or `/QRISdata` roots; run `du` on RDM inside a job.
 
@@ -67,7 +67,7 @@ Check quotas with `rquota`.
 **RDM is a write-once archive:** never submit jobs from it, stream from it or write job output or logs to it. Stage inputs to scratch once and write results once. Don't unpack archives in it, and don't rsync file trees into it: tar first.
 
 **How an item is archived on RDM.** Each item gets its own dated folder, `/QRISdata/Qxxxx/<area>/YYYY-MM-DD-slug/`, holding:
-- `README.md` beside the archives, never only inside them: what the item is, where it came from (source and repo@commit), date, who, privacy class, how the archives are split, and how to restore it. Use the data README template; the README in the scratch `data/` folder usually serves as it is.
+- `README.md` beside the archives, never only inside them: what the item is, where it came from (source and repo@commit), date, who, permissions (if they differ from the project's), how the archives are split, and how to restore it. Use the data README template; the README in the scratch `data/` folder usually serves as it is.
 - `CONTENTS.txt`: the file list of each archive (`tar -tvf`), so finding a file never needs the archive itself.
 - `SHA256SUMS` for the archives, checked again on the RDM copy before the scratch copy is deleted.
 - The archives, in sensible chunks: one per subject (or per session) for datasets, so one subject can be restored on its own; a single archive when the whole item is under about 10 GB. Plain `.tar` when the files are already compressed (`.nii.gz`, images, zips); `.tar.gz` (or `.tar.zst`) when they compress well (DICOM, text, raw arrays).
@@ -85,7 +85,7 @@ Every project has the same shape, on Bunya and on the person's own machines:
 
 ```
 $SCR/projects/<project>/
-  README.md               what the project is, status, privacy class
+  README.md               what the project is, status, permissions
   data/YYYY-MM-DD-slug/   copies of data and promoted results; read-only; README required
   work/YYYY-MM-DD-slug/   one piece of work; README required
     logs/                 its job logs (jsub writes here)
@@ -97,12 +97,12 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 
 **READMEs** start with front matter: `key: value` lines between two `---` lines, as in the notes vault. Templates are in `templates/` of the how-i-ai repo (`work-README.md`, `data-README.md`, `project-README.md`). Status words are the vault's: `active`, `waiting`, `parked`, `done`, `abandoned`. A value still in `<angle brackets>` is a placeholder and counts as unfilled.
 
-**The project README** gives `purpose`, `status` and `privacy`, optionally `repos` (the repos in `~/code` it uses), and the project's lasting decisions in its text. The privacy class set there applies to every folder in the project unless a folder's README gives its own.
+**The project README** gives `purpose`, `status` and `permissions`, optionally `repos` (the repos in `~/code` it uses), and the project's lasting decisions in its text. Its `permissions:` line (where the data differs from the default permissions) applies to every folder in the project unless a folder's README gives its own.
 
 **`data/`** holds copies of RDM or external data, untouched, and results promoted from `work/`.
 - Make it read-only straight after copying: `chmod -R a-w <dir>`.
-- README fields: `what`; `source` (RDM path, URL, or the work folder that produced it plus repo@commit); `manifest` (the manifest file's name, e.g. `SHA256SUMS`, or the file list); `backup` (RDM path and date, or "not needed: copy of" the source); `updated`. Optional: `by`, `changed` (only when it changed after copying), `privacy` (only when it differs from the project's).
-- Private classes (`patient`, `ukb`, `private-*`) live inside a folder only you can open. Home and user scratch are that already: RCC's data guide says they are "by default, only accessible by the user who this space belongs to" and "must not be shared with other users" ([Bunya user data guide](https://docs.hpc.rcc.uq.edu.au/guides/data/bunya-userdata-guide/)). Files inside need no `chmod` and jobs no `umask`.
+- README fields: `what`; `source` (RDM path, URL, or the work folder that produced it plus repo@commit); `manifest` (the manifest file's name, e.g. `SHA256SUMS`, or the file list); `backup` (RDM path and date, or "not needed: copy of" the source); `updated`. Optional: `by`, `changed` (only when it changed after copying), `permissions` (only when it differs from the project's).
+- Data that is not `everything publishable` lives inside a folder only you can open. Home and user scratch are that already: RCC's data guide says they are "by default, only accessible by the user who this space belongs to" and "must not be shared with other users" ([Bunya user data guide](https://docs.hpc.rcc.uq.edu.au/guides/data/bunya-userdata-guide/)). Files inside need no `chmod` and jobs no `umask`.
 - A tool that cannot write outside its input folder is an exception: say in that folder's README what it writes there.
 - A data folder that is a copy of something on RDM can be deleted at any time.
 
@@ -120,11 +120,11 @@ The date in a folder name is the start date (work) or the copy date (data). The 
 
 **Code** lives in `~/code` clones. Never put code inside `data/`; a work folder records the repo@commit it ran.
 
-**Project space** (`$PROJ`) uses the same shape under `$PROJ/projects/<project>/`, for anything too big for user scratch (over about 20 GB). Give the group write on `work/` and `env/` (`chmod -R g+w <dir>`; RCC's advice, 24 Nov 2026) so group members can manage it if its owner leaves (RCC does not delete departed users' data); `data/` stays read-only for everyone. Project space is open to its group, which is managed in the RDM and QRIScloud portals ([Bunya user data guide](https://docs.hpc.rcc.uq.edu.au/guides/data/bunya-userdata-guide/)). A private-class project there gets `chmod 700` on its own folder, once, and no group write; nothing inside needs its own `chmod` or `umask`. RCC's project-wide permission fixes can re-open it: after any such fix, re-check the project folder with `stat` and restore `chmod 700`.
+**Project space** (`$PROJ`) uses the same shape under `$PROJ/projects/<project>/`, for anything too big for user scratch (over about 20 GB). Give the group write on `work/` and `env/` (`chmod -R g+w <dir>`; RCC's advice, 24 Nov 2026) so group members can manage it if its owner leaves (RCC does not delete departed users' data); `data/` stays read-only for everyone. Project space is open to its group, which is managed in the RDM and QRIScloud portals ([Bunya user data guide](https://docs.hpc.rcc.uq.edu.au/guides/data/bunya-userdata-guide/)). A project whose data is not `everything publishable` gets `chmod 700` on its own folder, once, and no group write; nothing inside needs its own `chmod` or `umask`. RCC's project-wide permission fixes can re-open it: after any such fix, re-check the project folder with `stat` and restore `chmod 700`.
 
 **Moving to this layout:** all new work follows it at once. Existing campaigns move as each finishes. A move fixes every reference to the old path in the same step (scripts, job scripts and the files they source, READMEs, venv editable-install files); no link is left at the old path. If a reference can't be fixed yet, the item stays where it is.
 
-**Check:** `check-layout.sh` (in the how-i-ai repo, `layout/`) is read-only. Its findings are serious (data or work folders with no README, private-class projects with no owner-only folder at or above them, finished consequential work with no backup) or minor (writable `data/` folders, `backup: pending`, broken links, blank or placeholder fields, unknown status or kind words, bad folder names, old-format READMEs). Loose items at the top of `$SCR` or home are serious too: only you keep things outside the layout. Writes made on the cluster through ssh are seen only by this check, not by any hook on the work machine. `--serious` shows only the serious ones; `--count` prints their number. On Bunya:
+**Check:** `check-layout.sh` (in the how-i-ai repo, `layout/`) is read-only. Its findings are serious (data or work folders with no README, projects whose data isn't fully publishable with no owner-only folder at or above them, finished consequential work with no backup) or minor (writable `data/` folders, `backup: pending`, broken links, blank or placeholder fields, unknown status or kind words, bad folder names, old-format READMEs). Loose items at the top of `$SCR` or home are serious too: only you keep things outside the layout. Writes made on the cluster through ssh are seen only by this check, not by any hook on the work machine. `--serious` shows only the serious ones; `--count` prints their number. On Bunya:
 
 1. Copy the scripts: `scp check-layout.sh migrate-readmes bunya:bin/`.
 2. Copy `layout/bunya.conf` to `~/.config/work-layout/default.conf` on Bunya. The check runs on a compute node, whose name changes from job to job, so it reads `default.conf`.
