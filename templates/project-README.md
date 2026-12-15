@@ -3,9 +3,15 @@ purpose: <what the project is>
 status: <active | waiting | parked | done | abandoned>
 privacy: <public | cleared | patient | ukb | private-<name>: the class of every folder in this project unless one says otherwise>
 owner: <optional: who>
-repos: <optional: GitHub repos with this project's code>
+repos: <optional: the repos in ~/code this project uses, comma-separated, e.g. repo-a, repo-b>
 updated: <optional: YYYY-MM-DD>
 ---
 # <project>
 
-<Optional: anything else about the project, and jobs or scripts that use its paths.>
+<What the project is for and where it stands now. Rewrite this to describe now; history is in git and the work folders.>
+
+## Decisions
+
+<The project's lasting decisions: what was chosen, why, and the date. Rules for its data. Remove ones that no longer apply.>
+
+<Optional: jobs, services or scripts that use this project's paths, and its previews (listed in previews/README.md).>

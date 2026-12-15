@@ -14,7 +14,7 @@ privacy: <optional: only if it differs from the project's class>
 ---
 # <YYYY-MM-DD-slug>
 
-<Anything else worth knowing: how to rerun it, what was found, what is left.>
+<Anything else worth knowing: how to rerun it, what was found, what is left. Temporary files go in tmp/ here; finish-work deletes it.>
 
 ## Sessions
 

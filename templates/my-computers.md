@@ -25,7 +25,7 @@ Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.
 | What | Where |
 |---|---|
 | Code | `~/code/<repo>`, flat (worktrees in `~/code/.worktrees/`) |
-| Work root | `~/work` on <machines>: `projects/<p>/{work,data,env}`, `outbox/`, `scratch-large/` |
+| Projects | `~/projects/<project>/{work,data,env,previews}` on <machines>; temporary files in the work folder's `tmp/` |
 | Documents | `~/onedrive`: Claude writes in <folders, e.g. `research`, `teaching`>; the top and the provider's own folders are mine |
 | Notes and to-do | `~/onedrive/notes` (follow its `Conventions.md`) |
 | Research data, heavy results | Bunya scratch and RDM; bring back only small results |

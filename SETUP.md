@@ -18,7 +18,7 @@ This is not a one-step install. Most people have years of files in their own arr
 
 ## Keep a setup log
 
-Before the first change (after step 3 is agreed), create the setup's own work folder, `~/work/projects/admin/work/YYYY-MM-DD-claude-setup/`, with a README from `templates/work-README.md`, and keep these files in it:
+Before the first change (after step 3 is agreed), create the setup's own work folder, `~/projects/admin/work/YYYY-MM-DD-claude-setup/`, with a README from `templates/work-README.md`, and keep these files in it:
 
 - `inventory.md`: what the survey found (step 2);
 - `plan.md`: the agreed reorganisation, with open questions and their answers;
@@ -59,7 +59,7 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 
 ## Step 3: Agree the layout and the plan
 
-1. **Agree the places.** Using `docs/03-folder-layout.md` and the "Where things live" table in `templates/my-computers.md`, agree with the person where each kind of thing will live on this machine: the work root (default `~/work`), the code folder (default `~/code`), the documents structure (for example in OneDrive), notes.
+1. **Agree the places.** Using `docs/03-folder-layout.md` and the "Where things live" table in `templates/my-computers.md`, agree with the person where each kind of thing will live on this machine: the projects root (default `~/projects`), the code folder (default `~/code`), the documents structure (for example in OneDrive), notes.
 2. **Agree the projects.** From the survey, propose a short list of project names (lowercase, short), the same on every machine and on the cluster, and each one's privacy class. Everything that isn't code, documents or notes will end up in one of them, or in `admin`.
 3. **Write the plan** in `plan.md`: for every surveyed item, current path → new place → why, grouped into batches (for example: code first, then one batch per project, then documents). Mark items that are temporary or rebuildable (caches, build outputs, downloaded installers) as "candidate to delete: ask". Mark items to leave where they are.
 4. **Go through the plan with the person** and adjust it. Only then start changing things.
@@ -73,7 +73,7 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
    - `machines/<machine>.md` from `templates/machine.md`, importing `@~/code/how-i-ai/RULES.md` and `MY-COMPUTERS.md`. Link it into place: `ln -s ~/code/<private-repo>/machines/<machine>.md ~/.claude/CLAUDE.md`. If a `~/.claude/CLAUDE.md` exists, sort its contents first: facts into their files, rules dropped where `RULES.md` already has them (show the person the merge).
    - Count the lines loaded at session start (`RULES.md`, their two files, any `CLAUDE.md` in the start folder, the memory index): under about 200.
    - A user timer that runs `git pull --ff-only` hourly in the private repo and in `~/code/how-i-ai`.
-4. Create the empty layout: `~/work/projects/<project>/{work,data}` for each agreed project, plus `admin`, each with a README from `templates/project-README.md` stating its privacy class.
+4. Create the empty layout: `~/projects/<project>/{work,data}` for each agreed project, plus `admin`, each with a README from `templates/project-README.md` stating its privacy class and, where it has code, the repos it uses (`repos:`).
 5. Make the check's config: copy `layout/example.conf` to `~/code/<private-repo>/layout/$(hostname -s).conf`, link it from `~/.config/work-layout/`, and adjust it: the roots, what they keep outside the layout (`OWNER_KEEPS`, for example Downloads) and where Claude may write (`WRITE_ALLOWED`). Run `~/code/how-i-ai/layout/check-layout.sh` once.
 6. Link the skills they want into `~/.claude/skills/`: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>`, and `branches/branch-start` and `branch-status` (with `guards/claude-whoami`) into `~/.local/bin/`.
 7. On every machine that runs Claude, add the hooks from `settings/settings.example.json`: the SessionStart line (`guards/vm-health --hook`, which shows the layout count), `guard-commands` and `guard-writes`. Test `guard-writes` first (`settings/README.md`).
