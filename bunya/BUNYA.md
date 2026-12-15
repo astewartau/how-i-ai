@@ -71,6 +71,8 @@ Check quotas with `rquota`.
 - `CONTENTS.txt`: the file list of each archive (`tar -tvf`), so finding a file never needs the archive itself.
 - `SHA256SUMS` for the archives, checked again on the RDM copy before the scratch copy is deleted.
 - The archives, in sensible chunks: one per subject (or per session) for datasets, so one subject can be restored on its own; a single archive when the whole item is under about 10 GB. Plain `.tar` when the files are already compressed (`.nii.gz`, images, zips); `.tar.gz` (or `.tar.zst`) when they compress well (DICOM, text, raw arrays).
+**DICOMs and other many-small-file data are always archived.** No loose DICOMs on RDM, ever, and no folders of thousands of small files: each collection has a file-count limit (see the table above), and every file counts. Normally one archive per subject (or session); one big all-in-one archive is worse, because restoring one subject means reading all of it. Keep archives, not extracted copies: when a folder and an archive of it both exist, check that the archive holds every file (by checksum) and delete the folder. Existing loose folders are repacked per subject in a job, verified file by file, and only then removed.
+
 Never put a loose archive at the top of a collection or area. Reading a file inside an archive means reading through the archive, and on RDM a file on tape is recalled whole first, so a README or file list that exists only inside an archive is slow to reach.
 
 ## Layout (where things go)
