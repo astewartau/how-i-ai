@@ -47,10 +47,13 @@
 # A project's previews/ holds one folder per preview (what a preview service serves) and a
 # README.md listing them (name, service, port, URL path); the folders need no README.
 # A project README may list the repos it uses (repos:); that field is optional.
-# Private-class data (patient, ukb, private-*) must sit inside a folder only its owner
-# can open: the project folder or any folder above it (home, user scratch, or the
-# project's own top folder in shared space). A group counts as closed when it is the
-# owner's own group with no other members. Anything else is private-open.
+# A project README's permissions: line says where its data differs from the default
+# permissions (RULES.md, "Data permissions"); a work or data folder has its own only
+# when it differs. Data that is not "everything publishable" (the defaults, "to confirm",
+# a missing line) must sit inside a folder only its owner can open: the project folder or
+# any folder above it (home, user scratch, or the project's own top folder in shared
+# space). A group counts as closed when it is the owner's own group with no other
+# members. Anything else is private-open.
 set -u
 
 mode=all
@@ -84,7 +87,7 @@ fi
 
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
-PROJECT_FIELDS="purpose status privacy"
+PROJECT_FIELDS="purpose status permissions"
 STATUSES="active waiting parked done abandoned"
 SERIOUS="no-readme private-open no-backup no-root loose-top loose-home loose-code loose-project"
 
@@ -156,7 +159,9 @@ check_format() { # readme
         old)  report old-format "$1" "Key: value lines; convert with migrate-readmes" ;;
     esac
 }
-is_private() { case "${1,,}" in patient*|ukb*|private*) return 0 ;; *) return 1 ;; esac; }
+# is_private PERMISSIONS: everything but "everything publishable" keeps data closed
+# (the defaults hold until a dataset's own permission is decided).
+is_private() { case "${1,,}" in "everything publishable"*) return 1 ;; *) return 0 ;; esac; }
 # owner_only DIR: only DIR's owner can open it (no access for others, and none for the
 # group unless it is the owner's own group with no other members).
 owner_only() {
@@ -169,7 +174,8 @@ owner_only() {
     members=$(getent group "$g" 2>/dev/null | cut -d: -f4)
     [ -z "$members" ] || [ "$members" = "$u" ]
 }
-# check_private DIR PRIVACY: private-class data needs DIR or a folder above it to be owner-only.
+# check_private DIR PERMISSIONS: data that isn't fully publishable needs DIR or a folder
+# above it to be owner-only.
 check_private() {
     is_private "$2" || return 0
     local d
@@ -179,27 +185,26 @@ check_private() {
         [ "$d" = / ] && break
         d=$(dirname "$d")
     done
-    report private-open "$1" "class $2; no folder from here up is owner-only: chmod 700 this project folder (shared space) or its root"
+    report private-open "$1" "permissions: ${2:-defaults (no permissions: line)}; no folder from here up is owner-only: chmod 700 this project folder (shared space) or its root"
 }
 check_name() {
     [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
 }
-check_data() { # dir project-privacy
-    local d=$1 hit privacy
+check_data() { # dir project-permissions
+    local d=$1 hit perm
     check_name "$d"
     if [ ! -f "$d/README.md" ]; then report no-readme "$d" data
     else
         read_readme "$d/README.md"
         check_format "$d/README.md"
         check_fields "$d/README.md" "$DATA_FIELDS"
-        privacy=${F[privacy]:-$2}
-        [ -z "$privacy" ] && report missing-field "$d/README.md" "privacy (here or in the project README)"
-        [ "$privacy" != "$2" ] && check_private "$d" "$privacy"
+        perm=${F[permissions]:-$2}
+        [ "$perm" != "$2" ] && check_private "$d" "$perm"
     fi
     hit=$(find "$d" -perm /222 ! -type l -print -quit 2>/dev/null)
     [ -n "$hit" ] && report data-writable "$d" "e.g. $hit: chmod -R a-w once it is complete"
 }
-check_work() { # dir project-privacy
+check_work() { # dir project-permissions
     local d=$1 status kind backup
     check_name "$d"
     if [ ! -f "$d/README.md" ]; then
@@ -210,7 +215,7 @@ check_work() { # dir project-privacy
     read_readme "$d/README.md"
     check_format "$d/README.md"
     check_fields "$d/README.md" "$WORK_FIELDS"
-    [ "${F[privacy]:-$2}" != "$2" ] && check_private "$d" "${F[privacy]}"
+    [ "${F[permissions]:-$2}" != "$2" ] && check_private "$d" "${F[permissions]}"
     status=${F[status]:-}; kind=${F[kind]:-}; backup=${F[backup]:-}
     if [[ ${status,,} =~ ^(done|finished) && ${kind,,} == consequential* ]]; then
         case "${backup,,}" in
@@ -276,25 +281,25 @@ for root in "${ROOTS[@]}"; do
         [ -d "$proj" ] && [ ! -L "${proj%/}" ] || continue
         proj=${proj%/}
         kept "$proj" && continue
-        project_privacy=""
+        project_perm=""
         if [ -f "$proj/README.md" ]; then
             read_readme "$proj/README.md"
             check_format "$proj/README.md"
             check_fields "$proj/README.md" "$PROJECT_FIELDS"
-            project_privacy=${F[privacy]:-}
-            [ "${project_privacy#<}" != "$project_privacy" ] && project_privacy=""
-            check_private "$proj" "$project_privacy"
+            project_perm=${F[permissions]:-}
+            [ "${project_perm#<}" != "$project_perm" ] && project_perm=""
         else
-            report no-project-readme "$proj" "say the project's purpose, status and privacy class"
+            report no-project-readme "$proj" "say the project's purpose, status and data permissions"
         fi
+        check_private "$proj" "$project_perm"
         for item in "$proj"/*; do
             [ -e "$item" ] || [ -L "$item" ] || continue
             in_list "$(basename "$item")" "$PROJECT_ALLOWED" || kept "$item" ||
                 report loose-project "$item" "not data/, work/, env/, previews/ or README.md"
         done
         [ -d "$proj/previews" ] && check_previews "$proj/previews"
-        for d in "$proj"/data/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_data "$d" "$project_privacy"; done
-        for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d" "$project_privacy"; done
+        for d in "$proj"/data/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_data "$d" "$project_perm"; done
+        for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d" "$project_perm"; done
         while IFS= read -r hit; do
             report broken-link "$hit" "points to $(readlink "$hit"), which is gone: delete the link"
         done < <(find "$proj" -xdev -mindepth 2 -xtype l -print 2>/dev/null)

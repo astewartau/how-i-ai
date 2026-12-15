@@ -33,7 +33,7 @@ Ask these in one message, short and grouped, so the person can answer quickly (d
 
 1. **Machines.** Which machines do you work on (laptop, desktop, a VM, a server)? Which run Claude Code now? What is each one for? Is any of them always on?
 2. **Code.** Where is your code? Is all of it on GitHub, or are there local-only folders?
-3. **Analyses and data.** Where do your analyses and data live: this machine, external drives, Bunya, RDM, OneDrive? Any data with privacy rules (patients, UK Biobank, participants)?
+3. **Analyses and data.** Where do your analyses and data live: this machine, external drives, Bunya, RDM, OneDrive? Any data with its own rules (patients, UK Biobank, participants, data agreements)?
 4. **Environments.** How do you manage Python, R or MATLAB environments? Conda, venvs, uv, modules?
 5. **Documents.** Where do papers, grants, talks, reviews and PDFs live? OneDrive? In what folders?
 6. **Notes and to-do.** Do you keep notes or a to-do list? Where, in what format?
@@ -51,7 +51,7 @@ Look at what is on the machine, using their answers as a guide. Stay read-only a
 - Top-level folders in home and their sizes: `du -xsh ~/* ~/.[!.]* 2>/dev/null | sort -h`.
 - Git repositories: `find ~ -xdev -maxdepth 5 -name .git -type d -prune 2>/dev/null`. For each, note the remote and whether it has uncommitted or unpushed work (`git status -sb`).
 - Environments: conda (`conda env list`), venvs (folders containing `pyvenv.cfg`), and what they are for.
-- Data (with `find -xdev`): large files and folders, imaging and data formats (`.nii`, `.nii.gz`, `.dcm`, `.mat`, `.h5`, `.csv` and so on). Look at names, sizes and headers only; never print record-level data about people.
+- Data (with `find -xdev`): large files and folders, imaging and data formats (`.nii`, `.nii.gz`, `.dcm`, `.mat`, `.h5`, `.csv` and so on). Look at names, sizes and headers only; never print identifiers (`RULES.md`, "Data permissions").
 - Documents: PDFs, slides, Word files, and where they cluster.
 - Anything that runs: cron jobs (`crontab -l`), user services (`systemctl --user list-unit-files`), scripts that hard-code paths.
 
@@ -60,7 +60,7 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 ## Step 3: Agree the layout and the plan
 
 1. **Agree the places.** Using `docs/03-folder-layout.md` and the "Where things live" table in `templates/my-computers.md`, agree with the person where each kind of thing will live on this machine: the projects root (default `~/projects`), the code folder (default `~/code`), the documents structure (for example in OneDrive), notes.
-2. **Agree the projects.** From the survey, propose a short list of project names (lowercase, short), the same on every machine and on the cluster, and each one's privacy class. Everything that isn't code, documents or notes will end up in one of them, or in `admin`.
+2. **Agree the projects.** From the survey, propose a short list of project names (lowercase, short), the same on every machine and on the cluster, and where each one's data differs from the default permissions (`RULES.md`, "Data permissions"). Everything that isn't code, documents or notes will end up in one of them, or in `admin`.
 3. **Write the plan** in `plan.md`: for every surveyed item, current path → new place → why, grouped into batches (for example: code first, then one batch per project, then documents). Mark items that are temporary or rebuildable (caches, build outputs, downloaded installers) as "candidate to delete: ask". Mark items to leave where they are.
 4. **Go through the plan with the person** and adjust it. Only then start changing things.
 
@@ -69,11 +69,11 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 1. Create the setup log folder (above).
 2. Clone this repo to `~/code/how-i-ai`. Scripts, templates and skills are used from there, and `git pull` brings in fixes; nothing is copied out of it.
 3. Make a private Git repo for their own files (suggest `~/code/<name>-systems`, private on GitHub), laid out as in `docs/02-claude-md.md`:
-   - `MY-COMPUTERS.md` from `templates/my-computers.md`: machines, connections, accounts, where things live, projects and privacy classes, rules that never bend. Facts only; a rule they want to work differently goes under "Where I differ from how-i-ai".
+   - `MY-COMPUTERS.md` from `templates/my-computers.md`: machines, connections, accounts, where things live, projects and their data permissions, rules that never bend. Facts only; a rule they want to work differently goes under "Where I differ from how-i-ai".
    - `machines/<machine>.md` from `templates/machine.md`, importing `@~/code/how-i-ai/RULES.md` and `MY-COMPUTERS.md`. Link it into place: `ln -s ~/code/<private-repo>/machines/<machine>.md ~/.claude/CLAUDE.md`. If a `~/.claude/CLAUDE.md` exists, sort its contents first: facts into their files, rules dropped where `RULES.md` already has them (show the person the merge).
    - Count the lines loaded at session start (`RULES.md`, their two files, any `CLAUDE.md` in the start folder, the memory index): under about 200.
    - A user timer that runs `git pull --ff-only` hourly in the private repo and in `~/code/how-i-ai`.
-4. Create the empty layout: `~/projects/<project>/{work,data}` for each agreed project, plus `admin`, each with a README from `templates/project-README.md` stating its privacy class and, where it has code, the repos it uses (`repos:`).
+4. Create the empty layout: `~/projects/<project>/{work,data}` for each agreed project, plus `admin`, each with a README from `templates/project-README.md` with its `permissions:` line and, where it has code, the repos it uses (`repos:`).
 5. Make the check's config: copy `layout/example.conf` to `~/code/<private-repo>/layout/$(hostname -s).conf`, link it from `~/.config/work-layout/`, and adjust it: the roots, what they keep outside the layout (`OWNER_KEEPS`, for example Downloads) and where Claude may write (`WRITE_ALLOWED`). Run `~/code/how-i-ai/layout/check-layout.sh` once.
 6. Link the skills they want into `~/.claude/skills/`: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>`, and `branches/branch-start` and `branch-status` (with `guards/claude-whoami`) into `~/.local/bin/`.
 7. On every machine that runs Claude, add the hooks from `settings/settings.example.json`: the SessionStart line (`guards/vm-health --hook`, which shows the layout count), `guard-commands` and `guard-writes`. Test `guard-writes` first (`settings/README.md`).
@@ -83,7 +83,7 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 For each batch in the plan:
 
 1. Show the batch: each move, and the README you will write for each new `work/` or `data/` folder.
-2. After a yes, move it (see "Moving safely"), log it in `moves.md`, and write the READMEs from `~/code/how-i-ai/templates/`. Fill the header from the contents, file dates and git history; ask about anything you can't work out (status, kind, whether results are backed up, privacy class). Leave out optional lines you can't fill. Make `data/` folders read-only.
+2. After a yes, move it (see "Moving safely"), log it in `moves.md`, and write the READMEs from `~/code/how-i-ai/templates/`. Fill the header from the contents, file dates and git history; ask about anything you can't work out (status, kind, whether results are backed up, where the data differs from the default permissions). Leave out optional lines you can't fill. Make `data/` folders read-only.
 3. Run `check-layout.sh --serious` and fix everything it reports; then look at the minor findings for this batch.
 4. Update `progress.md`.
 

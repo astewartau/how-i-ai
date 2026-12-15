@@ -33,10 +33,10 @@ Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.
 
 `~/onedrive` syncs both ways: deleting there deletes everywhere. Never point cleanup at it.
 
-## Projects and privacy
+## Projects and permissions
 
 - Projects (the same names on every machine and on the cluster): <name: one line each>.
-- Privacy classes in use: <e.g. `public`, `cleared`, `patient` (project x), `private-<name>`>.
+- Data permissions that differ from the defaults: <e.g. project x: everything publishable (open data); project y: to confirm (data agreement)>.
 - Cluster collections: listed in my cluster file, never here if this file is public.
 
 ## Rules that never bend
