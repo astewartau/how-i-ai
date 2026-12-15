@@ -80,7 +80,7 @@ On top of that, optional and independent of the above:
 9. [Memory](docs/09-memory.md): what Claude remembers between sessions, and keeping it small
 10. [Running big pieces of work](docs/10-orchestration.md): a lead chat, workers and agents, with the job's state in its own work folder
 11. [Optional extras](docs/11-extras.md): web previews and a page for passing secrets in, over Tailscale
-12. [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and four presets
+12. [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and five presets
 
 ## This is my setup
 

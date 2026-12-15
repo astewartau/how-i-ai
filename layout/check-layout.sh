@@ -48,7 +48,7 @@
 # README.md listing them (name, service, port, URL path); the folders need no README.
 # A project README may list the repos it uses (repos:); that field is optional.
 # A project README's permissions: line names its data's preset (docs/12-data-permissions.md:
-# open access, derived only, ethics-approved patient data, consortium data, or ask while
+# open access, derived only, group only, ethics-approved patient data, private, or ask while
 # undecided), then any answers that differ, separated by ";"; a work or data folder has
 # its own only when it differs. A line that doesn't start with a preset is
 # unknown-permissions (minor) and counts as ask. Data whose preset isn't open access
@@ -90,7 +90,7 @@ fi
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status permissions"
-PRESETS="open access, derived only, ethics-approved patient data, consortium data"
+PRESETS="open access, derived only, group only, ethics-approved patient data, private"
 STATUSES="active waiting parked done abandoned"
 SERIOUS="no-readme private-open no-backup no-root loose-top loose-home loose-code loose-project"
 
@@ -172,7 +172,7 @@ preset() {
     local p=${1%%;*} x
     p=${p%%(*}; p=${p,,}
     p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
-    for x in "open access" "derived only" "ethics-approved patient data" "consortium data" ask; do
+    for x in "open access" "derived only" "group only" "ethics-approved patient data" private ask; do
         [ "$p" = "$x" ] && { echo "$x"; return; }
     done
 }
