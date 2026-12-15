@@ -9,7 +9,8 @@ description: Check the work layout for problems (missing READMEs, private data i
 
 1. **Serious problems first**: `~/code/how-i-ai/layout/check-layout.sh --serious`. It is read-only. For each one:
    - `no-readme`: write the README from the folder's contents, file dates and git history; ask about what you can't work out.
-   - `private-open`: a project whose data isn't `open access` (a missing or unrecognised `permissions:` line counts as `ask`) with no owner-only folder at or above it. In shared project space, `chmod 700` the project's own folder. If the open folder is a root or home, tell the person instead of changing it.
+   - `no-permissions`: a `data/` folder with no `permissions:` line of its own or from its project. Ask the person which preset applies (`~/code/how-i-ai/templates/data-permissions.md`) and write it in the project README, or set `ask` until they answer.
+   - `private-open`: a folder whose `permissions:` line names anything but `open access` (an unrecognised line counts as `ask`) with no owner-only folder at or above it. In shared project space, `chmod 700` the project's own folder. If the open folder is a root or home, tell the person instead of changing it.
    - `no-backup`: propose where to back it up; ask before copying anything large. If the backup can't be made now, leave it in place and set `backup: pending: ...` (finish-work, step 2); the check then lists it as minor.
    - `loose-top`, `loose-home`, `loose-code`, `loose-project`: something outside the layout, links included. Work out what it is and propose where it goes (`where-does-this-go` skill), or, if the person keeps it there on purpose, that they add it to `OWNER_KEEPS`. Move nothing without a yes.
    Skip folders an active session or running job is working in (check `owner:`, recent changes and running jobs); list them instead.

@@ -7,7 +7,7 @@ Every kind of thing has one documented place, the same on every machine and on B
 | What | Where | Notes |
 |---|---|---|
 | Code | `~/code/<repo>`, flat | Every repo on GitHub. Never inside `data/` or on scratch. Worktrees in `~/code/.worktrees/`. |
-| Projects | `~/projects/<project>/` | One folder per project, README first: purpose, status, data permissions, the repos it uses and its lasting decisions. |
+| Projects | `~/projects/<project>/` | One folder per project, README first: purpose, status, data permissions (if it holds research data), the repos it uses and its lasting decisions. |
 | Analyses | `~/projects/<project>/work/YYYY-MM-DD-slug/` | One folder per piece of work, README first. Its temporary files go in its `tmp/`. |
 | Data | `~/projects/<project>/data/YYYY-MM-DD-slug/` | Copies of data and promoted results. Read-only, README required. |
 | Environments | `~/projects/<project>/env/` | One per project (named ones in `env/<name>`), built with uv from a lock file in the project's repo, with the env's Python in `env/python`. |
@@ -25,7 +25,7 @@ On Bunya the same shape lives under scratch: `$SCR/projects/<project>/{data,work
 
 ```
 ~/projects/<project>/
-  README.md               what the project is, its status, permissions, repos and decisions
+  README.md               what the project is, its status, permissions (research data only), repos and decisions
   work/YYYY-MM-DD-slug/   one piece of work; README required
     tmp/                  its temporary files; deleted when the work finishes
   data/YYYY-MM-DD-slug/   copies of data and promoted results; read-only; README required
@@ -60,13 +60,13 @@ The first stage that goes wrong is phase unwrapping...
 
 **Status**, the same words as the notes vault: `active`, `waiting` (on someone or something), `parked` (set aside for now), `done`, `abandoned`.
 
-**Data permissions:** what may happen to a project's data (what Claude may see, who it may be shared with, what may go online or be published) is set by its answers to the questions in [Data permissions](12-data-permissions.md). The project README's `permissions:` line names a preset (`open access`, `derived only`, `group only`, `ethics-approved patient data`, `private`, or `ask` while it is undecided), then any answers that differ. A work or data folder needs its own `permissions:` only when it differs. Data whose preset isn't `open access` lives only inside a folder only its owner can open, or in storage whose access list is approved for it (an RDM collection or project space whose members are approved for it). Access is controlled at the top, not file by file: a home folder or user scratch that only its owner can open already covers everything in it, so files inside need no `chmod` and jobs no `umask`. In shared project space, the project's own folder is the top: `chmod 700` it once. `check-layout.sh` reports such a project with no owner-only folder at or above it as `private-open`; a missing `permissions:` line counts as `ask`.
+**Data permissions:** what may happen to a project's data (what Claude may see, who it may be shared with, what may go online or be published) is set by its answers to the questions in [Data permissions](12-data-permissions.md). A `permissions:` line belongs only on the README of a folder that holds research data (a dataset, or results derived from one), usually the project's: it names a preset (`open access`, `derived only`, `group only`, `ethics-approved patient data`, or `ask` while it is undecided), then any answers that differ. A work or data folder needs its own `permissions:` only when it differs. A project with no research data (a talk, a grant application, admin notes) has no line; a `data/` folder always has one, its own or its project's. Data whose preset isn't `open access` lives only inside a folder only its owner can open, or in storage whose access list is approved for it (an RDM collection or project space whose members are approved for it). Access is controlled at the top, not file by file: a home folder or user scratch that only its owner can open already covers everything in it, so files inside need no `chmod` and jobs no `umask`. In shared project space, the project's own folder is the top: `chmod 700` it once. `check-layout.sh` reports a folder whose line names anything but `open access` with no owner-only folder at or above it as `private-open`, and a `data/` folder with no line as `no-permissions`; a missing line elsewhere is not a finding.
 
 ## Project README
 
 Recommended for every project, because its `permissions:` line covers everything inside.
 
-- Required: `purpose`, `status`, `permissions`.
+- Required: `purpose`, `status`; `permissions` when the project holds research data.
 - Optional: `owner`, `updated`, and `repos`: the repos in `~/code` the project uses, comma-separated (`repos: repo-a, repo-b`), so a session starting in the project knows which code it touches.
 - The text below the header holds the project's lasting decisions (what was chosen and why, rules for its data) and its current state. Rewrite it to describe now; history is in git, the work folders and their READMEs.
 
@@ -134,7 +134,7 @@ A branch records what it is for in git itself, so any later session can pick it 
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: a folder with no README, a project whose data isn't `open access` with no owner-only folder at or above it, consequential work marked done with no backup, a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
+- **serious**: a folder with no README, a `data/` folder with no `permissions:` line (its own or its project's), a folder whose line names anything but `open access` with no owner-only folder at or above it, consequential work marked done with no backup, a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
 - **minor**: a writable `data/` folder, finished work whose backup is `pending`, a broken link anywhere in a project, blank or placeholder fields, unknown status or kind words, a `permissions:` line that doesn't start with a preset or `ask`, bad folder names, a project with no README, envs inside work folders (they belong in `env/`), a `tmp/` left in done or abandoned work, a `previews/` with no README or with loose files, and settings that are no longer read.
 
 There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it. An old folder that scripts still use is not an exception: fix the scripts, then move it.
