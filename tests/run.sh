@@ -362,6 +362,8 @@ expect "gw: fd number is not a target" allow "$(b 'mkdir logs 2>/dev/null; echo 
 expect "gw: rsync -t is not a target dir" allow "$(b 'rsync -avt a/ b/')"
 expect "gw: scp to remote home top asks" ask "$(b 'scp out.csv cluster:')"
 expect "gw: scp to a remote path" allow "$(b 'scp out.csv cluster:/scratch/x/y/')"
+expect "gw: scp into a remote home folder" allow "$(b 'scp tool.sh cluster:bin/')"
+expect "gw: scp to a bare remote name asks" ask "$(b 'scp tool.sh cluster:tool.sh')"
 expect "gw: heredoc body is not parsed" ask "$(b "cat <<'EOF' > ~/x.md
 don't > /tmp/nothing
 EOF")"

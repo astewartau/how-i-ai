@@ -495,8 +495,8 @@ def main():
             if path == "remote":
                 rpath = target.partition(":")[2]
                 rpath = rpath[2:] if rpath.startswith("~/") else rpath
-                if not rpath.startswith("/") and "/" not in rpath.rstrip("/"):
-                    paths.append(("remote", target))  # lands at the top of the remote home
+                if not rpath.startswith("/") and "/" not in rpath:
+                    paths.append(("remote", target))  # lands at the top of the remote home (a trailing / names a folder)
                 continue
             if path:
                 paths.append(path)
