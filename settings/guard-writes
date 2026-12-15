@@ -321,7 +321,10 @@ def targets_of(argv, cwd):
                 f = rest[1] if len(rest) > 1 else None
             t = [f] if f and f != "-" else []
     elif cmd == "unzip":
-        t = [opt_value(rest, ("d",), ()) or "."]
+        # Listing, testing, zipinfo and piping to stdout only read: -l -v -t -Z -p -c.
+        short = "".join(a[1:] for a in rest if a.startswith("-") and not a.startswith("--"))
+        if not any(c in short for c in "lvtZpc"):
+            t = [opt_value(rest, ("d",), ()) or "."]
     elif cmd == "git":
         base = opt_value(rest[:2], ("C",), ())
         sub = [a for a in rest if not a.startswith("-") and a != base]
