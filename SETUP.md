@@ -117,7 +117,7 @@ If they use Bunya:
 ## Step 8: Notes and guard rails
 
 - **Notes vault** (optional): if they want one, set it up or adapt their existing notes with `templates/notes/Conventions.md`, and add a pointer from `MY-COMPUTERS.md` (`docs/07-notes-vault.md`).
-- **Guard rails:** turn the "never" answers from step 1 into lines under "Rules that never bend" in `MY-COMPUTERS.md`, and also into rules that are enforced (`settings/README.md`): the `guard-commands` hook with their secrets file and blocked hosts (`BLOCKED_HOSTS` in the layout config); deny rules in `~/.claude/settings.json`; and, for machines that must never connect, a Tailscale access policy (`settings/tailscale-acl.example.hujson`).
+- **Guard rails:** turn the "never" answers from step 1 into lines under "Rules that never bend" in `MY-COMPUTERS.md`, and also into rules that are enforced (`settings/README.md`): the `guard-commands` hook with their secrets file; deny rules in `~/.claude/settings.json`, including any hosts Claude must never reach; and, for machines that must never connect, a Tailscale access policy (`settings/tailscale-acl.example.hujson`).
 - **Resource guards** (for an always-on machine, or one running many sessions): offer the rest of `guards/README.md` (clean-up timers, memory cap, `buildq`). The SessionStart hook is already in place from step 4.
 
 ## Finish

@@ -115,7 +115,7 @@ The layout is the one in how-i-ai `docs/03-folder-layout.md`, with the rules in 
 
 `check-layout.sh` (how-i-ai `layout/`) is read-only; its findings are in `docs/03-folder-layout.md`, "Checking it". Writes made on the cluster through ssh are seen only by this check, not by any hook on the work machine. On Bunya:
 
-1. Copy the script: `scp check-layout.sh bunya:bin/`.
+1. Copy the scripts: `scp check-layout.sh layout-conf bunya:bin/` (the check reads its config through `layout-conf`).
 2. Copy `layout/bunya.conf` to `~/.config/work-layout/default.conf` on Bunya. The check runs on a compute node, whose name changes from job to job, so it reads `default.conf`.
 3. Run it only in a job (it refuses to run outside Slurm). Keep one long-lived work folder for the checks, `$SCR/projects/admin/work/YYYY-MM-DD-layout-checks/`, with a README and a `check.slurm` made from the job template (`--qos=debug`, 1 CPU, 2G, 30 min, `--output` into its `logs/`, running `$HOME/bin/check-layout.sh`), and submit it with `~/bin/jsub`.
 
