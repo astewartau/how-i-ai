@@ -7,26 +7,35 @@ Every kind of thing has one documented place, the same on every machine and on B
 | What | Where | Notes |
 |---|---|---|
 | Code | `~/code/<repo>`, flat | Every repo on GitHub. Never inside `data/` or on scratch. Worktrees in `~/code/.worktrees/`. |
-| Analyses | `~/work/projects/<project>/work/YYYY-MM-DD-slug/` | One folder per piece of work, README first. |
-| Data | `~/work/projects/<project>/data/YYYY-MM-DD-slug/` | Copies of data and promoted results. Read-only, README required. |
-| Environments | `~/work/projects/<project>/env/` | One per project (named ones in `env/<name>`), built with uv from a lock file in the project's repo, with the env's Python in `env/python`. |
-| One-offs, admin | `~/work/projects/admin/work/YYYY-MM-DD-slug/` | Tidy-ups, audits, support cases. |
+| Projects | `~/projects/<project>/` | One folder per project, README first: purpose, status, privacy, the repos it uses and its lasting decisions. |
+| Analyses | `~/projects/<project>/work/YYYY-MM-DD-slug/` | One folder per piece of work, README first. Its temporary files go in its `tmp/`. |
+| Data | `~/projects/<project>/data/YYYY-MM-DD-slug/` | Copies of data and promoted results. Read-only, README required. |
+| Environments | `~/projects/<project>/env/` | One per project (named ones in `env/<name>`), built with uv from a lock file in the project's repo, with the env's Python in `env/python`. |
+| Previews | `~/projects/<project>/previews/<name>/` | What a preview service serves for this project; `previews/README.md` lists each one. See [Optional extras](11-extras.md). |
+| One-offs, admin | `~/projects/admin/work/YYYY-MM-DD-slug/` | Tidy-ups, audits, support cases. |
 | Documents | OneDrive, in a documented folder structure | Papers, grants, talks, PDFs, reviews. For example `research/{grants,presentations,projects,reference}`, `teaching/`, `supervision/`. Results and figures copied here get a README beside them (see below). |
 | Notes, to-do | OneDrive `notes/` (an Obsidian vault) | See [Notes vault](07-notes-vault.md). |
-| Waiting to be backed up | `~/work/outbox/YYYY-MM-DD-slug/` (on Bunya `$SCR/outbox/`) | Copies waiting for RDM or another backup that isn't available yet. README required: what, where it goes, what it waits on. Emptied once the copy is verified. |
-| Temporary | The session scratchpad; large files in `~/work/scratch-large/YYYY-MM-DD-slug/` (on a cluster, its temp space) | Nothing may depend on it: no envs, no results, no notes. Gone after 30 days. |
+| Temporary | The work folder's `tmp/`, or the session scratchpad; caches in `~/.cache` (on a cluster, its temp space) | Nothing may depend on it: no envs, no results, no notes. `finish-work` deletes the work folder's `tmp/`. |
+
+There is no top-level work, scratch or outbox folder. Something waiting for a backup that isn't available yet (RDM down, say) waits where it is, with `backup: pending: <where>` in its README. Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the machine docs, the notes vault's to-do list; a brief lives in the work folder it is for.
 
 On Bunya the same shape lives under scratch: `$SCR/projects/<project>/{data,work,env}`. See [Bunya](04-bunya.md).
 
 ## The project shape
 
 ```
-~/work/projects/<project>/
-  README.md               what the project is, its status and privacy class
+~/projects/<project>/
+  README.md               what the project is, its status, privacy class, repos and decisions
   work/YYYY-MM-DD-slug/   one piece of work; README required
+    tmp/                  its temporary files; deleted when the work finishes
   data/YYYY-MM-DD-slug/   copies of data and promoted results; read-only; README required
   env/                    the project's Python environment, if it has one
+  previews/               optional: what preview services serve for this project
+    README.md             one row per preview: name, service, port, URL path
+    <name>/               the built pages, nothing else
 ```
+
+`~/projects` holds only project folders (and a README if you like). Code stays in `~/code`; a project lists the repos it uses in its README instead of holding them.
 
 The slug says what the work is: `2026-11-26-phantom-sweep`, not `pr-123`.
 
@@ -58,7 +67,8 @@ The first stage that goes wrong is phase unwrapping...
 Recommended for every project, because it carries the privacy class for everything inside.
 
 - Required: `purpose`, `status`, `privacy`.
-- Optional: `owner`, `repos`, `updated`.
+- Optional: `owner`, `updated`, and `repos`: the repos in `~/code` the project uses, comma-separated (`repos: repo-a, repo-b`), so a session starting in the project knows which code it touches.
+- The text below the header holds the project's lasting decisions (what was chosen and why, rules for its data) and its current state. Rewrite it to describe now; history is in git, the work folders and their READMEs.
 
 ## work/
 
@@ -96,7 +106,7 @@ The rules are in [`RULES.md`](../RULES.md) ("Where Claude may write"), loaded in
 - The person's own places (home, Downloads, Desktop, anything in `OWNER_KEEPS`) are theirs to tidy. Claude may suggest a tidy there and never moves anything on its own initiative.
 - The `guard-writes` hook ([`settings/`](../settings/README.md)) enforces this: a write elsewhere shows the person a permission prompt with the reason, and only the person can approve it.
 
-**Temporary files.** Small ones go in the session scratchpad (Claude Code gives each session one). Large ones go in `~/work/scratch-large/YYYY-MM-DD-slug/`, one dated folder per piece of temporary work, named after the work folder it serves. Nothing may depend on scratch: no code, no envs, no results and no notes. The check lists anything there older than 30 days, and `finish-work` or the tidy-up deletes it.
+**Temporary files.** Small ones go in the session scratchpad (Claude Code gives each session one). Larger ones, or ones that must outlive the session, go in the work folder's `tmp/`. Nothing may depend on `tmp/`: no code, no envs, no results and no notes. `finish-work` deletes it, and the check lists a `tmp/` left in finished work. Tool caches go in `~/.cache`.
 
 **Results for people to open.** Results or figures copied to a documents folder (OneDrive or similar) get a `README.md` in that folder, written at the moment of copying, from [`templates/results-README.md`](../templates/results-README.md): the question, the answer in plain words, how it was made, the key numbers, the limits, what each file is, and where the work folder and its `run.sh` are. These copies are what people open later, away from the work folder, so they must make sense on their own.
 
@@ -124,12 +134,12 @@ A branch records what it is for in git itself, so any later session can pick it 
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: a folder with no README, private data that others can read, a `data/` folder that is writable, consequential work marked done with no backup, a missing root, and anything loose, links included: at the top of a root, inside a project (anything but `data/`, `work/`, `env/` and the README), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`). An env in temporary space (`SCRATCH_DIRS`) is serious too, because something depends on it;
-- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, envs inside work folders (they belong in `env/`), items in temporary space that are undated or older than `SCRATCH_MAX_DAYS` (default 30), and settings that are no longer read.
+- **serious**: a folder with no README, private data that others can read, a `data/` folder that is writable, consequential work marked done with no backup (`backup: pending` included), a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`, plus dot folders named in `HOME_DOT_FORBIDDEN` such as `.venvs`), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`);
+- **minor**: blank or placeholder fields, unknown status or kind words, bad folder names, a project with no README, envs inside work folders (they belong in `env/`), a `tmp/` left in done or abandoned work, a `previews/` with no README or with loose files, and settings that are no longer read.
 
 There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it. An old folder that scripts still use is not an exception: fix the scripts, then move it.
 
-An outbox item with no README is serious, like any other folder. `backup: pending: <where>` labels work that waits on the outbox, but it still counts as no backup.
+`backup: pending: <where>` labels finished work whose backup waits on something; it still counts as no backup until the copy is made and verified.
 
 `check-layout.sh --serious` lists only the serious ones, and `--count` prints just their number. I show that number in the session-start health line (`guards/vm-health --hook`) on every machine that runs Claude, so serious problems get noticed. A machine with no config says so in that line instead of staying silent. Minor ones get fixed in batches during a weekly tidy-up (`tidy-check` skill).
 
@@ -146,6 +156,14 @@ READMEs written in the earlier format (`Goal: ...` lines under the title) still 
 1. **Rules moved into [`RULES.md`](../RULES.md).** Your machine file imports it (`@~/code/how-i-ai/RULES.md`); your own files keep only facts. Delete the rule sections your machine file copied from the old `templates/CLAUDE.md` ("Layout rules", "Where Claude may write", "Memory"), and move your machine table and places into a `MY-COMPUTERS.md` from [`templates/my-computers.md`](../templates/my-computers.md). Anything you want to work differently goes under "Where I differ from how-i-ai".
 2. **No exceptions.** `TOP_LEGACY` and `WRITE_EXCEPTIONS` are no longer read, and the check lists them as `old-setting`: delete them from your configs. Former exceptions now show as loose (serious) until you move them or add them to `OWNER_KEEPS`. A link at the top of a root is loose too. jsub no longer reads `~/.config/jsub/legacy`: move those job folders into work folders first.
 3. **No compatibility links.** When you move something, fix what refers to it; don't leave a link at the old path. Remove the links you have once their users are fixed.
-4. **No global handover files.** A big job is a work folder whose README holds its state and decisions, with its own `log.md` ([docs/10](10-orchestration.md)). Finish your current `STATE.md`/`DECISIONS.md`/`LOG.md` by moving open items into the work folders and READMEs they belong to, then stop writing to them.
+4. **No handover files.** A big job is a work folder whose README holds its state, with its own `log.md` ([docs/10](10-orchestration.md)); decisions go in the file they govern. Finish your current `STATE.md`/`DECISIONS.md`/`LOG.md` by moving open items into the READMEs and docs they belong to, then delete them.
 5. **Memory holds less** ([docs/09](09-memory.md)): move project facts and decisions out of memory into the project's README or repo docs.
 6. **Code branches** start with a `Goal:` commit (above).
+
+**If your layout has a `~/work` root** (the layout before 15 December 2026), these changed too:
+
+1. **Projects move up.** `~/work/projects/<p>/` becomes `~/projects/<p>/`, and `~/work` goes. A root is now the folder of project folders: set `ROOTS=("$HOME/projects")`, put `projects` in `HOME_ALLOWED` in place of `work`, and change `WRITE_ALLOWED` to match [`layout/example.conf`](../layout/example.conf). On Bunya the root is `$SCR/projects` and the top of `$SCR` is checked with `TOP_CHECKS` ([`layout/bunya.conf`](../layout/bunya.conf)).
+2. **No scratch folder.** Temporary files go in the work folder's `tmp/` (or the session scratchpad); caches in `~/.cache`. Move anything in `scratch-large/` that matters into its work folder, delete the rest. `SCRATCH_DIRS` and `TOP_ALLOWED` are no longer read and show as `old-setting`.
+3. **No outbox.** An item waiting for a backup stays where it is with `backup: pending: <where>` in its README. On Bunya `$SCR/outbox/` and `$SCR/logs/` go; job logs are in their work folder's `logs/`.
+4. **Previews belong to projects.** A preview's served folder moves to `~/projects/<p>/previews/<name>/`, listed in `previews/README.md`; update the service's path.
+5. **Project READMEs** may list their repos (`repos:`) and hold the project's decisions, which used to live in handover files.

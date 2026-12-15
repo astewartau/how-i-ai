@@ -12,17 +12,16 @@ How I set up my computers and files so that Claude Code can do a large share of 
 ```
 every machine that does work (laptop, work VM)        Bunya (UQ's cluster; Claude drives it over SSH)
 ~/code/<repo>/              git repos only, flat      ~/code/<repo>/
-~/code/.worktrees/          one per open branch       $SCR/projects/<project>/        same shape as ~/work
+~/code/.worktrees/          one per open branch       $SCR/projects/<project>/        same shape as ~/projects
 ~/code/how-i-ai/            this repo: RULES.md,      $PROJ/projects/<project>/       for projects too big for $SCR
-                            templates, scripts        $SCR/{cache,outbox,tmp}/
+                            templates, scripts        $SCR/{cache,tmp}/
 ~/code/<private-repo>/      the person's own facts    RDM /QRISdata/Qxxxx/            one collection per research
-~/work/projects/<project>/                                                            project: archives + READMEs
-    README.md               purpose, status, privacy
-    work/YYYY-MM-DD-slug/   one piece of work, README first
+~/projects/<project>/                                                                 project: archives + READMEs
+    README.md               purpose, status, privacy, repos, decisions
+    work/YYYY-MM-DD-slug/   one piece of work, README first; tmp/ inside for its temporary files
     data/YYYY-MM-DD-slug/   copies and promoted results, read-only
     env/                    the project's environment (uv, from a lock file)
-~/work/outbox/              copies waiting for a backup
-~/work/scratch-large/       large temporary files, dated, gone after 30 days
+    previews/<name>/        what a preview service serves (optional)
 ~/onedrive/                 documents (papers, grants, talks) and the notes vault
 ~/.claude/CLAUDE.md  ->  ~/code/<private-repo>/machines/<machine>.md
                          imports RULES.md and MY-COMPUTERS.md
