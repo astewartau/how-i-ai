@@ -6,7 +6,6 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 check=$repo/layout/check-layout.sh
-migrate=$repo/layout/migrate-readmes
 tmp=$(mktemp -d /tmp/how-i-ai-tests.XXXXXX)
 trap 'chmod -R u+w "$tmp"; rm -rf "$tmp"' EXIT
 fail=0
@@ -37,26 +36,6 @@ X
 # A README with no front matter: no fields are read.
 mkdir "$root/open/work/2026-01-01-nofm"
 printf '# 2026-01-01-nofm\n\nJust notes.\n' > "$root/open/work/2026-01-01-nofm/README.md"
-
-# Old-format work README (should convert).
-mkdir "$root/open/work/2026-01-01-old"
-cat > "$root/open/work/2026-01-01-old/README.md" <<'X'
-# 2026-01-01-old
-
-Goal: an old analysis
-  whose goal ran over two lines
-Inputs: <to check>
-Code: scripts here
-Status: finished 2026-01-03: merged
-Updated: 2026-01-03
-Outputs: files here
-Kind: throwaway  (consequential if any output is)
-Backup: <to check>
-Keep: figures
-Delete: <to check>
-
-Notes below the fields.
-X
 
 # New-format work README with a missing required field (kind): minor only.
 mkdir "$root/open/work/2026-01-02-new"
@@ -117,7 +96,6 @@ expect "--count is the number of serious lines" "$(grep -c '^serious	[^	]*	/' <<
 grep -q "^minor	data-writable	" <<<"$out" && ok "a writable data folder is minor" || bad "a writable data folder is minor"
 grep -q "^minor	missing-field	.*2026-01-02-new/README.md	kind" <<<"$out" && ok "missing kind is minor" || bad "missing kind is minor"
 grep -q "^minor	no-fields	.*2026-01-01-nofm/README.md	" <<<"$out" && ok "no front matter is no-fields" || bad "no front matter is no-fields"
-grep -q "^minor	old-format	.*2026-01-01-old/README.md	" <<<"$out" && ok "old format reported" || bad "old format reported"
 if grep -q "^minor	[^	]*	/" <<<"$("$check" --serious "$root")"; then bad "--serious hides minor"; else ok "--serious hides minor"; fi
 grep -q "not-for-group" <<<"$out" && bad "a personal root needs no permission check" || ok "a personal root needs no permission check"
 
@@ -155,23 +133,7 @@ for x in ok closed n ry; do
 done
 grep -q "not-for-group" <<<"$(CHECK_LAYOUT_CONF=/dev/null "$check" "$g")" && bad "only group roots are checked" || ok "only group roots are checked"
 
-# Migration converts old READMEs and is idempotent.
-"$migrate" --apply "$root" >/dev/null
-f=$root/open/work/2026-01-01-old/README.md
-[ "$(head -1 "$f")" = "---" ] && ok "migrated to front matter" || bad "migrated to front matter"
-grep -qx "status: done" "$f" && ok "finished -> done" || bad "finished -> done"
-grep -qx "kind: throwaway" "$f" && ok "kind cleaned" || bad "kind cleaned"
-grep -q "^keep:\|^delete:" "$f" && bad "keep/delete dropped" || ok "keep/delete dropped"
-grep -q "^Keep (from the old README): figures" "$f" && ok "real keep value kept as text" || bad "real keep value kept as text"
-grep -q "Notes below the fields." "$f" && ok "body kept" || bad "body kept"
-grep -qx "goal: an old analysis whose goal ran over two lines" "$f" && ok "multi-line field joined" || bad "multi-line field joined"
-grep -qx "code: scripts here" "$f" && ok "fields after a multi-line one kept" || bad "fields after a multi-line one kept"
-before=$(cat "$f")
-expect "idempotent" "0 README(s) converted" "$("$migrate" --apply "$root" | tail -1)"
-[ "$before" = "$(cat "$f")" ] && ok "second run changes nothing" || bad "second run changes nothing"
-grep -q "old-format" <<<"$("$check" "$root")" && bad "no old format left" || ok "no old format left"
-
-# Old settings (no longer read), links, a pending backup, presets, a project's previews and a cluster home.
+# Links, a pending backup, presets, a project's previews and a cluster home.
 s2=$tmp/scr; r2=$s2/projects; h2=$tmp/home
 mkdir -p "$s2/old/stuff" "$s2/cache" "$r2/p/notes" "$r2/p/work/2026-01-01-pend" "$r2/old" "$r2/.hidden" \
     "$r2/p/previews/site" "$r2/q/previews/site" "$r2/n" "$h2/code" "$h2/stray" "$h2/.cache"
@@ -202,9 +164,6 @@ ln -s "$r2/p/gone" "$r2/p/work/2026-01-01-pend/inputs/broken"
 cat > "$tmp/c2.conf" <<X
 ROOTS=("$r2")
 TOP_CHECKS=("$s2|projects cache tmp README.md")
-TOP_ALLOWED="projects outbox"
-SCRATCH_DIRS=("$s2/scratch-large")
-TOP_LEGACY="old:2999-01-01"
 HOME_ROOT="$h2"
 HOME_ALLOWED="code"
 X
@@ -235,9 +194,6 @@ grep -q "^serious	loose-preview	$r2/p/previews/loose.html	" <<<"$out2" && ok "a 
 grep -q "missing-field	.*	repos" <<<"$out2" && bad "repos is optional" || ok "repos is optional"
 grep -q "^serious	loose-home	.*/stray" <<<"$out2" && ok "loose item in home is serious" || bad "loose item in home is serious"
 grep -q "loose-home	.*/code" <<<"$out2" && bad "allowed item in home" || ok "allowed item in home"
-for x in TOP_LEGACY TOP_ALLOWED SCRATCH_DIRS; do
-    grep -q "^minor	old-setting	.*	$x is no longer read" <<<"$out2" && ok "$x reported as an old setting" || bad "$x reported as an old setting"
-done
 grep -q "$h2/.cache" <<<"$out2" && bad "dot items in home aren't checked" || ok "dot items in home aren't checked"
 
 

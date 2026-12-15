@@ -55,35 +55,22 @@ report() { # kind path detail
 }
 
 # read_readme FILE: fill F (lower-case keys) from the README's front matter (key: value
-# lines between --- lines at the top). A README without front matter is no-fields; one in
-# the format before front matter (Key: value lines under the title) is read and is old-format.
+# lines between --- lines at the top). A README without front matter is no-fields.
 declare -A F=()
 read_readme() {
     F=()
     local k v
     while IFS=$'\t' read -r k v; do F[$k]=$v; done < <(awk '
-        function put(line,   k, v) {
-            if (!match(line, /^[A-Za-z_][A-Za-z_ ]*:/)) return
-            k = tolower(substr(line, 1, RLENGTH - 1)); v = substr(line, RLENGTH + 1)
+        NR == 1 && /^---[ \t]*$/ { fm = 1; next }
+        !fm { exit }
+        /^---[ \t]*$/ { done = 1; exit }
+        match($0, /^[A-Za-z_][A-Za-z_ ]*:/) {
+            k = tolower(substr($0, 1, RLENGTH - 1)); v = substr($0, RLENGTH + 1)
             gsub(/^[ \t]+|[ \t]+$/, "", v)
             if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
             if (!(k in seen)) { seen[k] = 1; out[++n] = k "\t" v }
         }
-        NR == 1 && /^---[ \t]*$/ { fm = 1; next }
-        fm && /^---[ \t]*$/ { done = 1; exit }
-        fm { put($0); next }
-        /^(Goal|What|Purpose):/ { old = 1 }
-        /^[A-Z][A-Za-z]*:/ { put($0) }
-        END {
-            if (!done && !old) { print "_nofm\t1"; exit }
-            if (old) print "_old\t1"
-            for (i = 1; i <= n; i++) print out[i]
-        }' "$1")
-    if [ -n "${F[_old]:-}" ]; then  # old names: RDM is now backup, Date is now updated, finished is done
-        [ -z "${F[backup]:-}" ] && [ -n "${F[rdm]:-}" ] && F[backup]=${F[rdm]}
-        [ -z "${F[updated]:-}" ] && [ -n "${F[date]:-}" ] && F[updated]=${F[date]}
-        [[ ${F[status]:-} == finished* ]] && F[status]=done${F[status]#finished}
-    fi
+        END { if (done) for (i = 1; i <= n; i++) print out[i]; else print "_nofm\t1" }' "$1")
 }
 
 # blank VALUE: empty, or a template placeholder (<...>).
@@ -91,7 +78,6 @@ blank() { [ -z "$1" ] || [ "${1#<}" != "$1" ]; }
 check_fields() { # readme fields
     local f v
     if [ -n "${F[_nofm]:-}" ]; then report no-fields "$1" "no front matter: not a layout README"; return; fi
-    if [ -n "${F[_old]:-}" ]; then report old-format "$1" "Key: value lines; convert with migrate-readmes"; return; fi
     for f in $2; do
         v=${F[$f]:-}
         if [ -z "$v" ]; then report missing-field "$1" "$f"
@@ -204,11 +190,6 @@ check_top() {
         loose_item "$kind" "$item" "${5:-}"
     done
 }
-
-# Settings from before 15 Dec 2026: no longer read.
-for old in TOP_LEGACY WRITE_EXCEPTIONS TOP_ALLOWED SCRATCH_DIRS; do
-    [ -n "${!old:-}" ] && report old-setting "${conf:-config}" "$old is no longer read: remove it (docs/03-folder-layout.md, Migrating)"
-done
 
 for root in "${ROOTS[@]}"; do
     group=0; in_list "$root" "${GROUP_ROOTS[*]}" && group=1
