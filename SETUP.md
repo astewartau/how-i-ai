@@ -51,7 +51,7 @@ Look at what is on the machine, using their answers as a guide. Stay read-only a
 - Top-level folders in home and their sizes: `du -xsh ~/* ~/.[!.]* 2>/dev/null | sort -h`.
 - Git repositories: `find ~ -xdev -maxdepth 5 -name .git -type d -prune 2>/dev/null`. For each, note the remote and whether it has uncommitted or unpushed work (`git status -sb`).
 - Environments: conda (`conda env list`), venvs (folders containing `pyvenv.cfg`), and what they are for.
-- Data (with `find -xdev`): large files and folders, imaging and data formats (`.nii`, `.nii.gz`, `.dcm`, `.mat`, `.h5`, `.csv` and so on). Look at names, sizes and headers only; never print identifiers (`RULES.md`, "Data permissions").
+- Data (with `find -xdev`): large files and folders, imaging and data formats (`.nii`, `.nii.gz`, `.dcm`, `.mat`, `.h5`, `.csv` and so on). Look at names, sizes and headers only; never print personal information (`RULES.md`, "Data permissions").
 - Documents: PDFs, slides, Word files, and where they cluster.
 - Anything that runs: cron jobs (`crontab -l`), user services (`systemctl --user list-unit-files`), scripts that hard-code paths.
 
@@ -60,7 +60,7 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 ## Step 3: Agree the layout and the plan
 
 1. **Agree the places.** Using `docs/03-folder-layout.md` and the "Where things live" table in `templates/my-computers.md`, agree with the person where each kind of thing will live on this machine: the projects root (default `~/projects`), the code folder (default `~/code`), the documents structure (for example in OneDrive), notes.
-2. **Agree the projects.** From the survey, propose a short list of project names (lowercase, short), the same on every machine and on the cluster, and where each one's data differs from the default permissions (`RULES.md`, "Data permissions"). Everything that isn't code, documents or notes will end up in one of them, or in `admin`.
+2. **Agree the projects.** From the survey, propose a short list of project names (lowercase, short), the same on every machine and on the cluster, and each one's data permissions preset (`docs/12-data-permissions.md`; go through `templates/data-permissions.md` with the person for each dataset). Everything that isn't code, documents or notes will end up in one of them, or in `admin`.
 3. **Write the plan** in `plan.md`: for every surveyed item, current path → new place → why, grouped into batches (for example: code first, then one batch per project, then documents). Mark items that are temporary or rebuildable (caches, build outputs, downloaded installers) as "candidate to delete: ask". Mark items to leave where they are.
 4. **Go through the plan with the person** and adjust it. Only then start changing things.
 
@@ -83,7 +83,7 @@ Write what you found as a table in `inventory.md` (or in the chat for now): path
 For each batch in the plan:
 
 1. Show the batch: each move, and the README you will write for each new `work/` or `data/` folder.
-2. After a yes, move it (see "Moving safely"), log it in `moves.md`, and write the READMEs from `~/code/how-i-ai/templates/`. Fill the header from the contents, file dates and git history; ask about anything you can't work out (status, kind, whether results are backed up, where the data differs from the default permissions). Leave out optional lines you can't fill. Make `data/` folders read-only.
+2. After a yes, move it (see "Moving safely"), log it in `moves.md`, and write the READMEs from `~/code/how-i-ai/templates/`. Fill the header from the contents, file dates and git history; ask about anything you can't work out (status, kind, whether results are backed up, the data's permissions preset). Leave out optional lines you can't fill. Make `data/` folders read-only.
 3. Run `check-layout.sh --serious` and fix everything it reports; then look at the minor findings for this batch.
 4. Update `progress.md`.
 

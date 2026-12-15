@@ -47,7 +47,7 @@ On top of that, optional and independent of the above:
 
 | Layer | For | What |
 |---|---|---|
-| **Generic** | anyone | `RULES.md`, `docs/` 01–03 and 06–11, `templates/`, `layout/` (check and `example.conf`), `settings/`, `guards/`, `branches/`, `remote/` |
+| **Generic** | anyone | `RULES.md`, `docs/` 01–03 and 06–12, `templates/`, `layout/` (check and `example.conf`), `settings/`, `guards/`, `branches/`, `remote/` |
 | **UQ and lab** | people at UQ, and my research group | `bunya/` (guide, login helper, `jsub`), `docs/04-bunya.md`, `docs/05-rdm.md`, `layout/bunya.conf`, the `bunya-login` and `submit-job` skills, the lab's shared project space |
 | **Personal** | each person, in their own private repo | `MY-COMPUTERS.md`, `machines/<machine>.md`, `layout/<hostname>.conf`, their `BUNYA.md` (account, project space, RDM collections). Made from `templates/` during setup; never in this repo |
 
@@ -80,6 +80,7 @@ On top of that, optional and independent of the above:
 9. [Memory](docs/09-memory.md): what Claude remembers between sessions, and keeping it small
 10. [Running big pieces of work](docs/10-orchestration.md): a lead chat, workers and agents, with the job's state in its own work folder
 11. [Optional extras](docs/11-extras.md): web previews and a page for passing secrets in, over Tailscale
+12. [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and four presets
 
 ## This is my setup
 

@@ -8,11 +8,11 @@ description: Given a file or folder (a download, a dataset, a PDF, an old analys
 # Where does this go?
 
 0. **If the person wants work done on it**, start the work with the `new-work` skill and bring the file in (copy it to the work folder's `inputs/`, or to a new `data/` folder if it is data); never write beside it. Offer to move the original into the layout too; it stays where it is until they say.
-1. **Work out what it is.** Look at the name, type, contents (headers only for data; never print identifiers: RULES.md, "Data permissions"), any README nearby, and where it came from. If it's unclear, ask one short question.
+1. **Work out what it is.** Look at the name, type, contents (headers only for data; never print personal information: RULES.md, "Data permissions"), any README nearby, and where it came from. If it's unclear, ask one short question.
 2. **Find its place** from the person's file (roots, documents folders) and `RULES.md`:
    - code → a repo in `~/code`;
    - an analysis or its outputs → `~/projects/<project>/work/YYYY-MM-DD-slug/` (the date it started);
-   - a copy of data → `~/projects/<project>/data/YYYY-MM-DD-slug/` (the date it was copied), read-only, with a README;
+   - a copy of data → `~/projects/<project>/data/YYYY-MM-DD-slug/` (the date it was copied), read-only, with a README; new data also needs its permissions preset: ask the person (`~/code/how-i-ai/templates/data-permissions.md`) and write it in the README's `permissions:` line;
    - a paper, grant, talk or PDF → its documented OneDrive folder;
    - a note or a task → the notes vault, following its `Conventions.md`;
    - temporary → the session scratchpad, or the `tmp/` of the work folder it serves; a cache → `~/.cache`; delete it if it is clearly rebuildable;

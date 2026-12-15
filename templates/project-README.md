@@ -1,7 +1,7 @@
 ---
 purpose: <what the project is>
 status: <active | waiting | parked | done | abandoned>
-permissions: <where this project's data differs from the default permissions (how-i-ai RULES.md, "Data permissions"): defaults | everything publishable (open data) | <what differs> | to confirm (<what is waiting>)>
+permissions: <preset: open access | derived only | ethics-approved patient data | consortium data | ask (undecided); then any answers that differ, and Q13 and Q15 when known, separated by ";" (how-i-ai docs/12-data-permissions.md)>
 owner: <optional: who>
 repos: <optional: the repos in ~/code this project uses, comma-separated, e.g. repo-a, repo-b>
 updated: <optional: YYYY-MM-DD>
