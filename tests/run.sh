@@ -31,7 +31,7 @@ cat > "$root/secret/README.md" <<'X'
 ---
 purpose: private test project
 status: active
-permissions: consortium data; Q2 yes
+permissions: group only; Q5 yes
 ---
 X
 
@@ -92,7 +92,7 @@ X
 # Work folder with no README: serious (no-readme).
 mkdir "$root/open/work/2026-01-05-bare"
 
-# Project with consortium data and no owner-only folder above its data: serious (private-open).
+# Project with group-only data and no owner-only folder above its data: serious (private-open).
 # Its work folder is closed, but that no longer counts: the project's top folder is checked.
 mkdir "$root/secret/work/2026-01-01-private"
 cat > "$root/secret/work/2026-01-01-private/README.md" <<'X'
@@ -153,12 +153,13 @@ mkdir -p "$h2/oldenv" "$s2/old/stuff" "$s2/cache" "$r2/p/notes" "$r2/p/work/2026
 printf -- '---\npurpose: p\nstatus: active\npermissions: open access\nrepos: repo-a, repo-b\n---\n' > "$r2/p/README.md"
 printf -- '---\npurpose: q\nstatus: active\npermissions: open access\n---\n' > "$r2/q/README.md"
 printf -- '---\npurpose: n\nstatus: active\n---\n' > "$r2/n/README.md"
-# Presets: one with notes after it, one undecided, one derived only, and an old ladder value.
-mkdir -p "$r2/o" "$r2/k" "$r2/d" "$r2/u"
+# Presets: one with notes after it, one undecided, one derived only, one private, and a removed preset.
+mkdir -p "$r2/o" "$r2/k" "$r2/d" "$r2/v" "$r2/u"
 printf -- '---\npurpose: o\nstatus: active\npermissions: Open access; Q15 cite the paper\n---\n' > "$r2/o/README.md"
 printf -- '---\npurpose: k\nstatus: active\npermissions: ask (agreement being checked)\n---\n' > "$r2/k/README.md"
 printf -- '---\npurpose: d\nstatus: active\npermissions: derived only; Q13 defaced\n---\n' > "$r2/d/README.md"
-printf -- '---\npurpose: u\nstatus: active\npermissions: everything publishable\n---\n' > "$r2/u/README.md"
+printf -- '---\npurpose: v\nstatus: active\npermissions: private (mail and audits)\n---\n' > "$r2/v/README.md"
+printf -- '---\npurpose: u\nstatus: active\npermissions: consortium data; Q2 yes\n---\n' > "$r2/u/README.md"
 printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\nbackup: pending: RDM\n---\n' > "$r2/p/work/2026-01-01-pend/README.md"
 printf '| name | unit |\n' > "$r2/p/previews/README.md"
 touch "$r2/stray.txt" "$r2/README.md" "$r2/p/previews/loose.html"
@@ -176,7 +177,7 @@ HOME_ROOT="$h2"
 HOME_ALLOWED="code"
 X
 out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
-expect "roots + loose items serious count" 12 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
+expect "roots + loose items serious count" 13 "$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check" --count)"
 grep -q "^minor	backup-pending	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "a pending backup is minor" || bad "a pending backup is minor"
 grep -q "no-backup	.*2026-01-01-pend" <<<"$out2" && bad "a pending backup is not no-backup" || ok "a pending backup is not no-backup"
 grep -q "/inputs/working" <<<"$out2" && bad "a working link in a work folder passes" || ok "a working link in a work folder passes"
@@ -193,8 +194,9 @@ grep -q "private-open	$r2/[pq]	" <<<"$out2" && bad "open access needs no closed 
 grep -q "private-open	$r2/o	" <<<"$out2" && bad "open access with notes needs no closed folder" || ok "open access with notes needs no closed folder"
 grep -q "^serious	private-open	$r2/k	" <<<"$out2" && ok "ask keeps data closed" || bad "ask keeps data closed"
 grep -q "^serious	private-open	$r2/d	" <<<"$out2" && ok "derived only keeps data closed" || bad "derived only keeps data closed"
-grep -q "unknown-permissions	$r2/[okdpqn]/" <<<"$out2" && bad "presets are recognised" || ok "presets are recognised"
-grep -q "^minor	unknown-permissions	$r2/u/README.md	" <<<"$out2" && ok "an old ladder value is unknown-permissions" || bad "an old ladder value is unknown-permissions"
+grep -q "^serious	private-open	$r2/v	" <<<"$out2" && ok "private keeps data closed" || bad "private keeps data closed"
+grep -q "unknown-permissions	$r2/[okdvpqn]/" <<<"$out2" && bad "presets are recognised" || ok "presets are recognised"
+grep -q "^minor	unknown-permissions	$r2/u/README.md	" <<<"$out2" && ok "a removed preset is unknown-permissions" || bad "a removed preset is unknown-permissions"
 grep -q "^serious	private-open	$r2/u	" <<<"$out2" && ok "an unknown permissions line counts as ask" || bad "an unknown permissions line counts as ask"
 grep -q "^serious	loose-top	$s2/old	" <<<"$out2" && ok "TOP_CHECKS: a stray folder is loose" || bad "TOP_CHECKS: a stray folder is loose"
 grep -q "loose-top	$s2/\(cache\|projects\)	" <<<"$out2" && bad "TOP_CHECKS: allowed items pass" || ok "TOP_CHECKS: allowed items pass"

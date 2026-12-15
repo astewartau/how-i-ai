@@ -1,13 +1,15 @@
 # Data permissions
 
-What may happen to each dataset: who may see it, where it may be stored, who it may be shared with, and what may be published. The short rule is in [`RULES.md`](../RULES.md), "Data permissions"; this page holds the questions and the presets.
+What may happen to each dataset: whether Claude may see its personal information and view its images, who it may be shared with, whether it may go in private online spaces, and what may be published. The short rule is in [`RULES.md`](../RULES.md), "Data permissions"; this page holds the questions and the presets.
 
 ## General rules
 
-- Uploading data to any online service other than Claude counts as publishing it: a public or private Git host, a data repository, a model hub, a web tool. Storage the dataset's Q3 answer allows (the work machines, including their synced work folders, the cluster and RDM) is not publishing.
+- **Storage.** Any dataset may be kept on any of the person's work machines (including their synced work folders), the cluster and its research storage, and moved between them over their private network. That is neither sharing nor publishing. The person's own file names any machine work data must never reach. Data whose preset isn't `open access` lives only inside a folder only its owner can open, or in storage whose access list is approved for it (see "In a README").
+- **Viewing and analysing.** Q2 is about Claude viewing the images: opening or rendering them to look at. Analysing them by script (quantitative QC, measurements, statistics) is always allowed for data Claude may work with, and its results may be shown in the chat when they hold nothing personal.
+- **Private online spaces** (Q5): a private repository, a private OSF project or a private Hugging Face dataset that only the person and the people Q3 and Q4 allow can open. Uploading to any other online service counts as publishing, and so does making a private space public.
 - Nothing personal is published or shown in the chat unless the dataset's answers allow it.
-- New data whose permissions aren't written down: Claude asks the person which preset applies, and any `ask` answers, before working with it beyond scripts that strip personal information. Until then the strictest answers hold: Claude sees no personal information, and nothing is shared or published.
-- Volumes never go in git. A few example images per paper may go in a repo.
+- Volumes never go in git. A few example images per paper may go in a repo when Q10 allows it.
+- New data whose permissions aren't written down: Claude asks the person which preset applies, and any `ask` answers, before working with it beyond scripts that strip personal information. Until then the strictest answers hold: Claude sees no personal information and views no images, and nothing is shared or published.
 
 **Personal information** is anything that could tell someone who a person is: names, initials, dates of birth, exact scan dates, addresses, hospital or Medicare numbers, the IDs a hospital or biobank uses, and faces (a 3D head volume can be rendered to a face). Codes the study assigns (`S017`) are not personal information; the key linking them to people is.
 
@@ -18,10 +20,10 @@ Answers are `yes`, `no` or `ask`. `ask` means the person answers it for each dat
 | | Question |
 |---|---|
 | Q1 | May Claude see personal information? |
-| Q2 | May Claude see the images and volumes? |
-| Q3 | Where may it be stored: any work machine, or only the cluster and RDM? |
-| Q4 | May it be shared with others in the group? |
-| Q5 | May it be shared with collaborators outside the group? |
+| Q2 | May Claude view the images (open or render them to look at)? |
+| Q3 | May it be shared with others in the group? |
+| Q4 | May it be shared with collaborators outside the group? |
+| Q5 | May it go in private online spaces (private repositories, private OSF projects or Hugging Face datasets)? |
 | Q6 | May the raw data be published? |
 | Q7 | May derived volumes or maps be published? |
 | Q8 | May derived quantitative data be published (statistics, per subject or per group)? |
@@ -30,33 +32,34 @@ Answers are `yes`, `no` or `ask`. `ask` means the person answers it for each dat
 | Q11 | May personal information be published? |
 | Q12 | Must it be anonymised before it is shared outside the group or published? |
 | Q13 | What does anonymisation mean for this dataset (defacing, stripping headers, dates to ages, IDs to study codes)? Per dataset; no preset. |
-| Q14 | Who must agree before anything is published: no one, the person, or the provider or consortium? |
+| Q14 | Who must agree before anything is published: no one, the person, or the provider? |
 | Q15 | Any required acknowledgement or deletion date? Per dataset; no preset. |
 
 ## Presets
 
-Most datasets match one of four presets. `–` means the dataset holds no personal information.
+Most datasets match one of five presets. `–` means the question doesn't apply: the dataset holds no personal information, or nothing from it is published.
 
-| | Open access | Derived only | Ethics-approved patient data | Consortium data |
-|---|---|---|---|---|
-| Q1 see personal information | – | – | no | no |
-| Q2 see images and volumes | yes | yes | ask | ask |
-| Q3 storage | any | any | ask | ask |
-| Q4 share in the group | yes | yes | ask | ask |
-| Q5 share outside the group | yes | no | no | no |
-| Q6 publish raw data | yes | no | no | no |
-| Q7 publish derived volumes | yes | yes | yes | no |
-| Q8 publish derived numbers | yes | yes | yes | ask |
-| Q9 publish trained models | yes | yes | ask | ask |
-| Q10 example images in papers | yes | yes | yes | ask |
-| Q11 publish personal information | – | – | no | no |
-| Q12 anonymise first | no | no | yes | yes |
-| Q14 who agrees | no one | no one | the person | the consortium |
+| | Open access | Derived only | Group only | Ethics-approved patient data | Private |
+|---|---|---|---|---|---|
+| Q1 see personal information | – | – | no | no | yes |
+| Q2 view images | yes | yes | yes | yes | yes |
+| Q3 share in the group | yes | yes | yes | yes | no |
+| Q4 share outside the group | yes | yes | no | no | no |
+| Q5 private online spaces | yes | yes | no | no | no |
+| Q6 publish raw data | yes | no | no | no | no |
+| Q7 publish derived volumes | yes | yes | no | no | no |
+| Q8 publish derived numbers | yes | yes | no | yes | no |
+| Q9 publish trained models | yes | yes | no | ask | no |
+| Q10 example images in papers | yes | yes | no | yes | no |
+| Q11 publish personal information | – | – | no | no | no |
+| Q12 anonymise first | no | no | yes | yes | – |
+| Q14 who agrees | no one | no one | the provider | the person | – |
 
 - **Open access**: public data (OpenNeuro, data published with a paper under an open licence), and synthetic or simulated data.
-- **Derived only**: data shared under a use agreement that only stops the raw data being redistributed, such as a challenge dataset: anything derived may be published, and the data is otherwise managed like open data.
-- **Ethics-approved patient data**: data collected under an ethics approval or released by a biobank. The approval and the access terms set what the `ask` answers are.
-- **Consortium data**: data shared within a multi-site consortium. Its agreement decides what may be published, and the consortium approves it first.
+- **Derived only**: the raw data may not be published, and everything else is free: a challenge dataset whose agreement stops redistribution of the files, or a study whose raw data waits for its paper. It may be shared with anyone and kept in private online spaces; anything derived may be published.
+- **Group only**: data a provider or collaborator shared for the group's work, such as patient sets for method development or a site's test scans. Claude may view and analyse it, and the group may share it; nothing goes outside the group, into private online spaces or into a publication without that provider's permission for that dataset.
+- **Ethics-approved patient data**: data collected under an ethics approval or released by a biobank. Per-subject results with study codes and a few example images may be published with the paper. The approval and the access terms set the rest; a biobank whose terms ask that images not be viewed is `Q2 no`.
+- **Private**: the person's own records that hold no research data (mail, notes backups, audits). Claude may see them and keep them on work machines; nothing is shared or published.
 
 ## In a README
 
@@ -64,8 +67,9 @@ Each project README has one line: the preset, then any answers that differ, then
 
 ```
 permissions: open access
-permissions: ethics-approved patient data; Q8 per-subject values with study codes (ethics approval); Q13 IDs to study codes
-permissions: consortium data; Q2 yes; Q13 defaced, headers stripped; Q15 acknowledge the consortium
+permissions: derived only; Q1 no, Q12 yes, Q14 the person; Q13 IDs to study codes
+permissions: group only; Q15 acknowledge the provider
+permissions: ethics-approved patient data; Q2 no, Q8 group statistics only; Q13 IDs to study codes
 permissions: ask (data agreement being checked)
 ```
 

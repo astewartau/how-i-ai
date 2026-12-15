@@ -25,7 +25,7 @@ Standing rules:
 - Don't touch other people's or sessions' folders, branches or running jobs.
 - Never run bunya-connect or kill ssh processes: that drops everyone's cluster connection.
 - Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.
-- Data permissions (RULES.md, "Data permissions", and the project README's `permissions:` line: <the preset and answers that matter here>): no personal information in the chat unless Q1 allows it (strip or map it first); look at images and volumes only if Q2 allows; uploading to any online service but Claude is publishing; no volumes in git; an `ask` answer counts as no.
+- Data permissions (RULES.md, "Data permissions", and the project README's `permissions:` line: <the preset and answers that matter here>): no personal information in the chat unless Q1 allows it (strip or map it first); view images (open or render them to look at) only if Q2 allows, while analysing them by script is fine; private online spaces only if Q5 allows, and uploading to any other online service is publishing; no volumes in git; an `ask` answer counts as no.
 - Stop the servers, browsers and background jobs you start.
 - On a new code branch, start with the goal commit (`branch-start`, or `git commit --allow-empty -m "Goal: ..."`); when you stop, add one `Status: ...` empty commit. On an existing branch, read those first (`git log --format=%B <default>..<branch>`).
 - Move nothing without fixing every reference in the same step; never leave a link at the old path. Every `rm` names literal paths.
