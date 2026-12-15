@@ -8,7 +8,7 @@ CLAUDE_CODE_SESSION_ID). The chat's title is not visible from the shell: a
 session that has a tool describing itself (get_session in a remote session)
 adds the title in quotes after the account.
 
-Account names come from CLAUDE_ACCOUNTS in ~/.config/work-layout/<host>.conf,
+Account names come from CLAUDE_ACCOUNTS in the layout config (layout/layout-conf),
 e.g. CLAUDE_ACCOUNTS="$HOME/.claude=work $HOME/.claude-personal=personal";
 otherwise the config folder's name is used.
 
@@ -18,27 +18,20 @@ otherwise the config folder's name is used.
 import datetime
 import json
 import os
-import re
-import socket
+import subprocess
 import sys
 from pathlib import Path
 
 
 def account_labels():
-    """Map config dir -> label from CLAUDE_ACCOUNTS in the layout config."""
-    conf_dir = Path(os.environ.get('CHECK_LAYOUT_CONF_DIR', Path.home() / '.config/work-layout'))
+    """Map config dir -> label from CLAUDE_ACCOUNTS in the layout config (layout/layout-conf)."""
+    tool = Path(os.path.realpath(__file__)).parent.parent / 'layout' / 'layout-conf'
+    r = subprocess.run([str(tool), 'CLAUDE_ACCOUNTS'], capture_output=True, text=True)
     labels = {}
-    for name in (socket.gethostname().split('.')[0], 'default'):
-        f = conf_dir / f'{name}.conf'
-        if not f.is_file():
-            continue
-        m = re.search(r'^CLAUDE_ACCOUNTS="([^"]*)"', f.read_text(), re.M)
-        if m:
-            for pair in m.group(1).split():
-                path, _, label = pair.partition('=')
-                path = os.path.expandvars(os.path.expanduser(path))
-                labels[os.path.realpath(path)] = label
-        break
+    for line in r.stdout.splitlines() if r.returncode == 0 else []:
+        for pair in line.partition('\t')[2].split():
+            path, _, label = pair.partition('=')
+            labels[os.path.realpath(os.path.expanduser(path))] = label
     return labels
 
 

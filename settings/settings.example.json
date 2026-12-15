@@ -4,9 +4,7 @@
       "Bash(*<hostname or IP of a machine work must never reach>*)",
       "Bash(*ssh *<that machine's ssh alias>*)",
       "Bash(*rsync *<that machine's ssh alias>*)",
-      "Read(~/.secrets.env)",
-      "Edit(~/.config/work-layout/**)",
-      "Write(~/.config/work-layout/**)"
+      "Read(~/.secrets.env)"
     ]
   },
   "hooks": {

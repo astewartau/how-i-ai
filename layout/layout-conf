@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# layout-conf: find this machine's layout config and print settings from it, so every
+# script reads the same file (docs/03-folder-layout.md, "Checking it"). The config is the
+# first of: $CHECK_LAYOUT_CONF; in $CHECK_LAYOUT_CONF_DIR (default ~/.config/work-layout)
+# <short host name>.conf, <Slurm cluster name>.conf, default.conf.
+#   layout-conf          # the config's path; exit 1 if there is none
+#   layout-conf VAR...   # VAR<TAB>value for each VAR, one line per element of an array
+if [ -n "${CHECK_LAYOUT_CONF:-}" ]; then
+    [ -e "$CHECK_LAYOUT_CONF" ] && conf=$CHECK_LAYOUT_CONF
+else
+    dir=${CHECK_LAYOUT_CONF_DIR:-$HOME/.config/work-layout}
+    host=$(hostname -s 2>/dev/null || uname -n); host=${host%%.*}
+    for name in "$host" "${SLURM_CLUSTER_NAME:-}" default; do
+        [ -n "$name" ] && [ -f "$dir/$name.conf" ] && { conf=$dir/$name.conf; break; }
+    done
+fi
+[ -n "${conf:-}" ] || exit 1
+[ $# -eq 0 ] && { echo "$conf"; exit 0; }
+# shellcheck source=/dev/null
+. "$conf" >/dev/null 2>&1
+for var in "$@"; do
+    [[ $var =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "layout-conf: bad name: $var" >&2; exit 2; }
+    eval 'for x in "${'"$var"'[@]}"; do printf "%s\t%s\n" "$var" "$x"; done'
+done

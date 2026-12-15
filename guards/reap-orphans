@@ -2,16 +2,18 @@
 """reap-orphans: end leftover processes that Claude sessions started and abandoned.
 
 A process counts as an orphan when its parent has died (it was re-parented to PID 1 or to
-`systemd --user`) and it lives in a Claude cgroup: an ssh login scope or a Remote Control
-service. Processes owned by other units (preview servers, insync, vm-browser) are left alone.
+`systemd --user`) and it lives in a Claude cgroup: an ssh login scope, or a user service that
+runs Claude (by default the Remote Control units from remote/, claude-remote*.service; set
+REAP_ORPHANS_UNITS to a regex of unit names to change it). Processes owned by other units (a
+preview server, a sync client) are left alone.
 
 It is killed only when it is also older than --min-age hours and has used no CPU across
 --idle-runs consecutive runs (the timer runs hourly, so 2 runs = idle for 2 hours).
 When less than 20% of memory is available, that drops to 1 hour old and 1 idle run.
 SIGTERM to the process and its descendants, then SIGKILL after 10 s.
 
-    reap-orphans            # list orphans and what would be killed (no changes)
-    reap-orphans --kill     # what the hourly timer runs
+    reap-orphans            # list orphans and what would be killed (no changes, no state saved)
+    reap-orphans --kill     # what the hourly timer runs; only these runs count towards --idle-runs
 Keep a process: add a regex matching its command line to ~/.config/reap-orphans/keep.
 """
 import argparse, json, os, re, signal, sys, time
@@ -22,11 +24,12 @@ KEEP_FILE = Path.home() / ".config/reap-orphans/keep"
 # Never touched, whatever their cgroup: ssh masters and agents, tmux/screen servers,
 # the Claude Remote Control and desktop-app daemons, shells' session leaders.
 ALWAYS_KEEP = [
-    r"^ssh: .*\[mux\]", r"^/usr/bin/ssh-agent", r"^ssh-agent", r"^tmux", r"^screen",
+    r"^ssh: .*\[mux\]", r"^(/usr/bin/)?ssh (.* )?-[A-Za-z]*M", r"^/usr/bin/ssh-agent", r"^ssh-agent", r"^tmux", r"^screen",
     r"/\.claude/remote/srv/", r"/claude remote-control", r"^\(sd-pam\)",
     r"systemd --user", r"^/usr/bin/dbus-daemon",
 ]
-CLAUDE_CGROUP = re.compile(r"/(session-\d+\.scope|claude-remote[\w-]*\.service)$")
+UNITS = os.environ.get("REAP_ORPHANS_UNITS", r"claude-remote[\w-]*")
+CLAUDE_CGROUP = re.compile(rf"/(session-\d+\.scope|(?:{UNITS})\.service)$")
 TICK = os.sysconf("SC_CLK_TCK")
 
 
@@ -96,10 +99,12 @@ def main():
         if eligible:
             victims.append((p["pid"], tree(p["pid"]), rss_mb))
 
+    print("\n".join(report) if report else "no orphaned processes")
+    if not args.kill:
+        return  # a report (vm-health runs one at every session start) must not count as an idle run
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(new))
-    print("\n".join(report) if report else "no orphaned processes")
-    if not args.kill or not victims:
+    if not victims:
         return
     for _, pids, _ in victims:
         for q in pids:

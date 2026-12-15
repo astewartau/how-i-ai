@@ -8,7 +8,7 @@ set -uo pipefail
 
 DISK_WARN=${DISK_WARN:-85} DISK_STOP=${DISK_STOP:-90} MEM_WARN=${MEM_WARN:-30} MEM_STOP=${MEM_STOP:-15}
 here=$(dirname "$(readlink -f "$0")")
-WORKTREES=${WORKTREES:-$HOME/code/.worktrees}
+WORKTREES_DIR=${WORKTREES_DIR:-$("$here"/../layout/layout-conf WORKTREES_DIR 2>/dev/null | cut -f2)}
 
 disk=$(df --output=pcent / | tail -1 | tr -dc 0-9)
 read -r mem_total mem_avail swap_total swap_free < <(awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} /^SwapTotal/{st=$2} /^SwapFree/{sf=$2} END{print t, a, st, sf}' /proc/meminfo)
@@ -53,12 +53,8 @@ else
   echo "Layout check: did not finish (exit ${layout_rc})."
 fi
 
-if [[ ${1:-} == --hook ]]; then
-  for p in "${problems[@]}"; do echo "- $p"; done
-  exit 0
-fi
-
 for p in "${problems[@]}"; do echo "- $p"; done
+[[ ${1:-} == --hook ]] && exit 0
 echo
 echo "Biggest memory users (MB, by command):"
 ps -u "$USER" -o rss=,comm= | awk '{a[$2]+=$1; n[$2]++} END {for (k in a) printf "%8.0f %4d %s\n", a[k]/1024, n[k], k}' | sort -rn | head -8
@@ -69,5 +65,7 @@ echo
 echo "Biggest folders under ~ (GB):"
 timeout 120 du -xd2 --block-size=1G ~ 2>/dev/null | sort -rn | awk '$1 >= 2' | head -15
 echo
-echo "Worktrees in $WORKTREES: $(find "$WORKTREES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)"
-docker system df 2>/dev/null | sed 's/^/docker: /'
+[[ -n $WORKTREES_DIR ]] && echo "Worktrees in $WORKTREES_DIR: $(find "$WORKTREES_DIR" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)"
+for c in podman docker; do
+  if command -v "$c" >/dev/null; then "$c" system df 2>/dev/null | sed "s/^/$c: /"; fi
+done

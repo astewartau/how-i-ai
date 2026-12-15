@@ -1,9 +1,9 @@
 [Unit]
-Description=Hourly vm-cleanup check (acts at 85% disk, routine pass once a day)
+Description=Daily vm-cleanup (routine pass; more when the disk is at 85% or over)
 
 [Timer]
 OnBootSec=20min
-OnUnitActiveSec=1h
+OnUnitActiveSec=1d
 Persistent=true
 
 [Install]
