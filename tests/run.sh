@@ -245,10 +245,14 @@ echo hi
 X
 }
 good > "$wf/job.slurm"
-export JSUB_ROOTS=$jroot JSUB_SBATCH="echo Submitted batch job 4242"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\necho Submitted batch job 4242\n' "$tmp/sbatch-args" > "$tmp/sbatch"; chmod +x "$tmp/sbatch"
+export JSUB_ROOTS=$jroot JSUB_SBATCH=$tmp/sbatch
 "$jsub" --check "$wf/job.slurm" >/dev/null 2>&1 && ok "jsub accepts a good job" || bad "jsub accepts a good job"
-"$jsub" "$wf/job.slurm" >/dev/null 2>&1
+(cd "$tmp" && "$jsub" "$wf/job.slurm" >/dev/null 2>&1)
 grep -q "	4242	" "$wf/logs/jobs.tsv" 2>/dev/null && [ -f "$wf/logs/4242.sbatch" ] && ok "jsub records the job" || bad "jsub records the job"
+grep -qx -- "--chdir=$wf" "$tmp/sbatch-args" && ok "jsub runs the job in its work folder" || bad "jsub runs the job in its work folder"
+"$jsub" --chdir="$jroot" "$wf/job.slurm" >/dev/null 2>&1
+[ "$(grep -c -- --chdir "$tmp/sbatch-args")" = 1 ] && grep -qx -- "--chdir=$jroot" "$tmp/sbatch-args" && ok "jsub keeps the job's own --chdir" || bad "jsub keeps the job's own --chdir"
 refuse() { # name script-transform
     good | sed "$2" > "$wf/bad.slurm"
     if "$jsub" --check "$wf/bad.slurm" >/dev/null 2>&1; then bad "jsub refuses $1"; else ok "jsub refuses $1"; fi
@@ -267,7 +271,8 @@ good > "$jroot/loose.slurm"
 "$jsub" --check "$jroot/loose.slurm" >/dev/null 2>&1 && bad "jsub refuses a script outside a work folder" || ok "jsub refuses a script outside a work folder"
 "$jsub" --check --wrap="echo hi" >/dev/null 2>&1 && bad "jsub refuses --wrap" || ok "jsub refuses --wrap"
 mv "$wf/README.md" "$wf/R"; "$jsub" --check "$wf/job.slurm" >/dev/null 2>&1 && bad "jsub needs a README" || ok "jsub needs a README"; mv "$wf/R" "$wf/README.md"
-(cd "$wf" && "$jsub" --check --output=logs/x-%j.out job.slurm >/dev/null 2>&1) && ok "jsub accepts a relative logs/ path from the work folder" || bad "jsub accepts a relative logs/ path from the work folder"
+(cd "$tmp" && "$jsub" --check --output=logs/x-%j.out "$wf/job.slurm" >/dev/null 2>&1) && ok "jsub counts a relative logs/ path from the work folder" || bad "jsub counts a relative logs/ path from the work folder"
+(cd "$wf" && "$jsub" --check --chdir="$jroot" --output=logs/x-%j.out job.slurm >/dev/null 2>&1) && bad "jsub counts a relative log path from the job's --chdir" || ok "jsub counts a relative log path from the job's --chdir"
 
 # require-jsub hook: reads only the command sent to the cluster over ssh.
 hook=$repo/bunya/require-jsub

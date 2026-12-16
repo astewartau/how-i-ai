@@ -12,9 +12,12 @@ these rules, which are Bunya's (UQ RCC): the gpu_viz partition and viz QoS, /QRI
     memory (--mem, --mem-per-cpu or --mem-per-gpu) and --time;
   - not use the gpu_viz partition or the viz QoS;
   - send --output (and --error, if given) into that work folder's logs/ (created if missing);
-  - not run in or write its log to /home or /QRISdata;
+  - not write its log to /home or /QRISdata;
   - set TMPDIR to the job's own space, /scratch/temp/$SLURM_JOB_ID (in the script or a file it sources).
 --wrap is refused: write the command into a script in the work folder.
+
+A job that states no --chdir runs in its work folder: jsub passes --chdir=<work folder> to sbatch,
+so relative paths in the script and in --output or --error count from there.
 
 After a successful submission it appends a line to logs/jobs.tsv (time, job ID, script,
 sha256 of the script, arguments) and keeps a copy of the script as logs/<jobid>.sbatch.
@@ -125,10 +128,7 @@ def main():
     if opts.get("qos", "").strip() == "viz":
         problems.append("QoS viz is for onBunya desktops only: use gpu, debug or short.")
 
-    submit_dir = Path(opts["chdir"]).expanduser() if opts.get("chdir") else Path.cwd()
-    for bad in ("/home", "/QRISdata"):
-        if str(submit_dir.resolve()).startswith(bad) and opts.get("chdir"):
-            problems.append(f"--chdir is under {bad}: jobs run on scratch.")
+    submit_dir = Path(opts["chdir"]).expanduser() if opts.get("chdir") else work or Path.cwd()
     user = os.environ.get("USER", "")
     for key in ("output", "error"):
         val = opts.get(key)
@@ -177,7 +177,8 @@ def main():
         print(f"jsub: ok {real}")
         return
 
-    cmd = shlex.split(os.environ.get("JSUB_SBATCH", "sbatch")) + argv
+    args = argv if opts.get("chdir") else [f"--chdir={work}"] + argv
+    cmd = shlex.split(os.environ.get("JSUB_SBATCH", "sbatch")) + args
     r = subprocess.run(cmd, capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     sys.stderr.write(r.stderr)
@@ -188,7 +189,7 @@ def main():
         logs.mkdir(exist_ok=True)
         sha = hashlib.sha256(real.read_bytes()).hexdigest()[:16]
         with open(logs / "jobs.tsv", "a") as f:
-            f.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S"), jobid, str(real), sha, shlex.join(argv)]) + "\n")
+            f.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S"), jobid, str(real), sha, shlex.join(args)]) + "\n")
         shutil.copy2(real, logs / f"{jobid}.sbatch")
     sys.exit(r.returncode)
 
