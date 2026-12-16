@@ -43,7 +43,7 @@ The slug says what the work is: `2026-11-26-phantom-sweep`, not `pr-123`.
 
 ## READMEs
 
-Every README starts with a short header of `key: value` lines between `---` lines, the same format as the notes vault, followed by free text. The templates are in [`templates/`](../templates/) (read from `~/code/how-i-ai/templates/` once the repo is cloned). A header for a piece of work:
+Every README in the layout starts with a short header of `key: value` lines between `---` lines, the same format as the notes vault, followed by free text. Results READMEs (below) are for people and have no header. The templates are in [`templates/`](../templates/) (read from `~/code/how-i-ai/templates/` once the repo is cloned). A header for a piece of work:
 
 ```
 ---
@@ -82,7 +82,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - The fields, and which are required, are in the template.
 - `claude` names the account and session that last worked in the folder, so you know which chat to open to pick the work up. The template says how to set and refresh it.
 - `kind` is one of two:
-  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM or OneDrive; a private Git repo only if the data's Q5 allows it), and record where in both READMEs.
+  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (`finish-work` says where) and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
 
 Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.

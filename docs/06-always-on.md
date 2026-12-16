@@ -16,7 +16,7 @@ Notes:
 
 ## Guards
 
-Many Remote Control sessions with their agents, dev servers and browsers can use up a machine's memory until it stops responding, even over SSH. So my work VM runs a few small guards, in [`guards/`](../guards/): a memory cap on everything my user runs, earlyoom, a health check at the start of every session (`vm-health --hook`, which also starts the cleanup when a limit is passed), a daily disk cleanup, an hourly reaper of processes left by finished sessions, and a queue for heavy builds. What each does and how to set it up is in [`guards/README.md`](../guards/README.md).
+Many Remote Control sessions with their agents, dev servers and browsers can use up a machine's memory until it stops responding, even over SSH. So my work VM runs a few small guards: [`guards/README.md`](../guards/README.md) says what each does and how to set it up.
 
 I also ask Claude to stop the dev servers and browsers it starts once it is done with them.
 

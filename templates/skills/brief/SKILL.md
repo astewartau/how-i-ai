@@ -21,7 +21,7 @@ Standing rules:
 - Leave every README's `claude:` line as it is.
 - Write only in the work folder above (temporary files in its `tmp/`), the repo you are changing, or your session scratchpad. Never in the current folder unless it is one of those, never in home, Downloads or /tmp outside the scratchpad, and never beside an input that lives elsewhere: bring outside inputs in first (new-work skill, step 5). If the write guard asks or refuses, put the file where its message says. When the work ends, follow the finish-work skill; never set `status: done` without it.
 - Push early and often; never leave work only on this machine.
-- Run heavy builds through `~/code/how-i-ai/guards/buildq` if this machine has it.
+- Run heavy builds through buildq if this machine has it (RULES.md, "Resources").
 - Don't touch other people's or sessions' folders, branches or running jobs.
 - Never run bunya-connect or kill ssh processes: that drops everyone's cluster connection.
 - Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.
