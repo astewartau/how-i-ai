@@ -2,7 +2,7 @@
 
 *Layer: UQ and lab.* The general rules every session follows are in `RULES.md`; this guide adds what is specific to Bunya and RDM, and is read before any Bunya work.
 
-The guide for UQ's Bunya cluster and RDM storage. "The person" is whoever uses it: the one who approves logins and makes the decisions. Use it from your clone of this repo. Keep your own details (username, Slurm account, project space, RDM collections, project names, the machine Claude runs on) in a short private file (`BUNYA.md` in your private repo), and add one line to your `MY-COMPUTERS.md`: "For Bunya, read `~/code/how-i-ai/bunya/BUNYA.md` first, then `~/code/<private-repo>/BUNYA.md`." Where this guide needs one of those details, it says "see your private file".
+The guide for UQ's Bunya cluster and RDM storage. "The person" is whoever uses it: the one who approves logins and makes the decisions. Use it from your clone of this repo. Keep your own details (username, Slurm account, project space, RDM collections, project names, the machine Claude runs on) in a short private file (`BUNYA.md` in your private repo), pointed to from your `MY-COMPUTERS.md` (`SETUP.md`, "Step 7: Bunya"). Where this guide needs one of those details, it says "see your private file".
 
 Bunya is used for heavy compute and research data. It is reached over SSH from the work machine where Claude runs (see your private file).
 
@@ -12,7 +12,7 @@ Bunya's login address is `bunya.rcc.uq.edu.au`. `bunya` is only a short name for
 
 - RCC allows SSH multiplexing. Keep the master on this user account only and close it when done (`ssh -O exit bunya`).
 - Never relay or automate MFA approval: the person approves every login.
-- Only the main session may run `bunya-connect`. Agents must not start it, run `bunya-connect ok`, or `pkill` ssh processes, because that kills everyone's connection. Put this in every brief for an agent that uses Bunya.
+- Only the main session may run `bunya-connect`. Agents must not start it, run `bunya-connect ok`, or `pkill` ssh processes, because that kills everyone's connection.
 
 ## Rules from RCC
 
@@ -25,7 +25,7 @@ Source: RCC's documentation, https://docs.hpc.rcc.uq.edu.au/. Last checked 2026-
 
 ## Jobs
 
-- **Submit every job with `~/bin/jsub <script>`** (from this repo's `bunya/jsub`; copy it to `~/bin/` on Bunya). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On the work machine a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub, and blocks `srun` or `salloc` on `gpu_viz` or the `viz` QoS. The `submit-job` skill has the steps.
+- **Submit every job with `~/bin/jsub <script>`** (from this repo's `bunya/jsub`; copy it to `~/bin/` on Bunya). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, running the job in its work folder unless the job gives `--chdir`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On the work machine a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub, and blocks `srun` or `salloc` on `gpu_viz` or the `viz` QoS. The `submit-job` skill has the steps.
 - Every job states all its resources: `--account` (see your private file) `--partition --qos --cpus-per-task --mem --time`. Default walltime is 30 min; maximum 14 days on `general`, 7 days on GPU partitions. GPUs default to zero.
 - QoS (checked 2026-11-16): `normal` (CPU only, 1536 CPUs per user), `debug` (1 h, 2 running / 20 submitted), `short` (12 h, 2 running / 20 submitted), `gpu` (1 week, 4 GPUs, at most 4 H100s, 4 running / 100 submitted). Arrays: at most 1000 tasks; throttle with `%n`. A group CPU quota can make big arrays queue. Check current limits in RCC's documentation.
 - Fair share charges what you request, not what you use. Size requests from a test run (`seff <id>`, `jobstats <id>`). Past 15M billing minutes, jobs stop with `AssocGrpBillingMinutes`; check usage with `sshare` (usage has a 28-day half-life).
