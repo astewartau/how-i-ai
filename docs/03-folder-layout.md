@@ -82,7 +82,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - The fields, and which are required, are in the template.
 - `claude` names the account and session that last worked in the folder (`claude-whoami --title "<session title>"`, in `guards/`), so you know which chat to open to pick the work up. Without a title it says `title not recorded (session <8-character id>)`. Each session that works in the folder refreshes it; agents leave it as it is, since it names the session that started them.
 - `kind` is one of two:
-  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive, or a private Git repo if the data's Q5 allows it), and record where in both READMEs.
+  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM or OneDrive unless the data's Q13 limits storage; a private Git repo only if its Q5 allows it), and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
 
 Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.

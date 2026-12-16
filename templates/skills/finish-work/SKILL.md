@@ -10,7 +10,7 @@ Work in the piece's folder, `~/projects/<project>/work/YYYY-MM-DD-slug/` (on Bun
 1. **Code.** Commit and push every change made for this work. Note the repo@commit in the README's `code:`. If a branch or PR is still open, add an empty `Status: <done | next: ... | blocked: ...>` commit to it (`git commit --allow-empty`) and say so in the README text.
 2. **Consequential results** (`kind: consequential`: publishable, or behind a figure):
    - copy them to a new `<project>/data/YYYY-MM-DD-slug/` with a README from `~/code/how-i-ai/templates/data-README.md` (`source:` is this work folder + repo@commit), then `chmod -R a-w` it;
-   - back it up (RDM, packed as the Bunya guide's "Storage" section says; or a OneDrive folder, or a private Git repo if the data's Q5 allows it; a public one is publishing: `docs/12-data-permissions.md`) and verify the copy;
+   - back it up (RDM, packed as the Bunya guide's "Storage" section says; or a OneDrive folder unless the data's Q13 limits storage; a private Git repo only if its Q5 allows it; a public one is publishing: `docs/12-data-permissions.md`) and verify the copy;
    - results or figures copied to a documents folder (OneDrive or similar) for people to open get a `README.md` beside them from `~/code/how-i-ai/templates/results-README.md` (question, answer, how it was made, key numbers, limits, files, where the work and `run.sh` are), so the folder makes sense on its own;
    - write where in `backup:` in both READMEs.
    - If the backup can't be made yet (RDM down, say), leave the copy where it is and write `backup: pending: <destination>, waiting on <what>` in both READMEs. The check lists it as minor (`backup-pending`) until it's done; whoever makes the copy later updates `backup:`.
