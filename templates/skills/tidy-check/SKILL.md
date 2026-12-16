@@ -8,7 +8,8 @@ description: Check the work layout for problems (missing READMEs, data the group
 1. **Serious problems first**: `~/code/how-i-ai/layout/check-layout.sh --serious`. It is read-only. For each one:
    - `no-readme`: write the README from the folder's contents, file dates and git history; ask about what you can't work out.
    - `no-permissions`: a `data/` folder with no `permissions:` line of its own or from its project. Ask the person which preset applies (`~/code/how-i-ai/templates/data-permissions.md`) and write it in the project README, or set `ask` until they answer.
-   - `not-for-group`: a folder in a group root (`GROUP_ROOTS`) whose data the group may not see (Q3 isn't `yes`; the `ask` preset and an unrecognised line count). Propose moving the project to a personal folder (user scratch, home), or ask the person whether to set that project folder owner-only by hand. Change no permissions yourself.
+   - `not-for-group`: a folder in a group root (`GROUP_ROOTS`) whose data the group may not see (Q3 isn't `yes`; the `ask` preset and an unrecognised line count). Propose moving the project to a personal folder (user scratch, home).
+   - `no-root`: a folder named in the layout config (a root, a checked top or a code root) that doesn't exist. Ask the person whether to fix the config (only they edit it) or create the folder.
    - `no-backup`: propose where to back it up; ask before copying anything large. If the backup can't be made now, leave it in place and set `backup: pending: ...` (finish-work, step 2); the check then lists it as minor.
    - `loose-top`, `loose-home`, `loose-code`, `loose-project`: something outside the layout, links included. Work out what it is and propose where it goes (`where-does-this-go` skill), or, if the person keeps it there on purpose, that they add it to `OWNER_KEEPS`. Move nothing without a yes.
    Skip folders an active session or running job is working in (check `owner:`, recent changes and running jobs); list them instead.
@@ -22,5 +23,5 @@ description: Check the work layout for problems (missing READMEs, data the group
    - `backup-pending`: check whether what it waits on is fixed, and say so.
    - Files that only grow (a log or list nothing finishes or rewrites) and memory over its budget (index over 100 lines, files over a screen): propose what to rewrite, fold into a README or delete.
    - Open code branches (`branch-status`): list ones with no goal commit or no change for a month, and ask what to do with each.
-4. **Ask before deleting** anything you didn't create or that isn't clearly temporary or rebuildable: list it, and one OK covers the listed batch. Before deleting or moving anything a running job might use, check the running jobs first.
+4. **Ask before deleting** anything you didn't create or that isn't clearly temporary or rebuildable: list it, and one OK covers the listed batch. Before deleting or moving anything, check what is running (RULES.md, "Moving and deleting").
 5. **Report** the serious and minor counts before and after.
