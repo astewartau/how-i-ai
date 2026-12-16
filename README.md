@@ -81,6 +81,10 @@ On top of that, optional and independent of the above:
 - [Optional extras](docs/11-extras.md): web previews and a page for passing secrets in, over Tailscale
 - [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and five presets
 
+## Updating
+
+Your clone is pulled every hour (the timer from `SETUP.md`, step 4), so your hooks, scripts and skills follow `main` within the hour. `main` only takes changes whose `check` workflow passed. To stay on one version, stop the pull timer, or check out a tag or commit. If a hook misbehaves: each hook lets the command through when it fails itself, and you can remove its entry from `~/.claude/settings.json` and open an issue.
+
 ## This is my setup
 
 It describes how I work. Take what's useful and change the rest. If you find a better way, or something here is wrong, please contribute (see [CONTRIBUTING.md](CONTRIBUTING.md)). If the group finds parts worth standardising, such as the Bunya guide or the README fields, this is a place to agree on them.
