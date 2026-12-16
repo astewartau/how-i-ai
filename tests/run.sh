@@ -294,6 +294,8 @@ expect "hook allows ssh to another host" 0 "$(h "ssh other 'sbatch job.slurm'")"
 expect "hook blocks srun -p gpu_viz" 2 "$(h "ssh bunya 'srun -p gpu_viz --pty bash'")"
 expect "hook blocks salloc --qos=viz" 2 "$(h "ssh bunya salloc --partition=gpu_cuda --qos=viz")"
 expect "hook allows srun on gpu_cuda" 0 "$(h "ssh bunya 'srun --partition=gpu_cuda --qos=gpu hostname'")"
+expect "hook blocks sbatch behind until" 2 "$(h "ssh bunya 'until sbatch job.slurm; do sleep 60; done'")"
+expect "hook blocks sbatch behind while !" 2 "$(h "ssh bunya 'while ! sbatch job.slurm; do sleep 60; done'")"
 
 # guard-writes hook: where Claude may write.
 gw=$repo/settings/guard-writes
@@ -383,6 +385,17 @@ cp ~/Downloads/a.docx $nw/inputs/")"
 expect "gw: no README in the command is refused" deny "$(b "mkdir -p $nw/x && cp a $nw/x/"  "$ok_wf")"
 expect "gw: comment is ignored" allow "$(b "# echo > $tmp/faketmp/x
 ls")"
+expect "gw: an apostrophe in a comment, then a stray write asks" ask "$(b "# the person's notes
+echo hi > ~/loose.txt")"
+expect "gw: an apostrophe in a comment, then /tmp refused" deny "$(b "# the person's notes
+echo hi > $tmp/faketmp/x.txt")"
+expect "gw: a heredoc inside quotes, then a stray write asks" ask "$(b "ssh host 'python3 - <<EOF
+print(1)
+EOF'
+echo hi > ~/loose.txt")"
+expect "gw: mkdir -m value is not a target" allow "$(b "mkdir -m 700 $ok_wf/x")"
+expect "gw: touch -d value is not a target" allow "$(b "touch -d '2 days ago' $ok_wf/f")"
+expect "gw: cp -t names the target" ask "$(b "cp -t ~/Downloads a b")"
 expect "gw: parse failure allows" allow "$(b 'echo "unterminated > ~/x')"
 grep -q "parse-error" "$GUARD_WRITES_LOG" && ok "gw: parse failure logged" || bad "gw: parse failure logged"
 grep -q "	ask	$gh/Downloads/clean.xlsx" "$GUARD_WRITES_LOG" && ok "gw: decisions logged" || bad "gw: decisions logged"
@@ -464,6 +477,14 @@ x
 EOF
 cat ~/$sf")"
 expect "guard-commands lets deletes follow the person's approval" 0 "$(gcr 'rm ~/onedrive/old/a.pdf')"
+expect "guard-commands allows a docs grep naming secrets" 0 "$(gcr "grep -rn \"~/$sf\" ~/code/how-i-ai")"
+expect "guard-commands allows secrets in a comment" 0 "$(gcr "python3 -c \"print(1)\" # see ~/$sf")"
+expect "guard-commands allows wc -l of secrets" 0 "$(gcr "wc -l ~/$sf")"
+expect "guard-commands allows appending to secrets" 0 "$(gcr "cat >> ~/$sf <<'EOF'
+X=1
+EOF")"
+expect "guard-commands refuses /bin/cat of secrets" 2 "$(gcr "/bin/cat ~/$sf")"
+expect "guard-commands refuses a quoted full path" 2 "$(gcr "cat \"\$HOME/$sf\"")"
 
 # vm-cleanup: the guard-writes log keeps its last 30 days.
 printf '2020-01-01T00:00:00\tWrite\task\t/x\tk\n%s\tWrite\tallow\t/y\tk\n' "$(date +%FT%T)" > "$tmp/trim.log"
