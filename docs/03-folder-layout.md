@@ -80,7 +80,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - One piece of work keeps one folder. Coming back to it later, carry on in that folder (and update `updated:`) instead of starting a copy.
 - No old copies (`RULES.md`, "Moving and deleting"); `finish-work` deletes them.
 - The fields, and which are required, are in the template.
-- `claude` names the account and session that last worked in the folder (`claude-whoami --title "<session title>"`, in `guards/`), so you know which chat to open to pick the work up. Without a title it says `title not recorded (session <8-character id>)`. Each session that works in the folder refreshes it; agents leave it as it is, since it names the session that started them.
+- `claude` names the account and session that last worked in the folder, so you know which chat to open to pick the work up. The template says how to set and refresh it.
 - `kind` is one of two:
   - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM or OneDrive; a private Git repo only if the data's Q5 allows it), and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
