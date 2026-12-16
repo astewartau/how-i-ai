@@ -61,29 +61,47 @@ report() { # kind path detail
     count[$1]=$(( ${count[$1]:-0} + 1 ))
 }
 
-# read_readme FILE: fill F (lower-case keys) from the README's front matter (key: value
-# lines between --- lines at the top). A README without front matter is no-fields.
-declare -A F=()
-read_readme() {
-    F=()
-    local k v
-    while IFS=$'\t' read -r k v; do F[$k]=$v; done < <(awk '
-        NR == 1 && /^---[ \t]*$/ { fm = 1; next }
-        !fm { exit }
-        /^---[ \t]*$/ { done = 1; exit }
+# load_front_matter ROOT: read the front matter (key: value lines between --- lines at the
+# top) of every project, work and data README in ROOT with one awk, into FM (README path ->
+# "key<TAB>value" lines, lower-case keys). A README without front matter gets _nofm.
+# read_readme FILE: fill F from FM. Starting a process per folder is what makes a big
+# layout slow, so the loops below start as few as they can.
+declare -A FM=() F=()
+load_front_matter() {
+    local files=() f k v
+    FM=()
+    for f in "$1"/*/README.md "$1"/*/data/*/README.md "$1"/*/work/*/README.md; do [ -f "$f" ] && files+=("$f"); done
+    [ ${#files[@]} -gt 0 ] || return 0
+    while IFS=$'\t' read -r f k v; do FM[$f]+=$k$'\t'$v$'\n'; done < <(awk '
+        function flush(i) {
+            if (file == "") return
+            if (done) for (i = 1; i <= n; i++) print file "\t" out[i]; else print file "\t_nofm\t1"
+            file = ""
+        }
+        FNR == 1 {
+            flush(); file = FILENAME; done = n = 0; split("", seen)
+            if (/^---[ \t]*$/) next
+            flush(); nextfile
+        }
+        /^---[ \t]*$/ { done = 1; flush(); nextfile }
         match($0, /^[A-Za-z_][A-Za-z_ ]*:/) {
             k = tolower(substr($0, 1, RLENGTH - 1)); v = substr($0, RLENGTH + 1)
             gsub(/^[ \t]+|[ \t]+$/, "", v)
             if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
             if (!(k in seen)) { seen[k] = 1; out[++n] = k "\t" v }
         }
-        END { if (done) for (i = 1; i <= n; i++) print out[i]; else print "_nofm\t1" }' "$1")
+        END { flush() }' "${files[@]}")
+}
+read_readme() {
+    F=()
+    local k v
+    while IFS=$'\t' read -r k v; do [ -n "$k" ] && F[$k]=$v; done <<<"${FM[$1]:-_nofm$'\t'1}"
 }
 
 # blank VALUE: empty, or a template placeholder (<...>).
 blank() { [ -z "$1" ] || [ "${1#<}" != "$1" ]; }
 check_fields() { # readme fields [what an unfilled permissions: line needs]
-    local f v
+    local f v pre
     if [ -n "${F[_nofm]:-}" ]; then report no-fields "$1" "no front matter: not a layout README"; return; fi
     for f in $2; do
         v=${F[$f]:-}
@@ -101,17 +119,18 @@ check_fields() { # readme fields [what an unfilled permissions: line needs]
     v=${F[permissions]:-}
     if [ -n "$v" ] && blank "$v"; then
         report unfilled-field "$1" "permissions (${3:-fill it in, or delete the line if the folder holds no research data})"
-    elif [ -n "$v" ] && [ -z "$(preset "$v")" ]; then
+    elif [ -n "$v" ] && ! preset "$v"; then
         report unknown-permissions "$1" "$v (want a preset first: $PRESETS, or ask)"
     fi
 }
-# preset PERMISSIONS: the preset a permissions: line starts with (text before the first
-# ";", any "(...)" note dropped), or nothing if it isn't one.
+# preset PERMISSIONS: set pre to the preset a permissions: line starts with (text before the
+# first ";", any "(...)" note dropped); fails, with pre empty, if it isn't one.
 preset() {
-    local p=${1%%;*} x
+    local p=${1%%;*}
     p=${p%%(*}; p=${p,,}
     p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
-    [ -n "$p" ] && [ -n "${PRESET_Q3[$p]:-}" ] && echo "$p"
+    pre=""
+    [ -n "$p" ] && [ -n "${PRESET_Q3[$p]:-}" ] && pre=$p
 }
 # check_group DIR PERMISSIONS: in a group root, data the group may not see (Q3 isn't yes) needs
 # its folder, or a folder above it in the root, closed to the group (no group or other
@@ -119,8 +138,8 @@ preset() {
 # answers it after the preset. No line means no research data.
 check_group() {
     [ "$group" = 1 ] && [ -n "$2" ] || return 0
-    local q3 d re='(^|[;,[:space:]])q3[[:space:]]+(yes|no|ask)'
-    q3=$(preset "$2"); q3=${q3:+${PRESET_Q3[$q3]}}; q3=${q3:-ask}
+    local q3 d pre re='(^|[;,[:space:]])q3[[:space:]]+(yes|no|ask)'
+    preset "$2"; q3=${pre:+${PRESET_Q3[$pre]}}; q3=${q3:-ask}
     [[ ${2,,} =~ $re ]] && q3=${BASH_REMATCH[2]}
     [ "$q3" = yes ] && return 0
     for d in "$1" "${1%/*}" "${1%/*/*}"; do  # the folder, its parent and its project
@@ -129,11 +148,11 @@ check_group() {
     report open-to-group "$1" "permissions: $2; Q3 isn't yes, so close it to the group: chmod -R go-rwx $1"
 }
 check_name() {
-    [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
+    [[ ${1##*/} =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
 }
-# own_perm PROJECT-PERMISSIONS: the folder's own permissions: line (in F), or its project's
-# when it has none or only a placeholder.
-own_perm() { if blank "${F[permissions]:-}"; then echo "$1"; else echo "${F[permissions]}"; fi; }
+# own_perm PROJECT-PERMISSIONS: set perm to the folder's own permissions: line (in F), or its
+# project's when it has none or only a placeholder.
+own_perm() { if blank "${F[permissions]:-}"; then perm=$1; else perm=${F[permissions]}; fi; }
 check_data() { # dir project-permissions
     local d=$1 hit perm
     check_name "$d"
@@ -141,7 +160,7 @@ check_data() { # dir project-permissions
     else
         read_readme "$d/README.md"
         check_fields "$d/README.md" "$DATA_FIELDS" "fill it in: a data folder always holds research data"
-        perm=$(own_perm "$2")
+        own_perm "$2"
         [ -z "$perm" ] && report no-permissions "$d" "a data folder holds research data: give it (or its project) a permissions: line (docs/12-data-permissions.md)"
         [ "$perm" != "$2" ] && check_group "$d" "$perm"
     fi
@@ -155,10 +174,10 @@ check_work() { # dir project-permissions
         report no-readme "$d" work
         return
     fi
-    report_envs "$d" work-env "envs go in the project's env/"
+    report_envs "$d"
     read_readme "$d/README.md"
     check_fields "$d/README.md" "$WORK_FIELDS"
-    perm=$(own_perm "$2")
+    own_perm "$2"
     [ "$perm" != "$2" ] && check_group "$d" "$perm"
     status=${F[status]:-}; kind=${F[kind]:-}; backup=${F[backup]:-}
     if [[ ${status,,} == done* && ${kind,,} == consequential* ]]; then
@@ -169,12 +188,25 @@ check_work() { # dir project-permissions
         report tmp-left "$d/tmp" "temporary files of finished work: delete them (finish-work)"
 }
 
-# report_envs DIR KIND DETAIL: each Python or conda environment in DIR (a few levels down).
+# find_envs PROJECT: find each Python or conda environment (a few levels down) in the
+# project's work folders that have a README, with one find, into ENVS (work folder -> what
+# marks each environment, one per line). report_envs DIR: report DIR's as work-env.
+declare -A ENVS=()
+find_envs() {
+    local starts=() d hit rest
+    ENVS=()
+    for d in "$1"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && [ -f "$d/README.md" ] && starts+=("$d"); done
+    [ ${#starts[@]} -gt 0 ] || return 0
+    while IFS= read -r hit; do
+        rest=${hit#"$1/work/"}
+        ENVS[$1/work/${rest%%/*}]+=$hit$'\n'
+    done < <(find "${starts[@]}" -maxdepth 4 \( -name pyvenv.cfg -o -name conda-meta \) -print 2>/dev/null)
+}
 report_envs() {
     local hit
     while IFS= read -r hit; do
-        report "$2" "$(dirname "$hit")" "$3"
-    done < <(find "$1" -maxdepth 4 \( -name pyvenv.cfg -o -name conda-meta \) -print 2>/dev/null)
+        [ -n "$hit" ] && report work-env "${hit%/*}" "envs go in the project's env/"
+    done <<<"${ENVS[$1]:-}"
 }
 # loose_item KIND PATH [DETAIL]: report something outside the layout; a link says where it points.
 loose_item() {
@@ -189,7 +221,7 @@ check_top() {
     local kind=$1 dir=$2 allowed=$3 also="|${4:-}|" item b
     for item in "$dir"/* "$dir"/.[!.]*; do
         [ -e "$item" ] || [ -L "$item" ] || continue
-        b=$(basename "$item")
+        b=${item##*/}
         { in_list "$b" "$allowed" || kept "$item"; } && continue
         [[ $also == *"|nodots|"* ]] && [ "${b#.}" != "$b" ] && continue
         if [ -d "$item" ] && [ ! -L "$item" ]; then
@@ -203,6 +235,7 @@ check_top() {
 for root in "${ROOTS[@]}"; do
     group=0; in_list "$root" "${GROUP_ROOTS[*]}" && group=1
     [ -d "$root" ] || { report no-root "$root" "not a directory"; continue; }
+    load_front_matter "$root"
     check_top loose-top "$root" README.md dirs
     for proj in "$root"/*/; do
         [ -d "$proj" ] && [ ! -L "${proj%/}" ] || continue
@@ -218,6 +251,7 @@ for root in "${ROOTS[@]}"; do
             report no-readme "$proj" "project: say its purpose and status (and permissions, if it holds research data)"
         fi
         check_group "$proj" "$project_perm"
+        find_envs "$proj"
         check_top loose-project "$proj" "$PROJECT_ALLOWED" "" "not data/, work/, env/, previews/ or README.md"
         if [ -d "$proj/previews" ]; then
             [ -f "$proj/previews/README.md" ] || report no-preview-readme "$proj/previews" "list each preview: name, service (unit), port, URL path"
