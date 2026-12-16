@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# seed-target: give a worktree of a Rust repo its own target/ folders, seeded from the main
+# checkout's, so its first build reuses what is already built and costs almost no disk
+# until files are rebuilt.
+#
+#   seed-target <worktree>
+#
+# branch-start runs it for each worktree it makes. Run it yourself after a plain
+# `git worktree add`, for example to pick up an existing branch.
+# Each target/ folder of the main checkout (also nested ones, such as a crate's in a
+# subfolder) is hard-linked into the same place in the worktree, unless the worktree
+# already has one. A worktree never shares a target/ with another: cargo keys workspace
+# crates by path, so a shared target mixes the worktrees' code. So the seed drops the
+# incremental caches (changed in place), gives the worktree its own cargo lock files (or
+# builds in different worktrees wait on each other), and cleans the workspace's own
+# packages, which then rebuild from the worktree's sources.
+set -euo pipefail
+export PATH="$PATH:$HOME/.cargo/bin"  # non-interactive shells may lack it
+
+[ $# -eq 1 ] || { echo "usage: seed-target <worktree>" >&2; exit 2; }
+wt=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || { echo "seed-target: not a git worktree: $1" >&2; exit 2; }
+main=$(dirname "$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir)")
+[ "$main" != "$wt" ] || { echo "seed-target: $wt is the main checkout, not a worktree" >&2; exit 2; }
+
+(cd "$main" && find . -name .git -prune -o -name target -type d -prune -print) | while IFS= read -r t; do
+    t=${t#./}; dir=$(dirname "$t")
+    [ -d "$wt/$dir" ] || continue
+    [ -e "$wt/$t" ] && { echo "seed-target: $wt/$t exists, left as it is"; continue; }
+    cp -al "$main/$t" "$wt/$t"
+    find "$wt/$t" -mindepth 2 -maxdepth 3 -name incremental -type d -exec rm -rf {} +
+    find "$wt/$t" -maxdepth 3 -name '.cargo*lock' -exec sh -c ': > "$1.new" && mv -f "$1.new" "$1"' _ {} \;
+    if command -v cargo >/dev/null; then
+        pk=$(cd "$wt/$dir" && cargo metadata --no-deps --format-version 1 2>/dev/null | python3 -I -c \
+            'import json,sys; print(" ".join("-p " + p["name"] for p in json.load(sys.stdin)["packages"]))' || true)
+        # shellcheck disable=SC2086  # one word per option
+        [ -z "$pk" ] || (cd "$wt/$dir" && cargo clean -q $pk 2>/dev/null || true)
+    fi
+    echo "seed-target: seeded $wt/$t"
+done

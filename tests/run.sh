@@ -459,12 +459,17 @@ expect "claude-whoami: another config folder doesn't borrow ~/.claude.json" "cla
 expect "claude-whoami: the default ~/.claude uses ~/.claude.json" "claude: claude account (default@example.org) · title not recorded (session abcdef12) · $today" \
     "$(cwr env -u CLAUDE_CONFIG_DIR "$repo/guards/claude-whoami")"
 
-# branch-start and branch-status: a branch's goal and status live in empty commits.
+# branch-start, seed-target and branch-status: a branch's goal and status live in empty commits;
+# a worktree gets target/ folders seeded from the main checkout's.
 bs=$tmp/bs; mkdir -p "$bs/code" "$bs/bin"
 git init -q --bare -b main "$bs/origin.git"
 git init -q -b main "$bs/code/r" && git -C "$bs/code/r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$bs/code/r" remote add origin "$bs/origin.git" && git -C "$bs/code/r" push -q origin main && git -C "$bs/code/r" remote set-head origin main
 printf '#!/bin/sh\necho "gh $*" >> "%s/gh.log"\n' "$bs" > "$bs/bin/gh" && chmod +x "$bs/bin/gh"
+printf '#!/bin/sh\ncase $1 in metadata) echo %s ;; *) echo "cargo $* in $PWD" >> "%s/cargo.log" ;; esac\n' \
+    "'{\"packages\":[{\"name\":\"foo\"},{\"name\":\"bar\"}]}'" "$bs" > "$bs/bin/cargo" && chmod +x "$bs/bin/cargo"
+mkdir -p "$bs/code/r/target/debug/deps" "$bs/code/r/target/debug/incremental/foo-1" "$bs/code/r/untracked/target/debug"
+touch "$bs/code/r/target/debug/deps/libfoo.rlib" "$bs/code/r/target/debug/incremental/foo-1/x" "$bs/code/r/target/debug/.cargo-lock"
 printf 'CODE_ROOTS=("%s/elsewhere" "%s/code")\nCLAUDE_ACCOUNTS="%s=work"\n' "$bs" "$bs" "$cw/acct" > "$bs/layout.conf"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 cwr env CLAUDE_SESSION_TITLE="from env" WORKTREES_DIR="" CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
@@ -478,6 +483,13 @@ expect "branch-start: Started by is the claude-whoami line" "Started by: work ac
     "$(git -C "$bs/code/r" log -1 --format=%B feat/b | grep '^Started by:')"
 expect "branch-start --pr pushes and tracks the branch" "origin/feat/b" "$(git -C "$bs/code/r" rev-parse --abbrev-ref 'feat/b@{upstream}' 2>/dev/null)"
 grep -q "^gh pr create --draft --title add a test" "$bs/gh.log" 2>/dev/null && ok "branch-start --pr opens a draft PR" || bad "branch-start --pr opens a draft PR"
+wtb=$bs/code/.worktrees/r--feat-b
+expect "branch-start seeds target/ with hard links" "$(stat -c %i "$bs/code/r/target/debug/deps/libfoo.rlib")" "$(stat -c %i "$wtb/target/debug/deps/libfoo.rlib" 2>/dev/null)"
+[ ! -e "$wtb/target/debug/incremental" ] && ok "seed-target drops the incremental caches" || bad "seed-target drops the incremental caches"
+[ -f "$wtb/target/debug/.cargo-lock" ] && [ "$(stat -c %i "$wtb/target/debug/.cargo-lock")" != "$(stat -c %i "$bs/code/r/target/debug/.cargo-lock")" ] \
+    && ok "seed-target gives the worktree its own cargo lock" || bad "seed-target gives the worktree its own cargo lock"
+expect "seed-target cleans the workspace's own packages" "cargo clean -q -p foo -p bar in $wtb" "$(cat "$bs/cargo.log" 2>/dev/null)"
+[ ! -e "$wtb/untracked" ] && ok "seed-target skips a folder the worktree doesn't have" || bad "seed-target skips a folder the worktree doesn't have"
 git -C "$bs/code/.worktrees/r--feat-b" commit -q --allow-empty -m "Status: next: write the docs"
 git -C "$bs/code/r" branch -q nogoal main && git -C "$bs/code/r" commit -q --allow-empty -m "work on nogoal" 2>/dev/null
 git -C "$bs/code/r" switch -q nogoal && git -C "$bs/code/r" commit -q --allow-empty -m "a change" && git -C "$bs/code/r" switch -q main
@@ -490,6 +502,12 @@ grep -q "	merged	" <<<"$st" && bad "branch-status skips merged branches" || ok "
 expect "branch-status: folders given override CODE_ROOTS" "" "$(CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-status" "$bs/elsewhere")"
 CHECK_LAYOUT_CONF=$tmp/missing.conf "$repo/branches/branch-status" >/dev/null 2>&1 && bad "branch-status needs a code folder" || ok "branch-status needs a code folder"
 CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
+git -C "$bs/code/r" worktree add -q "$bs/code/.worktrees/r--merged" merged
+PATH="$bs/bin:$PATH" "$repo/branches/seed-target" "$bs/code/.worktrees/r--merged" >/dev/null
+[ -f "$bs/code/.worktrees/r--merged/target/debug/deps/libfoo.rlib" ] && ok "seed-target after a plain git worktree add" || bad "seed-target after a plain git worktree add"
+grep -q "exists, left as it is" <<<"$(PATH="$bs/bin:$PATH" "$repo/branches/seed-target" "$bs/code/.worktrees/r--merged")" \
+    && ok "seed-target leaves an existing target/" || bad "seed-target leaves an existing target/"
+"$repo/branches/seed-target" "$bs/code/r" >/dev/null 2>&1 && bad "seed-target refuses the main checkout" || ok "seed-target refuses the main checkout"
 CHECK_LAYOUT_CONF=$tmp/missing.conf "$repo/branches/branch-start" r feat/c "no code folder" >/dev/null 2>&1 && bad "branch-start finds repos only in the code folders" || ok "branch-start finds repos only in the code folders"
 
 # guard-commands: reading the secrets file is refused; naming it in text is not.
