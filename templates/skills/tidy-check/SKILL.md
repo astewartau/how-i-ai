@@ -19,7 +19,7 @@ description: Use for a weekly tidy-up or when asked to check the layout: runs th
    - `tmp-left`: a `tmp/` in done or abandoned work. Propose deleting it (finish-work does this), after moving anything that matters into the work folder.
    - `work-env`: an env inside a work folder. Propose the project's `env/` instead.
    - `no-preview-readme`: write the project's `previews/README.md` (name, service, port, URL path for each preview).
-   - The write guard's log (`~/.local/state/guard-writes.log`): read the week's `ask` and `deny` lines. Repeated asks for the same place mean either a missing rule in `WRITE_ALLOWED` or a habit to fix; propose which to the person.
+   - The write guard's log (`~/.local/state/guard-writes.log`): read the week's `ask`, `deny` and `log` lines (in `log` mode the guard writes a `log` line where it would ask). Repeated asks for the same place mean either a missing rule in `WRITE_ALLOWED` or a habit to fix; propose which to the person.
    - `backup-pending`: check whether what it waits on is fixed, and say so.
    - Files that only grow (a log or list nothing finishes or rewrites) and memory over its budget (index over 100 lines, files over a screen): propose what to rewrite, fold into a README or delete.
    - Open code branches (`~/code/how-i-ai/branches/branch-status`): list ones with no goal commit or no change for a month, and ask what to do with each.

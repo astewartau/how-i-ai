@@ -14,7 +14,7 @@ So I start every session from one folder (`~/code`), including the Remote Contro
 
 Memory holds only three kinds of thing:
 
-1. **How the person wants Claude to work**: corrections and preferences ("plain writing, no buzzwords", "no screenshots unless I ask"), with why, and how to apply it.
+1. **How the person wants Claude to work**: corrections and preferences ("plain writing, no buzzwords", "no screenshots unless I ask"), with why, and how to apply it. The **Why:** may quote the person, with the date they said it: that is the correction itself, not history (`RULES.md`, "Files stay small").
 2. **Facts about people, tools and machines** that no `CLAUDE.md` or guide has: who someone is, how to sign a tool back in, a dashboard's address.
 3. **Pointers**: one line saying where the real record is ("the qc project: see its README").
 

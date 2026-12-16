@@ -23,5 +23,5 @@ Work in the piece's folder, `~/projects/<project>/work/YYYY-MM-DD-slug/` (on Bun
    Before deleting, check what is running, and ask about anything you didn't create (RULES.md, "Moving and deleting").
 6. **Strays.** List what this work wrote outside its folder: `/tmp`, the folder the session started in, home, Downloads, OneDrive. Move what is worth keeping into the work folder, delete the temporary rest, and say what you did. Anything you aren't sure you created: list it and ask.
 7. **Stop** the dev servers, browsers and background jobs you started.
-8. **Check:** `~/code/how-i-ai/layout/check-layout.sh --serious` and fix anything it reports for this folder.
+8. **Check:** `~/code/how-i-ai/layout/check-layout.sh --serious` and fix anything it reports for this folder. On Bunya the check runs only in a job: use the next layout-check job's output (`~/code/how-i-ai/bunya/BUNYA.md`, "Checking the layout").
 9. **Report** in a few lines: what was kept and where it is backed up, what was deleted (and roughly how much space it freed), what is still open.

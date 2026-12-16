@@ -9,7 +9,8 @@ A big job lives where any other piece of work does: `~/projects/<p>/work/YYYY-MM
 - **The README holds the state**: the goal, what is running, what is done, what is next, the decisions made for this job, and what waits on the person (each with options and a recommendation). It is rewritten as things change, so it always describes now, and kept to about a page.
 - **`log.md` in the same folder**: one dated line each time a worker, agent or check finishes something, gets blocked or changes the plan, for example `2026-12-14 16:20 scoring worker: re-score done, results in work/2026-12-14-rescore`. Lines are only added, never edited. It belongs to this job and ends with it: `finish-work` keeps what matters in the README.
 - **Pieces that are work of their own** (one worker's analysis, a cluster run) get their own work folders, named in the big job's README.
-- **Decisions that outlast the job**, the lead's standing rules for a project, and the person's to-do items go in the file they govern (`RULES.md`, "Files stay small"), as does each worker's brief.
+- **A worker's brief** is saved as `brief.md` in the work folder it is for (`brief` skill).
+- **Decisions that outlast the job**, the lead's standing rules for a project, and the person's to-do items go in the file they govern (`RULES.md`, "Files stay small").
 - **History across chats** comes from git and the session transcripts.
 
 Any new chat can read the README and the log and carry on. That matters, because chats end, machines restart and context runs out.
