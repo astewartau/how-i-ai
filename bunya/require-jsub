@@ -14,9 +14,12 @@ import json
 import os
 import re
 import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 
+here = os.path.dirname(os.path.realpath(__file__))
 # settings/shellwords.py, shared with the other hooks.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "settings"))
+sys.path.insert(0, os.path.join(here, "..", "settings"))
 import shellwords  # noqa: E402
 
 # ssh names of the clusters this applies to.
@@ -28,8 +31,14 @@ SHELLS = {"bash", "sh", "zsh"}
 JSUB = ("submit cluster jobs with ~/bin/jsub <script> instead of sbatch. jsub checks that the script is in "
         "a dated work folder with a README, states every resource, logs to that folder's logs/ and sets "
         "TMPDIR, then calls sbatch and records the job. See the submit-job skill")
-VIZ = ("the gpu_viz partition and the viz QoS are for onBunya desktops only: use gpu_cuda (or gpu_sxm "
-       "with CUDA >= 12.2) and the gpu, debug or short QoS")
+# jsub's wording for gpu_viz and viz, so the reason has one home.
+sys.dont_write_bytecode = True
+_spec = spec_from_loader("jsub", SourceFileLoader("jsub", os.path.join(here, "jsub")))
+jsub = module_from_spec(_spec)
+_spec.loader.exec_module(jsub)
+VIZ = jsub.VIZ
+# sbatch with only these arguments submits nothing.
+SBATCH_INFO = {"--version", "-V", "--help", "-h", "--usage"}
 
 
 def remote_command(words):
@@ -61,11 +70,12 @@ def option(words, short, long):
 def problem(text):
     """Why a command run on the cluster is refused, or None."""
     for words in shellwords.commands(text):
-        words = shellwords.strip_wrappers(words)
-        if not words:
-            continue
+        prefix, words = words, shellwords.strip_wrappers(words)
+        prefix = prefix[:len(prefix) - len(words)]
+        if not words or any(w == "command" and prefix[i + 1:i + 2] in (["-v"], ["-V"]) for i, w in enumerate(prefix)):
+            continue  # command -v sbatch looks it up
         cmd = os.path.basename(words[0])
-        if cmd == "sbatch":
+        if cmd == "sbatch" and not (words[1:] and set(words[1:]) <= SBATCH_INFO):
             return JSUB
         if cmd in ("srun", "salloc"):
             parts = [p for v in option(words, "-p", "--partition") for p in v.split(",")]

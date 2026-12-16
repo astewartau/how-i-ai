@@ -18,7 +18,8 @@ files: a write to them asks, in log mode too.
 With no config the hook allows everything. Each decision goes to ~/.local/state/guard-writes.log
 (or $GUARD_WRITES_LOG); vm-cleanup keeps its last 30 days. A Bash command is read only for
 plain targets: redirections, tee, the last argument of cp/mv/rsync/install/ln/scp (or their
--t DIR), mkdir, touch, curl -o and wget -O; option values (mkdir -m 700) are skipped. Parsing
+-t DIR; into an existing folder, <folder>/<name of each source>), mkdir, touch, install -d,
+curl -o and wget -O; option values (mkdir -m 700) are skipped. Parsing
 is settings/shellwords.py. A target holding a variable, $(...) or a glob is skipped. If the
 command can't be parsed the hook allows it and logs parse-error: a bug here never blocks work.
 """
@@ -72,19 +73,18 @@ def log(tool, decision, path, why):
 
 def read_config():
     """The layout config's settings, or None when the machine has none."""
-    where = subprocess.run([LAYOUT_CONF], capture_output=True, text=True, timeout=5)
-    r = subprocess.run([LAYOUT_CONF, "ROOTS", "GROUP_ROOTS", "WRITE_ALLOWED", "GUARD_WRITES_MODE"],
+    r = subprocess.run([LAYOUT_CONF, "CONF", "ROOTS", "GROUP_ROOTS", "WRITE_ALLOWED", "GUARD_WRITES_MODE"],
                        capture_output=True, text=True, timeout=5)
-    if where.returncode or r.returncode:
+    if r.returncode:
         return None
-    cfg = {"ROOTS": [], "GROUP_ROOTS": [], "WRITE_ALLOWED": [], "GUARD_WRITES_MODE": ["ask"]}
+    cfg = {"CONF": [], "ROOTS": [], "GROUP_ROOTS": [], "WRITE_ALLOWED": [], "GUARD_WRITES_MODE": ["ask"]}
     for line in r.stdout.splitlines():
         key, _, value = line.partition("\t")
         if value:
             cfg[key].append(value)
     cfg["roots"] = [os.path.normpath(os.path.expanduser(r)) for r in cfg["ROOTS"] + cfg["GROUP_ROOTS"]]
     # The config wherever it really lives (often a repo).
-    cfg["protected"] = {os.path.realpath(os.path.expanduser(where.stdout.strip()))}
+    cfg["protected"] = {os.path.realpath(os.path.expanduser(c)) for c in cfg["CONF"]}
     cfg["allowed"] = BUILTIN_ALLOWED + [f"{r}/{p}" for r in cfg["roots"] for p in IN_ROOT] + cfg["WRITE_ALLOWED"]
     return cfg
 
@@ -181,9 +181,10 @@ VALUE_OPTIONS = {"mkdir": ("m", ["--mode"]), "touch": ("dtr", ["--date", "--refe
 
 
 def operands(cmd, rest):
-    """(operands, target folder of -t DIR or None): the arguments that aren't options or their values."""
+    """(operands, target folder of -t DIR or None, the options given without a value): the
+    arguments that aren't options or their values."""
     short, longs = VALUE_OPTIONS.get(cmd, ("", []))
-    out, target, i = [], None, 0
+    out, target, flags, i = [], None, set(), 0
     while i < len(rest):
         a = rest[i]
         if a == "--":
@@ -195,9 +196,13 @@ def operands(cmd, rest):
                 value, i = (rest[i + 1] if i + 1 < len(rest) else ""), i + 1
             if name == "--target-directory":
                 target = value
+            elif name not in longs:
+                flags.add(name)
         elif a.startswith("-"):
             for k, ch in enumerate(a[1:], 2):
-                if ch in short:  # its value is the rest of the word, or the next word
+                if ch not in short:
+                    flags.add("-" + ch)
+                else:  # its value is the rest of the word, or the next word
                     value = a[k:]
                     if not value:
                         value, i = (rest[i + 1] if i + 1 < len(rest) else ""), i + 1
@@ -207,7 +212,7 @@ def operands(cmd, rest):
         else:
             out.append(a)
         i += 1
-    return out, target
+    return out, target, flags
 
 
 def option_value(argv, short, long):
@@ -231,7 +236,7 @@ def targets_of(argv, cwd):
     if not argv:
         return [], cwd
     cmd, rest = os.path.basename(argv[0]), argv[1:]
-    args, target = operands(cmd, rest)
+    args, target, flags = operands(cmd, rest)
     if cmd in ("cd", "pushd"):
         if "-" in rest:  # the previous folder, not known here
             return [], None
@@ -241,12 +246,14 @@ def targets_of(argv, cwd):
         if not plain(args[0]):
             return [], None
         return [], os.path.normpath(os.path.join(cwd, new)) if cwd else (new if os.path.isabs(new) else None)
-    if cmd in ("tee", "mkdir", "touch"):
+    if cmd in ("tee", "mkdir", "touch") or (cmd == "install" and flags & {"-d", "--directory"}):
         return [(a, False, None) for a in args], cwd
     if cmd in ("cp", "mv", "install", "ln") and target is not None:
         return [(target, False, args)], cwd
     if cmd in ("cp", "mv", "rsync", "install", "ln", "scp"):
-        return [(a, cmd in ("rsync", "scp"), args[:-1]) for a in args[-1:]] if len(args) >= 2 else [], cwd
+        # rsync's src/ copies what is in src, as cp's src/. does
+        sources = [a + "." if cmd == "rsync" and a.endswith("/") else a for a in args[:-1]]
+        return [(a, cmd in ("rsync", "scp"), sources) for a in args[-1:]] if len(args) >= 2 else [], cwd
     if cmd in ("curl", "wget"):
         out = option_value(rest, "o", "--output") if cmd == "curl" else option_value(rest, "O", "--output-document")
         return [(out, False, None)] if out and out != "-" else [], cwd
@@ -293,21 +300,36 @@ def bash_targets(command, cwd):
 HOST = re.compile(r"^([A-Za-z0-9_.-]+@)?[A-Za-z0-9.-]+:")
 
 
+def landing(path, sources):
+    """[(path, sources)]: where a copy or move to path puts each source. Into an existing folder
+    it lands at <folder>/<its name>; a source naming its contents (src/.), or one that isn't a
+    plain word, at the folder itself."""
+    if sources is None or not os.path.isdir(path):
+        return [(path, sources)]
+    out = []
+    for src in sources:
+        if src.endswith("/.") or src == "." or not plain(src):
+            out.append((path, [src]))
+        else:
+            out.append((os.path.join(path, os.path.basename(os.path.normpath(expand(src)))), [src]))
+    return out
+
+
 def resolve(target, cwd, remote, sources, cfg):
-    """(path, decision) for one Bash target, or None when it can't be known or needs no check."""
+    """[(path, decision)] for one Bash target; empty when it can't be known or needs no check."""
     if remote and HOST.match(target) and not os.path.exists(os.path.join(cwd or "/", expand(target))):
         rpath = target.partition(":")[2]
         rpath = rpath[2:] if rpath.startswith("~/") else rpath
         if rpath.startswith("/") or "/" in rpath:
-            return None  # a path there, or a folder in its home (a trailing / names a folder)
-        return target, with_mode(("ask", "remote-home", f"{target} lands at the top of home on another "
-                                  "machine. Name a folder in that machine's layout"), cfg)
+            return []  # a path there, or a folder in its home (a trailing / names a folder)
+        return [(target, with_mode(("ask", "remote-home", f"{target} lands at the top of home on another "
+                                    "machine. Name a folder in that machine's layout"), cfg))]
     if not plain(target) or not (cwd or os.path.isabs(expand(target))):
-        return None
+        return []
     path = os.path.normpath(os.path.join(cwd or "/", expand(target)))
-    if sources is not None:
-        sources = [os.path.join(cwd or "/", expand(x)) for x in sources]
-    return path, with_mode(decide_ask(path, cfg, sources), cfg)
+    return [(p, with_mode(decide_ask(p, cfg, None if srcs is None else
+                                     [os.path.join(cwd or "/", expand(x)) for x in srcs]), cfg))
+            for p, srcs in landing(path, sources)]
 
 
 # --- main -------------------------------------------------------------------------------------
@@ -352,7 +374,7 @@ def main():
         return 0
     PENDING.update(os.path.normpath(os.path.join(at or "/", expand(t))) for t, at, _, _ in found
                    if os.path.basename(t) == "README.md")
-    return answer(tool, [d for t, at, rem, src in found if (d := resolve(t, at, rem, src, cfg))])
+    return answer(tool, [d for t, at, rem, src in found for d in resolve(t, at, rem, src, cfg)])
 
 
 if __name__ == "__main__":

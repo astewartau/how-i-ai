@@ -1,0 +1,6 @@
+[Unit]
+Description=Pull the how-i-ai clone (fast-forward only: with local changes it fails, in the journal only, and leaves them)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/git -C %h/code/how-i-ai pull --ff-only -q

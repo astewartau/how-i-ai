@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
         --scope) scope=$2; shift 2 ;;
         --title) title=$2; shift 2 ;;
         --pr) pr=1; shift ;;
-        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+        -h|--help) awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0"; exit 0 ;;
         *) break ;;
     esac
 done

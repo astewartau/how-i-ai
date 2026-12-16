@@ -35,6 +35,9 @@ SHORT = {"-A": "account", "-p": "partition", "-q": "qos", "-t": "time", "-c": "c
 NO_ARG = {"--parsable", "--hold", "--test-only", "--exclusive", "--requeue", "--no-requeue",
           "--wait", "--quiet", "--verbose", "--overcommit", "--contiguous", "-H", "-W", "-Q", "-v",
           "-O", "-s", "--oversubscribe", "--spread-job", "--use-min-nodes", "--ignore-pbs"}
+# Why gpu_viz and viz are refused; require-jsub gives the same reason for srun and salloc.
+VIZ = ("the gpu_viz partition and the viz QoS are for onBunya desktops only: use gpu_cuda (or gpu_sxm "
+       "with CUDA >= 12.2) and the gpu, debug or short QoS")
 WORK = re.compile(r"^(?P<work>.*/projects/[^/]+/work/\d{4}-\d{2}-\d{2}-[^/]+)(/|$)")
 
 
@@ -123,10 +126,8 @@ def main():
     for label, keys in need:
         if not any(opts.get(k) for k in keys):
             problems.append(f"no {label}: add #SBATCH --{keys[0]}=... (every job states account, partition, qos, CPUs, memory and time).")
-    if any(p.strip() == "gpu_viz" for p in opts.get("partition", "").split(",")):
-        problems.append("partition gpu_viz is for onBunya desktops only: use gpu_cuda (or gpu_sxm with CUDA >= 12.2).")
-    if opts.get("qos", "").strip() == "viz":
-        problems.append("QoS viz is for onBunya desktops only: use gpu, debug or short.")
+    if any(p.strip() == "gpu_viz" for p in opts.get("partition", "").split(",")) or opts.get("qos", "").strip() == "viz":
+        problems.append(VIZ + ".")
 
     submit_dir = Path(opts["chdir"]).expanduser() if opts.get("chdir") else work or Path.cwd()
     if opts.get("chdir") and str(submit_dir.resolve()).startswith(("/home", "/QRISdata")):

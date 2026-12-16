@@ -14,6 +14,7 @@
 # incremental caches (changed in place), gives the worktree its own cargo lock files (or
 # builds in different worktrees wait on each other), and cleans the workspace's own
 # packages, which then rebuild from the worktree's sources.
+# Keep the main checkout's target/ built (build it after each pull) so seeds start warm.
 set -euo pipefail
 export PATH="$PATH:$HOME/.cargo/bin"  # non-interactive shells may lack it
 

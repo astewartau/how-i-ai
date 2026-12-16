@@ -9,8 +9,8 @@ preview server, a sync client) are left alone.
 
 It is killed only when it is also older than --min-age hours and has used no CPU across
 --idle-runs consecutive runs (the timer runs hourly, so 2 runs = idle for 2 hours).
-When less than MEM_WARN percent of memory is available (from the environment, default 30, the
-same limit vm-health uses), that drops to 1 hour old and 1 idle run.
+When less than MEM_WARN percent of memory is available (from guards/limits; the environment
+overrides it), that drops to 1 hour old and 1 idle run.
 SIGTERM to the process and its descendants, then SIGKILL after 10 s.
 
     reap-orphans            # list orphans and what would be killed (no changes, no state saved)
@@ -32,7 +32,17 @@ ALWAYS_KEEP = [
 UNITS = os.environ.get("REAP_ORPHANS_UNITS", r"claude-remote[\w-]*")
 CLAUDE_CGROUP = re.compile(rf"/(session-\d+\.scope|(?:{UNITS})\.service)$")
 TICK = os.sysconf("SC_CLK_TCK")
-MEM_WARN = float(os.environ.get("MEM_WARN", 30))
+
+
+def limit(name):
+    """A limit from guards/limits (NAME=value lines); a variable in the environment overrides it."""
+    if os.environ.get(name):
+        return float(os.environ[name])
+    limits = Path(os.path.realpath(__file__)).parent / "limits"
+    return float(next(v for k, _, v in (line.strip().partition("=") for line in limits.open()) if k == name))
+
+
+MEM_WARN = limit("MEM_WARN")
 
 
 def read_proc(pid):

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2015  # ok and bad always succeed, so A && ok || bad is safe
 # Tests for the scripts in this repo (layout check and config, jsub, the hooks, claude-whoami,
-# branch-start and branch-status), on small fixtures in a temporary folder.
+# branch-start, seed-target and branch-status, and the guards with their limits and timers), on
+# small fixtures in a temporary folder.
 # Run from anywhere: tests/run.sh
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -112,6 +113,7 @@ expect "layout-conf: then the Slurm cluster" "ROOTS	/a b|ROOTS	/c|GUARD_WRITES_M
 expect "layout-conf: then default.conf" "$confdir/default.conf" "$(lcr "$lc")"
 CHECK_LAYOUT_CONF=$tmp/none.conf "$lc" >/dev/null && bad "layout-conf: none found" || ok "layout-conf: none found"
 grep -q "no-readme	$root/open/work/2026-01-05-bare" <<<"$(lcr "$check")" && ok "the check reads default.conf" || bad "the check reads default.conf"
+expect "layout-conf: CONF is the config's path" "CONF	$confdir/default.conf|ROOTS	$root" "$(lcr "$lc" CONF ROOTS | paste -sd'|')"
 
 # A group root (GROUP_ROOTS): data the group may not see (Q3 isn't yes) needs its folder (or one
 # above it) closed to the group, else open-to-group; data the group may see is fine, and a
@@ -138,6 +140,26 @@ for x in ok n ry oa oa/data/2026-01-01-ph rc rc/work/2026-01-01-in; do
     grep -q "open-to-group	$g/$x	" <<<"$outg" && bad "fine in a group root: $x" || ok "fine in a group root: $x"
 done
 grep -q "open-to-group" <<<"$(CHECK_LAYOUT_CONF=/dev/null "$check" "$g")" && bad "only group roots are checked" || ok "only group roots are checked"
+grep -q "^minor	unfilled-field	$g/oa/data/2026-01-01-ph/README.md	permissions (delete the line: the project's covers it)" <<<"$outg" \
+    && ok "a data folder's placeholder line goes when its project has one" || bad "a data folder's placeholder line goes when its project has one"
+# A group root with a space in its path, also listed in ROOTS: checked once, as a group root.
+gs="$tmp/my group"; mkdir -p "$gs/r"; chmod 755 "$gs/r"
+printf -- '---\npurpose: x\nstatus: active\npermissions: restricted\n---\n' > "$gs/r/README.md"
+printf 'ROOTS=("%s")\nGROUP_ROOTS=("%s")\n' "$gs" "$gs" > "$tmp/gs.conf"
+expect "open-to-group in a group root with a space" 1 "$(CHECK_LAYOUT_CONF=$tmp/gs.conf "$check" | grep -c "^serious	open-to-group	$gs/r	")"
+# The presets table's Q3 row in docs/12 is what the check uses.
+q3=$(python3 - "$repo/docs/12-data-permissions.md" "$check" <<'P'
+import re, sys
+rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in open(sys.argv[1]) if l.startswith("|")]
+head = next(r for r in rows if "Open access" in r)
+q3 = next(r for r in rows if r[0].startswith("Q3 "))
+table = {h.lower(): v for h, v in zip(head[1:], q3[1:])}
+block = re.search(r"PRESET_Q3=\((.*?)\n\)", open(sys.argv[2]).read(), re.S).group(1)
+code = {k: v for k, v in re.findall(r'\["?([^"\]]+)"?\]=(\w+)', block) if k != "ask"}
+print("same" if table == code else f"table {table} != PRESET_Q3 {code}")
+P
+)
+expect "docs/12's Q3 row matches PRESET_Q3" same "$q3"
 
 # Links, a pending backup, presets, a project's previews and a cluster home.
 s2=$tmp/scr; r2=$s2/projects; h2=$tmp/home
@@ -305,6 +327,16 @@ expect "hook allows ssh to another host" 0 "$(h "ssh other 'sbatch job.slurm'")"
 expect "hook blocks srun -p gpu_viz" 2 "$(h "ssh bunya 'srun -p gpu_viz --pty bash'")"
 expect "hook blocks salloc --qos=viz" 2 "$(h "ssh bunya salloc --partition=gpu_cuda --qos=viz")"
 expect "hook allows srun on gpu_cuda" 0 "$(h "ssh bunya 'srun --partition=gpu_cuda --qos=gpu hostname'")"
+expect "hook allows sbatch --version" 0 "$(h "ssh bunya 'sbatch --version'")"
+expect "hook allows sbatch -h" 0 "$(h "ssh bunya sbatch -h")"
+expect "hook allows command -v sbatch" 0 "$(h "ssh bunya 'command -v sbatch'")"
+expect "hook blocks sbatch with a script and --version" 2 "$(h "ssh bunya 'sbatch --version job.slurm'")"
+expect "hook blocks sbatch reading stdin" 2 "$(h "ssh bunya 'sbatch < job.slurm'")"
+expect "hook blocks sbatch after command -v" 2 "$(h "ssh bunya 'command -v sbatch && sbatch job.slurm'")"
+expect "hook blocks command sbatch" 2 "$(h "ssh bunya 'command sbatch job.slurm'")"
+viz=$(python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "ssh bunya srun -p gpu_viz hostname" | { "$hook" 2>&1 >/dev/null || true; } | sed "s/^require-jsub: //")
+good | sed 's/--partition=general/--partition=gpu_viz/' > "$wf/viz.slurm"
+grep -qF -- "- $viz" <<<"$("$jsub" --check "$wf/viz.slurm" 2>&1)" && ok "jsub and the hook give the same viz reason" || bad "jsub and the hook give the same viz reason ($viz)"
 expect "hook blocks sbatch behind until" 2 "$(h "ssh bunya 'until sbatch job.slurm; do sleep 60; done'")"
 expect "hook blocks sbatch behind while !" 2 "$(h "ssh bunya 'while ! sbatch job.slurm; do sleep 60; done'")"
 expect "hook blocks sbatch in a heredoc to bash -s" 2 "$(h "ssh bunya bash -s <<'EOF'
@@ -416,6 +448,17 @@ expect "gw: rsync making a dated folder with no README is refused" deny "$(b "rs
 expect "gw: moving a work folder that has its README" allow "$(b "mv $ok_wf $nw")"
 expect "gw: cp -r with the README written first" allow "$(b "mkdir -p $nw && echo --- > $nw/README.md && cp -r stuff/. $nw/" "$ok_wf")"
 expect "gw: cp into a work folder that has its README" allow "$(b "cp -r stuff $ok_wf/" "$gh/code")"
+# Into an existing work/: judged at work/<name of each source>.
+mkdir -p "$gh/src/2026-01-04-x" "$gh/src/2026-01-05-r" && echo --- > "$gh/src/2026-01-05-r/README.md"
+for m in "cp -r src/2026-01-04-x $gh/projects/p/work/" "mv src/2026-01-04-x -t $gh/projects/p/work" "rsync -a src/2026-01-04-x $gh/projects/p/work/"; do
+    expect "gw: $m with no README is refused" deny "$(b "$m" "$gh")"
+done
+expect "gw: cp -r into work/ of a folder with its README" allow "$(b "cp -r src/2026-01-05-r $gh/projects/p/work/" "$gh")"
+expect "gw: mv -t into work/ of a folder with its README" allow "$(b "mv src/2026-01-05-r -t $gh/projects/p/work" "$gh")"
+expect "gw: rsync of a folder's contents into work/ asks" ask "$(b "rsync -a src/2026-01-05-r/ $gh/projects/p/work/" "$gh")"
+expect "gw: install -d of a folder with no README is refused" deny "$(b "install -d -m 755 $gh/projects/p/work/2026-01-06-i/logs")"
+expect "gw: install -d in home asks" ask "$(b "install -dm700 ~/stray")"
+expect "gw: install -m value is not a target" allow "$(b "install -m 644 a $ok_wf/a")"
 expect "gw: cd - makes the folder unknown" allow "$(b 'cd - && touch x' "$gh/code")"
 expect "gw: >& file is a target" deny "$(b "make >& $tmp/faketmp/build.log")"
 expect "gw: >&2 is not a target" allow "$(b 'echo x >&2; echo y >&-')"
@@ -509,6 +552,11 @@ grep -q "exists, left as it is" <<<"$(PATH="$bs/bin:$PATH" "$repo/branches/seed-
     && ok "seed-target leaves an existing target/" || bad "seed-target leaves an existing target/"
 "$repo/branches/seed-target" "$bs/code/r" >/dev/null 2>&1 && bad "seed-target refuses the main checkout" || ok "seed-target refuses the main checkout"
 CHECK_LAYOUT_CONF=$tmp/missing.conf "$repo/branches/branch-start" r feat/c "no code folder" >/dev/null 2>&1 && bad "branch-start finds repos only in the code folders" || ok "branch-start finds repos only in the code folders"
+sed '3a # an extra header line' "$repo/branches/branch-start" > "$bs/branch-start" && chmod +x "$bs/branch-start"
+bsh=$("$bs/branch-start" -h)
+grep -q "^# an extra header line$" <<<"$bsh" && [ "$(tail -1 <<<"$bsh")" = "$(grep -m1 -B1 '^set -euo' "$bs/branch-start" | head -1)" ] \
+    && ok "branch-start -h prints the whole header" || bad "branch-start -h prints the whole header"
+grep -q "^# Keep the main checkout's target/ built" "$repo/branches/seed-target" && ok "seed-target says to keep the main target/ built" || bad "seed-target says to keep the main target/ built"
 
 # guard-commands: reading the secrets file is refused; naming it in text is not.
 gc=$repo/settings/guard-commands
@@ -626,5 +674,62 @@ vho=$(cd "$vh/start/sub" && env -u CLAUDE_CONFIG_DIR HOME=$vh/home DISK_WARN=101
     CHECK_LAYOUT_CONF=/dev/null "$repo/guards/vm-health" --hook)
 grep -q "^Session start: 15 words loaded (budget 5)\.$" <<<"$vho" && ok "vm-health counts the session-start words" || bad "vm-health counts the session-start words ($vho)"
 grep -q "^- What loads at session start is 15 words, over the budget of 5" <<<"$vho" && ok "vm-health warns over the word budget" || bad "vm-health warns over the word budget"
+
+# vm-health: over a limit it says a clean-up started only when systemctl started it; else how to run it.
+mkdir -p "$vh/bin"
+vhs() { # systemctl-exit-code: vm-health --hook with every limit crossed
+    printf '#!/bin/sh\nexit %s\n' "$1" > "$vh/bin/systemctl" && chmod +x "$vh/bin/systemctl"
+    env -u CLAUDE_CONFIG_DIR HOME=$vh/home PATH="$vh/bin:$PATH" DISK_WARN=1 DISK_STOP=101 MEM_WARN=101 MEM_STOP=0 \
+        CHECK_LAYOUT_CONF=/dev/null "$repo/guards/vm-health" --hook
+}
+vhn=$(vhs 5)
+grep -q "has been started\|are being reaped" <<<"$vhn" && bad "vm-health claims no clean-up it didn't start" || ok "vm-health claims no clean-up it didn't start"
+grep -q "No vm-cleanup unit is installed: run .*vm-cleanup --auto" <<<"$vhn" && grep -q "No reap-orphans unit is installed: run .*reap-orphans --kill" <<<"$vhn" \
+    && ok "vm-health says how to run the clean-ups by hand" || bad "vm-health says how to run the clean-ups by hand ($vhn)"
+vhy=$(vhs 0)
+grep -q "has been started" <<<"$vhy" && grep -q "are being reaped" <<<"$vhy" && ok "vm-health says the clean-ups started" || bad "vm-health says the clean-ups started"
+# A layout check that hangs is cut off before the hook's own 20 s, and the rest still reports.
+echo 'sleep 11' > "$tmp/slow.conf"
+vht=$(cd "$vh/start" && timeout 20 env HOME=$vh/home DISK_WARN=101 MEM_WARN=0 WORKTREES_DIR=/nonexistent CHECK_LAYOUT_CONF=$tmp/slow.conf "$repo/guards/vm-health" --hook)
+grep -q "^Layout check: did not finish (exit 124)" <<<"$vht" && grep -q "^Session start: " <<<"$vht" \
+    && ok "vm-health cuts off a slow layout check" || bad "vm-health cuts off a slow layout check ($vht)"
+
+# guards/limits: the one home of the limits; the environment overrides them.
+lim() { sed -n "s/^$1=//p" "$repo/guards/limits"; }
+expect "vm-cleanup reads guards/limits" "$(lim DISK_WARN) $(lim DISK_STOP)" "$(env -u DISK_WARN -u DISK_STOP CHECK_LAYOUT_CONF=/dev/null PYTHONDONTWRITEBYTECODE=1 python3 -c '
+import sys; from importlib.machinery import SourceFileLoader as L
+m = L("vc", sys.argv[1]).load_module(); print(f"{m.DISK_WARN:g} {m.DISK_STOP:g}")' "$repo/guards/vm-cleanup")"
+expect "reap-orphans reads guards/limits" "$(lim MEM_WARN)" "$(env -u MEM_WARN PYTHONDONTWRITEBYTECODE=1 python3 -c '
+import sys; from importlib.machinery import SourceFileLoader as L
+print(format(L("ro", sys.argv[1]).load_module().MEM_WARN, "g"))' "$repo/guards/reap-orphans")"
+expect "the environment overrides guards/limits" 7 "$(MEM_WARN=7 PYTHONDONTWRITEBYTECODE=1 python3 -c '
+import sys; from importlib.machinery import SourceFileLoader as L
+print(format(L("ro", sys.argv[1]).load_module().MEM_WARN, "g"))' "$repo/guards/reap-orphans")"
+grep -q '[0-9]%' "$repo/guards/systemd/vm-cleanup.timer" && bad "the cleanup timer names no limit" || ok "the cleanup timer names no limit"
+
+# buildq: runs a command in a free slot; status shows it; refuses at DISK_STOP (from guards/limits or the environment).
+bq=$repo/guards/buildq
+bqo=$(XDG_RUNTIME_DIR=$tmp/bqrt BUILDQ_SLOTS=2 DISK_STOP=101 "$bq" bash -c '"$0" status' "$bq")
+grep -q "^slot 0: busy  pid [0-9]* since .*: bash -c" <<<"$bqo" && grep -q "^slot 1: free$" <<<"$bqo" \
+    && ok "buildq runs a command in a slot and status shows it" || bad "buildq runs a command in a slot and status shows it ($bqo)"
+expect "buildq status after it ends" "slot 0: free|slot 1: free" "$(XDG_RUNTIME_DIR=$tmp/bqrt BUILDQ_SLOTS=2 "$bq" status | paste -sd'|')"
+expect "buildq passes the command's exit code" 3 "$(XDG_RUNTIME_DIR=$tmp/bqrt DISK_STOP=101 "$bq" sh -c 'exit 3'; echo $?)"
+expect "buildq refuses at DISK_STOP" 3 "$(XDG_RUNTIME_DIR=$tmp/bqrt DISK_STOP=0 "$bq" true 2>/dev/null; echo $?)"
+mkdir -p "$tmp/bqg" && cp "$bq" "$tmp/bqg/" && sed 's/^DISK_STOP=.*/DISK_STOP=0/' "$repo/guards/limits" > "$tmp/bqg/limits"
+expect "buildq reads DISK_STOP from guards/limits" 3 "$(env -u DISK_STOP XDG_RUNTIME_DIR=$tmp/bqrt "$tmp/bqg/buildq" true 2>/dev/null; echo $?)"
+
+# how-i-ai-pull: hourly and catching up after downtime; fast-forwards the clone, and leaves local changes.
+pu=$repo/guards/systemd/how-i-ai-pull
+grep -qx 'OnUnitActiveSec=1h' "$pu.timer" && grep -qx 'Persistent=true' "$pu.timer" && ok "how-i-ai-pull runs hourly, persistent" || bad "how-i-ai-pull runs hourly, persistent"
+ph=$tmp/pull; mkdir -p "$ph/code"
+git init -q --bare -b main "$ph/origin.git" && git clone -q "$ph/origin.git" "$ph/up" 2>/dev/null
+echo a > "$ph/up/f" && git -C "$ph/up" add f && git -C "$ph/up" commit -q -m one && git -C "$ph/up" push -q origin main
+git clone -q "$ph/origin.git" "$ph/code/how-i-ai"
+pull() { eval "$(sed -n 's/^ExecStart=//p' "$pu.service" | sed "s#%h#$ph#g")"; }
+echo b > "$ph/up/f" && git -C "$ph/up" commit -q -am two && git -C "$ph/up" push -q origin main
+pull && expect "how-i-ai-pull fast-forwards" b "$(cat "$ph/code/how-i-ai/f")" || bad "how-i-ai-pull fast-forwards"
+echo c > "$ph/up/f" && git -C "$ph/up" commit -q -am three && git -C "$ph/up" push -q origin main
+echo mine > "$ph/code/how-i-ai/f"
+pull 2>/dev/null && bad "how-i-ai-pull fails on local changes" || expect "how-i-ai-pull fails on local changes and leaves them" mine "$(cat "$ph/code/how-i-ai/f")"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

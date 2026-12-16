@@ -41,9 +41,10 @@ if [ "$REQUIRE_SLURM" = 1 ] && [ -z "${SLURM_JOB_ID:-}" ] && [ "${CHECK_LAYOUT_A
     echo "check-layout.sh: run this inside a Slurm job, not on the login node" >&2
     exit 2
 fi
-in_list() { local w=$1; shift; for x in $1; do [ "$x" = "$w" ] && return 0; done; return 1; }
+in_list() { local w=$1; shift; for x in $1; do [ "$x" = "$w" ] && return 0; done; return 1; }  # in a list of words
+in_array() { local w=$1 x; shift; for x in "$@"; do [ "$x" = "$w" ] && return 0; done; return 1; }  # one of the arguments
 if [ $# -gt 0 ]; then ROOTS=("$@")
-else for g in "${GROUP_ROOTS[@]}"; do in_list "$g" "${ROOTS[*]}" || ROOTS+=("$g"); done; fi
+else for g in "${GROUP_ROOTS[@]}"; do in_array "$g" "${ROOTS[@]}" || ROOTS+=("$g"); done; fi
 
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
@@ -53,7 +54,7 @@ SERIOUS="no-readme no-permissions open-to-group no-backup no-root loose-top loos
 
 declare -A count=()
 serious_lines=(); minor_lines=()
-kept() { local x; for x in "${OWNER_KEEPS[@]}"; do [ "$x" = "$1" ] && return 0; done; return 1; }  # the person keeps it here on purpose
+kept() { in_array "$1" "${OWNER_KEEPS[@]}"; }  # the person keeps it here on purpose
 report() { # kind path detail
     local line
     if in_list "$1" "$SERIOUS"; then line="serious	$1	$2	$3"; serious_lines+=("$line")
@@ -154,12 +155,14 @@ check_name() {
 # project's when it has none or only a placeholder.
 own_perm() { if blank "${F[permissions]:-}"; then perm=$1; else perm=${F[permissions]}; fi; }
 check_data() { # dir project-permissions
-    local d=$1 hit perm
+    local d=$1 hit perm unfilled
     check_name "$d"
     if [ ! -f "$d/README.md" ]; then report no-readme "$d" data
     else
         read_readme "$d/README.md"
-        check_fields "$d/README.md" "$DATA_FIELDS" "fill it in: a data folder always holds research data"
+        if [ -n "$2" ]; then unfilled="delete the line: the project's covers it"
+        else unfilled="fill it in: a data folder always holds research data"; fi
+        check_fields "$d/README.md" "$DATA_FIELDS" "$unfilled"
         own_perm "$2"
         [ -z "$perm" ] && report no-permissions "$d" "a data folder holds research data: give it (or its project) a permissions: line (docs/12-data-permissions.md)"
         [ "$perm" != "$2" ] && check_group "$d" "$perm"
@@ -233,7 +236,7 @@ check_top() {
 }
 
 for root in "${ROOTS[@]}"; do
-    group=0; in_list "$root" "${GROUP_ROOTS[*]}" && group=1
+    group=0; in_array "$root" "${GROUP_ROOTS[@]}" && group=1
     [ -d "$root" ] || { report no-root "$root" "not a directory"; continue; }
     load_front_matter "$root"
     check_top loose-top "$root" README.md dirs
