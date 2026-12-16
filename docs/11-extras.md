@@ -8,7 +8,7 @@ A session on an always-on machine often makes something worth looking at as a pa
 
 - Keep what is served in one fixed folder per preview, inside the project it belongs to: `~/projects/<project>/previews/<name>/`, holding only the built pages (the scripts that build them live in the project's repo). The project's `previews/README.md` lists each preview: its name, the service (systemd unit) that serves it, the port and the URL path. That README sits beside the served folders, never inside one, so the server never publishes it. The layout check accepts `previews/` in a project, and the `guard-writes` hook allows writes there by itself.
 - Serve each with a small user service on localhost (`python3 -m http.server --bind 127.0.0.1 <port> -d ~/projects/<project>/previews/<name>`), then `tailscale serve --bg --set-path /<name> http://127.0.0.1:<port>`. Proxy mode needs no root.
-- Claude tells you the link and waits for your OK (before a merge, say). Previews hold no secrets, and research data only if every device on the tailnet is one you do this work on ([Data permissions](12-data-permissions.md)). Stop a preview's service when you no longer need it.
+- Claude tells you the link and waits for your OK (before a merge, say). Previews hold no secrets. Research data may go in a preview that only your tailnet can open ([Data permissions](12-data-permissions.md), "General rules"); never turn on Funnel for one. Stop a preview's service when you no longer need it.
 
 ## A page for passing secrets in
 

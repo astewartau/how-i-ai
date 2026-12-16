@@ -1,8 +1,8 @@
 ---
-goal: <one or two lines: what this work is for>
-status: <active | waiting | parked | done | abandoned>
-updated: <YYYY-MM-DD, the last time anything here changed>
-kind: <throwaway | consequential (consequential if any output is publishable or backs a figure)>
+goal: <required: one or two lines: what this work is for>
+status: <required: active | waiting | parked | done | abandoned>
+updated: <required: YYYY-MM-DD, the last time anything here changed>
+kind: <required: throwaway | consequential (consequential if any output is publishable or backs a figure)>
 backup: <where the promoted results are kept: RDM path, OneDrive folder or GitHub repo; needed once kind is consequential and status is done>
 inputs: <optional: data/ folders of this project, or other projects' data by full path>
 code: <optional: repo@commit, and the scripts here that ran>

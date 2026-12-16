@@ -5,7 +5,7 @@ description: Use when asked where something goes, on finding something loose, or
 
 # Where does this go?
 
-0. **If the person wants work done on it**, start the work with the `new-work` skill and bring the file in (copy it to the work folder's `inputs/`, or to a new `data/` folder if it is data); never write beside it. Offer to move the original into the layout too; it stays where it is until they say.
+0. **If the person wants work done on it**, start the work with the `new-work` skill and bring the file in as its step 5 says.
 1. **Work out what it is.** Look at the name, type, contents (headers only for data; never print personal information: RULES.md, "Data permissions"), any README nearby, and where it came from. If it's unclear, ask one short question.
 2. **Find its place** from the person's file (roots, documents folders) and `RULES.md`:
    - code → a repo in `~/code`;

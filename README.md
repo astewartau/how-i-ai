@@ -83,7 +83,7 @@ On top of that, optional and independent of the above:
 
 ## Updating
 
-Your clone is pulled every hour (the timer from `SETUP.md`, step 4), so your hooks, scripts and skills follow `main` within the hour. `main` only takes changes whose `check` workflow passed. To stay on one version, stop the pull timer, or check out a tag or commit. If a hook misbehaves: each hook lets the command through when it fails itself, and you can remove its entry from `~/.claude/settings.json` and open an issue.
+Your clone is pulled every hour by the user timer in [`guards/systemd/`](guards/systemd/) (`how-i-ai-pull.timer`, installed in `SETUP.md`, step 4), so your hooks, scripts and skills follow `main` within the hour. `main` only takes changes whose `check` workflow passed. There are no tags: to stay on one version, stop the timer (`systemctl --user disable --now how-i-ai-pull.timer`) and check out a commit. If a hook misbehaves: each hook lets the command through when it fails itself, and you can remove its entry from `~/.claude/settings.json` and open an issue.
 
 ## This is my setup
 

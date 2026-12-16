@@ -19,7 +19,7 @@ A **root** is a folder that holds only project folders: `~/projects` by default,
 | Notes, to-do | OneDrive `notes/` (an Obsidian vault) | See [Notes vault](07-notes-vault.md). |
 | Temporary | The work folder's `tmp/`, or the session scratchpad; caches in `~/.cache` (on a cluster, its temp space) | Nothing may depend on it: no envs, no results, no notes. `finish-work` deletes the work folder's `tmp/`. |
 
-Something waiting for a backup that isn't available yet (RDM down, say) waits where it is, with `backup: pending: <where>` in its README. Decisions and status live in the file they govern (`RULES.md`, "Files stay small").
+Something waiting for a backup that isn't available yet (RDM down, say) waits where it is, with `backup: pending: <where>` in its README.
 
 On Bunya the same shape lives under scratch: `$SCR/projects/<project>/{data,work,env}`. See [Bunya](04-bunya.md).
 
@@ -68,8 +68,7 @@ The first stage that goes wrong is...
 
 Required for every project, because its `permissions:` line covers everything inside.
 
-- Required: `purpose`, `status`; `permissions` when the project holds research data.
-- Optional: `owner`, `updated`, and `repos`: the repos in `~/code` the project uses, comma-separated (`repos: repo-a, repo-b`), so a session starting in the project knows which code it touches.
+- The fields are in [`templates/project-README.md`](../templates/project-README.md), which marks the required ones. `repos:` lists the repos in `~/code` the project uses, so a session starting in the project knows which code it touches.
 - The text below the header holds the project's lasting decisions (what was chosen and why, rules for its data) and its current state. Rewrite it to describe now; history is in git, the work folders and their READMEs.
 
 ## work/
@@ -87,7 +86,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 
 Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.
 
-A work folder that produces results anyone may need again has a `run.sh` that reproduces them in one command: it runs the scripts, submits the cluster jobs and executes any notebook from start to end, and writes job IDs and the code commit to `logs/`. Notebooks are fine for exploring and for figures; `run.sh` is what makes the folder rerunnable, and agents can run and check it easily.
+A work folder that produces results anyone may need again has a `run.sh` that reproduces them in one command: it runs the scripts, submits the cluster jobs through `jsub` (never `sbatch`; the `submit-job` skill) and executes any notebook from start to end, and writes job IDs and the code commit to `logs/`. Notebooks are fine for exploring and for figures; `run.sh` is what makes the folder rerunnable, and agents can run and check it easily.
 
 ## env/
 
@@ -98,7 +97,7 @@ One environment per project, in `env/` (named ones in `env/<name>`), built with 
 Untouched copies of external data, and results promoted from `work/`.
 
 - Make it read-only straight after copying: `chmod -R a-w <dir>`. This guards against accidental edits; the check lists a writable one as minor.
-- README from [`templates/data-README.md`](../templates/data-README.md). Required: `what`, `source`, `manifest` (file list and checksums, or the manifest file's name), `backup` (or "not needed: copy of <source>"), `updated`. Optional: `by`, `changed` (only if it differs from its source), `permissions`.
+- README from [`templates/data-README.md`](../templates/data-README.md), which marks the required fields.
 - Shared data lives in one project's `data/`; other projects refer to it by path. Never keep a second copy.
 
 ## Where Claude may write
@@ -130,9 +129,9 @@ Fix them all, then move. If something can't be fixed now, leave the item where i
 
 A branch records what it is for in git itself, so any later session can pick it up:
 
-- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <account> account (<email>) · "<session title>" · <date>` (the `claude-whoami` line). [`branches/branch-start`](../branches/branch-start) makes the branch from the default branch (as a worktree `<repo>--<branch>` in `WORKTREES_DIR` if you use worktrees, with its build folders such as `target/` seeded from the main checkout by [`branches/seed-target`](../branches/seed-target)) and writes that commit; `--title "<session title>"` fills in the title. The branch tracks nothing until `--pr` pushes it and opens a draft pull request with the goal as its body. To pick up an existing branch, run `seed-target` after a plain `git worktree add`. A repo can be named instead of given as a path: `branch-start` looks for it in the code folders (`CODE_ROOTS` in the layout config).
+- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <account> account (<email>) · "<session title>" · <date>` (the `claude-whoami` line). [`branches/branch-start`](../branches/branch-start) makes the branch from the default branch (as a worktree `<repo>--<branch>` in `WORKTREES_DIR` if you use worktrees, with its build folders such as `target/` seeded from the main checkout by [`branches/seed-target`](../branches/seed-target)) and writes that commit; `--title "<session title>"` fills in the title. The `Started by:` line names the Claude account and its email, and it stays in the repo's history; that is fine, in public repos too. The branch tracks nothing until `--pr` pushes it and opens a draft pull request with the goal as its body. To pick up an existing branch, run `seed-target` after a plain `git worktree add`. A repo can be named instead of given as a path: `branch-start` looks for it in the code folders (`CODE_ROOTS` in the layout config).
 - When work pauses: one empty commit, `Status: <done | next: ... | blocked: ...>`.
-- Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch in the code folders (`CODE_ROOTS`, or folders given to it) with its goal, latest status and last commit date, and flags branches with no goal.
+- Before picking up a branch, read them: `git log --format=%B <default>..<branch>` (`<default>` is the repo's default branch). [`branches/branch-status`](../branches/branch-status) lists every unmerged branch in the code folders (`CODE_ROOTS`, or folders given to it) with its goal, latest status and last commit date, and flags branches with no goal.
 - No progress notes in the branch: those belong in the work folder. Documents of decisions the repo needs (a design note, the figures behind a choice) are fine. A squash merge folds the empty commits away.
 
 ## Checking it
