@@ -9,18 +9,8 @@ A big job lives where any other piece of work does: `~/projects/<p>/work/YYYY-MM
 - **The README holds the state**: the goal, what is running, what is done, what is next, the decisions made for this job (with their dates), and what waits on the person (each with options and a recommendation). It is rewritten as things change, so it always describes now, and kept to about a page.
 - **`log.md` in the same folder**: one dated line each time a worker, agent or check finishes something, gets blocked or changes the plan, for example `2026-12-14 16:20 scoring worker: re-score done, results in work/2026-12-14-rescore`. Lines are only added, never edited. It belongs to this job and ends with it: `finish-work` keeps what matters in the README.
 - **Pieces that are work of their own** (one worker's analysis, a cluster run) get their own work folders, named in the big job's README.
-- **Decisions that outlast the job** go where they apply: the repo's docs or `CONTRIBUTING.md`, the project's README, a `CLAUDE.md`. Not in a decisions file that grows forever.
+- **Decisions that outlast the job**, the lead's standing rules for a project, and the person's to-do items go in the file they govern (`RULES.md`, "Files stay small"), as does each worker's brief.
 - **History across chats** comes from git and the session transcripts.
-
-**Where the rest lives:**
-
-| What | Where |
-|---|---|
-| The job's state, what waits on the person | the big job's work README |
-| The lead's standing rules for a project (how it merges, what it may decide alone) | the project's README, or the repo's `CONTRIBUTING.md` or `CLAUDE.md` |
-| Rules for a machine (services, guards, what never connects) | the person's machine file |
-| The person's own to-do items that come out of the job | the notes vault's to-do list |
-| A worker's brief | `brief.md` in the work folder it is for |
 
 Any new chat can read the README and the log and carry on. That matters, because chats end, machines restart and context runs out.
 
@@ -40,4 +30,4 @@ The next two points are one way to run it, the way I do; set your own in the pro
 
 Some decisions aren't the lead's to make: changing a default users rely on, changing a published method, a study direction, a release, deleting anything that isn't clearly temporary. These go to the person as options with a recommendation, are listed in the big job's README, and work carries on with whatever doesn't depend on them.
 
-**Who is working where** (optional, if you use more than one account or chat): a work README's `claude:` line names the account and chat working there now, and its `## Sessions` list has a dated line for each change ([`templates/work-README.md`](../templates/work-README.md)), so the person can see which chat to open to pick the work up.
+**Who is working where**: a work README's `claude:` line names the account and session that last worked in the folder, and each session that works there refreshes it ([`templates/work-README.md`](../templates/work-README.md)), so the person can see which chat to open to pick the work up.
