@@ -1,6 +1,6 @@
 ---
-purpose: <what the project is>
-status: <active | waiting | parked | done | abandoned>
+purpose: <required: what the project is>
+status: <required: active | waiting | parked | done | abandoned>
 permissions: <research data only, else delete this line: a preset, then answers that differ (how-i-ai docs/12-data-permissions.md)>
 owner: <optional: who>
 repos: <optional: the repos in ~/code this project uses, comma-separated, e.g. repo-a, repo-b>

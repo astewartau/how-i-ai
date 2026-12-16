@@ -68,8 +68,7 @@ The first stage that goes wrong is...
 
 Required for every project, because its `permissions:` line covers everything inside.
 
-- Required: `purpose`, `status`; `permissions` when the project holds research data.
-- Optional: `owner`, `updated`, and `repos`: the repos in `~/code` the project uses, comma-separated (`repos: repo-a, repo-b`), so a session starting in the project knows which code it touches.
+- The fields are in [`templates/project-README.md`](../templates/project-README.md), which marks the required ones. `repos:` lists the repos in `~/code` the project uses, so a session starting in the project knows which code it touches.
 - The text below the header holds the project's lasting decisions (what was chosen and why, rules for its data) and its current state. Rewrite it to describe now; history is in git, the work folders and their READMEs.
 
 ## work/
