@@ -1,7 +1,8 @@
 #!/bin/bash
 # One job in a work folder on scratch: /scratch/user/$USER/projects/<project>/work/YYYY-MM-DD-slug/
 # State every resource. Size them from a test run (seff <jobid>).
-# Submit it with jsub, which checks it against the rules, creates logs/ and records the job:
+# Submit it with jsub, which checks it against the rules, creates logs/, records the job and runs it
+# in this work folder, so relative paths below count from there:
 #   ~/bin/jsub /scratch/user/$USER/projects/<project>/work/<YYYY-MM-DD-slug>/job.slurm
 # (Slurm itself does not create the log folder: a job whose log can't be opened fails without a trace.)
 #SBATCH --job-name=<name>
@@ -22,7 +23,5 @@ export APPTAINER_TMPDIR=$TMPDIR
 export APPTAINER_CACHEDIR=/scratch/user/$USER/cache/apptainer
 export UV_CACHE_DIR=/scratch/user/$USER/cache/uv
 
-WORK=/scratch/user/$USER/projects/<project>/work/<YYYY-MM-DD-slug>
-cd "$WORK"
 # Inputs come from this project's data/ folders (read-only), never straight from RDM.
 <project env>/bin/python scripts/run.py --in ../../data/<dataset> --out results/
