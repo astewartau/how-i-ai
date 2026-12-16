@@ -301,6 +301,22 @@ expect "hook blocks salloc --qos=viz" 2 "$(h "ssh bunya salloc --partition=gpu_c
 expect "hook allows srun on gpu_cuda" 0 "$(h "ssh bunya 'srun --partition=gpu_cuda --qos=gpu hostname'")"
 expect "hook blocks sbatch behind until" 2 "$(h "ssh bunya 'until sbatch job.slurm; do sleep 60; done'")"
 expect "hook blocks sbatch behind while !" 2 "$(h "ssh bunya 'while ! sbatch job.slurm; do sleep 60; done'")"
+expect "hook blocks sbatch in a heredoc to bash -s" 2 "$(h "ssh bunya bash -s <<'EOF'
+cd x
+sbatch job.slurm
+EOF")"
+expect "hook blocks sbatch in a heredoc to the login shell" 2 "$(h "ssh -T bunya <<EOF
+sbatch job.slurm
+EOF")"
+expect "hook allows jsub in a heredoc" 0 "$(h "ssh bunya bash -s <<'EOF'
+~/bin/jsub job.slurm
+EOF")"
+expect "hook allows a heredoc written to a file there" 0 "$(h "ssh bunya 'cat > run.sh' <<'EOF'
+sbatch job.slurm
+EOF")"
+expect "hook allows a local heredoc naming sbatch" 0 "$(h "cat > notes.md <<'EOF'
+ssh bunya sbatch job.slurm
+EOF")"
 
 # guard-writes hook: where Claude may write.
 gw=$repo/settings/guard-writes
@@ -377,8 +393,8 @@ mkdir -p "$gh/code/repo/layout" "$gh/.config/work-layout"
 cp "$tmp/gw.conf" "$gh/code/repo/layout/host.conf"
 ln -s "$gh/code/repo/layout/host.conf" "$gh/.config/work-layout/host.conf"
 expect "gw: the layout config by its real path asks" ask "$(GWCONF=$gh/.config/work-layout/host.conf w "$gh/code/repo/layout/host.conf")"
-expect "gw log mode: the hook itself still asks" ask "$(GWCONF=$tmp/gwlog.conf w "$gw")"
-expect "gw log mode: the layout check still asks" ask "$(GWCONF=$tmp/gwlog.conf w "$repo/layout/check-layout.sh")"
+expect "gw log mode: the hook itself is code like any other" allow "$(GWCONF=$tmp/gwlog.conf w "$gw")"
+expect "gw log mode: so is the layout check" allow "$(GWCONF=$tmp/gwlog.conf w "$repo/layout/check-layout.sh")"
 expect "gw: heredoc body is not parsed" ask "$(b "cat <<'EOF' > ~/x.md
 don't > /tmp/nothing
 EOF")"
@@ -388,6 +404,15 @@ expect "gw: README written first in the same command" allow "$(b "mkdir -p $nw/i
 X
 cp ~/Downloads/a.docx $nw/inputs/")"
 expect "gw: no README in the command is refused" deny "$(b "mkdir -p $nw/x && cp a $nw/x/"  "$ok_wf")"
+expect "gw: cp -r making a dated folder with no README is refused" deny "$(b "cp -r stuff $nw" "$ok_wf")"
+expect "gw: mv making a dated folder with no README is refused" deny "$(b "mv olddir $nw/" "$ok_wf")"
+expect "gw: rsync making a dated folder with no README is refused" deny "$(b "rsync -a src/ $nw/" "$ok_wf")"
+expect "gw: moving a work folder that has its README" allow "$(b "mv $ok_wf $nw")"
+expect "gw: cp -r with the README written first" allow "$(b "mkdir -p $nw && echo --- > $nw/README.md && cp -r stuff/. $nw/" "$ok_wf")"
+expect "gw: cp into a work folder that has its README" allow "$(b "cp -r stuff $ok_wf/" "$gh/code")"
+expect "gw: cd - makes the folder unknown" allow "$(b 'cd - && touch x' "$gh/code")"
+expect "gw: >& file is a target" deny "$(b "make >& $tmp/faketmp/build.log")"
+expect "gw: >&2 is not a target" allow "$(b 'echo x >&2; echo y >&-')"
 expect "gw: comment is ignored" allow "$(b "# echo > $tmp/faketmp/x
 ls")"
 expect "gw: an apostrophe in a comment, then a stray write asks" ask "$(b "# the person's notes

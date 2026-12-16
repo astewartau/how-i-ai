@@ -2,7 +2,8 @@
 
 It splits a Bash command line into words and operators the way the shell does for plain
 commands: quotes, backslashes, comments, heredocs and line continuations. Comments and heredoc
-bodies are left out. Nothing is expanded: $VAR, $(...), ~ and globs stay as written.
+bodies are left out of the words; heredoc_commands gives the bodies for a hook that reads them.
+Nothing is expanded: $VAR, $(...), ~ and globs stay as written.
 """
 import os
 import re
@@ -30,9 +31,10 @@ class Op(str):
     """An operator: one of REDIRECTS or SEPARATORS."""
 
 
-def tokens(command):
+def tokens(command, bodies=None):
     """The words (Word) and operators (Op) of a command line. Comments, heredoc bodies and the
-    << with its delimiter are left out. Raises ValueError on an unclosed quote."""
+    << with its delimiter are left out. If bodies is a list, each heredoc body is added to it as
+    (n, text), n being the number of tokens before its <<. Raises ValueError on an unclosed quote."""
     out, heredocs = [], []
     parts, quoted, subst = None, False, False  # the word being read; parts is None between words
     i, n = 0, len(command)
@@ -95,18 +97,22 @@ def tokens(command):
             if op in HEREDOCS:
                 m = DELIMITER.match(command, i)
                 if m:
-                    heredocs.append(next(g for g in m.groups() if g is not None))
+                    heredocs.append((next(g for g in m.groups() if g is not None), len(out)))
                     i = m.end()
                 continue
             out.append(Op(op))
             while op == "\n" and heredocs:  # the body starts on the next line
-                delimiter = heredocs.pop(0)
+                delimiter, at = heredocs.pop(0)
+                lines = []
                 while i < n:
                     end = command.find("\n", i)
                     end = n if end < 0 else end
                     line, i = command[i:end], end + 1
                     if line.strip() == delimiter:
                         break
+                    lines.append(line)
+                if bodies is not None:
+                    bodies.append((at, "\n".join(lines)))
     finish()
     return out
 
@@ -117,23 +123,36 @@ def is_fd(toks, i):
         and not isinstance(toks[i], Op)
 
 
-def commands(command):
-    """The simple commands in a command line, each a list of words, without redirections."""
-    out, words, toks, i = [], [], tokens(command), 0
+def split(toks):
+    """(words, first, end) for each simple command in toks, without redirections; first and end
+    are the indexes of its first token and of the separator after it."""
+    out, words, first, i = [], [], 0, 0
     while i < len(toks):
         tok = toks[i]
         if isinstance(tok, Op) and tok in REDIRECTS:
             i += 1  # and its file
         elif isinstance(tok, Op):
             if words:
-                out.append(words)
-            words = []
+                out.append((words, first, i))
+            words, first = [], i + 1
         elif not is_fd(toks, i):
             words.append(tok)
         i += 1
     if words:
-        out.append(words)
+        out.append((words, first, len(toks)))
     return out
+
+
+def commands(command):
+    """The simple commands in a command line, each a list of words, without redirections."""
+    return [words for words, _, _ in split(tokens(command))]
+
+
+def heredoc_commands(command):
+    """(words, bodies) for each simple command: bodies are the texts of its heredocs."""
+    bodies = []
+    toks = tokens(command, bodies)
+    return [(words, [text for at, text in bodies if first <= at <= end]) for words, first, end in split(toks)]
 
 
 def strip_wrappers(words):

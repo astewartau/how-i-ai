@@ -3,7 +3,8 @@
 cluster over ssh that submits a job with sbatch directly, so every job goes through jsub,
 which checks the job against the layout and the cluster rules first. It also refuses srun or
 salloc there on the gpu_viz partition or the viz QoS, which jsub would refuse in a script.
-Only the command given to `ssh [options] <cluster>` is read; text elsewhere (a local commit
+Only the command given to `ssh [options] <cluster>` is read, and a heredoc fed to that ssh
+when it runs a shell there (no command, or bash/sh/zsh); text elsewhere (a local commit
 message, a grep) never matches.
 Wire it up in ~/.claude/settings.json (see settings/settings.example.json).
 Claude Code passes the tool call as JSON on stdin; exit 2 blocks the command and stderr is
@@ -79,9 +80,14 @@ def problem(text):
 
 def main():
     command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
-    for words in shellwords.commands(command):
+    for words, bodies in shellwords.heredoc_commands(command):
         remote = remote_command(shellwords.strip_wrappers(words) or [""])
-        why = remote is not None and problem(remote)
+        if remote is None:
+            continue
+        # A heredoc is the script a shell there runs: ssh host <<EOF, ssh host bash -s <<EOF.
+        shell = shellwords.strip_wrappers(shellwords.commands(remote)[0]) if remote.strip() else []
+        scripts = bodies if not shell or os.path.basename(shell[0]) in SHELLS else []
+        why = next((w for text in [remote, *scripts] if (w := problem(text))), None)
         if why:
             print(f"require-jsub: {why}.", file=sys.stderr)
             return 2
