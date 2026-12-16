@@ -57,7 +57,7 @@ A blanket rule like "research data stays out of the chat" is too strict for most
 
 ## Keep the human decisions with the human
 
-Claude can make a lot of decisions quickly, and some of them aren't its to make: changing a default that users rely on, changing a published method, choosing a study direction. I ask it to present options with a recommendation for those. A big job's README lists what waits on me; a decision, once made, goes in the file it governs.
+Claude can make a lot of decisions quickly, and some of them aren't its to make. `RULES.md` ("Secrets and decisions") lists them and says how Claude presents them. A big job's README lists what waits on me; a decision, once made, goes in the file it governs.
 
 ## Talk more than type
 

@@ -82,7 +82,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - The fields, and which are required, are in the template.
 - `claude` names the account and session that last worked in the folder (`claude-whoami --title "<session title>"`, in `guards/`), so you know which chat to open to pick the work up. Without a title it says `title not recorded (session <8-character id>)`. Each session that works in the folder refreshes it; agents leave it as it is, since it names the session that started them.
 - `kind` is one of two:
-  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive, or a private Git repo if the data's Q5 allows it), and record where in both READMEs.
+  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM or OneDrive unless the data's Q13 limits storage; a private Git repo only if its Q5 allows it), and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
 
 Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.
@@ -111,7 +111,7 @@ The rules are in [`RULES.md`](../RULES.md) ("Where Claude may write"), loaded in
 - The person's own places (home, Downloads, Desktop, anything in `OWNER_KEEPS`) are theirs to tidy. Claude may suggest a tidy there and never moves anything on its own initiative.
 - The `guard-writes` hook ([`settings/`](../settings/README.md)) enforces this: a write elsewhere shows the person a permission prompt with the reason, and only the person can approve it.
 
-**Temporary files.** Small ones go in the session scratchpad (Claude Code gives each session one). Larger ones, or ones that must outlive the session, go in the work folder's `tmp/`. Nothing may depend on `tmp/`: no code, no envs, no results and no notes. `finish-work` deletes it, and the check lists a `tmp/` left in finished work. Tool caches go in `~/.cache`.
+**Temporary files.** Small ones go in the session scratchpad (Claude Code gives each session one). Larger ones, or ones that must outlive the session, go in the work folder's `tmp/`. Nothing may depend on `tmp/`: no code, no envs, no results and no notes. `finish-work` deletes it, and the check lists a `tmp/` left in finished work. Tool caches go in `~/.cache` (on a cluster, its temp space).
 
 **Results for people to open.** Results or figures copied to a documents folder (OneDrive or similar) get a `README.md` in that folder, written at the moment of copying, from [`templates/results-README.md`](../templates/results-README.md): the question, the answer in plain words, how it was made, the key numbers, the limits, what each file is, and where the work folder and its `run.sh` are. These copies are what people open later, away from the work folder, so they must make sense on their own.
 
@@ -130,16 +130,16 @@ Fix them all, then move. If something can't be fixed now, leave the item where i
 
 A branch records what it is for in git itself, so any later session can pick it up:
 
-- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <account> account (<email>) · "<session title>" · <date>` (the `claude-whoami` line). [`branches/branch-start`](../branches/branch-start) makes the branch from the default branch (as a worktree `<repo>--<branch>` in `WORKTREES_DIR` if you use worktrees) and writes that commit; `--title "<session title>"` fills in the title. The branch tracks nothing until `--pr` pushes it and opens a draft pull request with the goal as its body. A repo can be named instead of given as a path: `branch-start` looks for it in the code folders (`CODE_ROOTS` in the layout config, or `CODE_DIR=<folder>` for one run).
+- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <account> account (<email>) · "<session title>" · <date>` (the `claude-whoami` line). [`branches/branch-start`](../branches/branch-start) makes the branch from the default branch (as a worktree `<repo>--<branch>` in `WORKTREES_DIR` if you use worktrees) and writes that commit; `--title "<session title>"` fills in the title. The branch tracks nothing until `--pr` pushes it and opens a draft pull request with the goal as its body. A repo can be named instead of given as a path: `branch-start` looks for it in the code folders (`CODE_ROOTS` in the layout config).
 - When work pauses: one empty commit, `Status: <done | next: ... | blocked: ...>`.
-- Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch in the code folders (`CODE_ROOTS`, or `CODE_DIR`, or folders given to it) with its goal, latest status and last commit date, and flags branches with no goal.
+- Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch in the code folders (`CODE_ROOTS`, or folders given to it) with its goal, latest status and last commit date, and flags branches with no goal.
 - No progress notes in the branch: those belong in the work folder. Documents of decisions the repo needs (a design note, the figures behind a choice) are fine. A squash merge folds the empty commits away.
 
 ## Checking it
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: something a later session can't make sense of, or data in a place it may not be. A folder with no README, data with no `permissions:` line, data in a group root that the group may not see, finished consequential work with no backup, a missing root, and anything loose (links included) where only the layout belongs.
+- **serious**: something a later session can't make sense of, or data in a place it may not be. A folder with no README, data with no `permissions:` line, data in a group root that the group may not see, finished consequential work with no backup, a missing root, and anything loose (links included) where only the layout belongs: at the top of a root, a project, its `work/`, `data/` or `previews/`, a code folder, home or another `TOP_CHECKS` folder.
 - **minor**: untidiness that doesn't stop a session understanding what it finds, such as a writable `data/` folder, a blank field or a `tmp/` left in finished work.
 
 The script's header and its `SERIOUS` list name every kind of finding; the [`tidy-check`](../templates/skills/tidy-check/SKILL.md) skill says how to fix each one.

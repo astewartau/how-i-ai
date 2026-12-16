@@ -28,6 +28,6 @@ The next two points are one way to run it, the way I do; set your own in the pro
 
 ## What stays with the person
 
-Some decisions aren't the lead's to make: changing a default users rely on, changing a published method, a study direction, a release, deleting anything that isn't clearly temporary. These go to the person as options with a recommendation, are listed in the big job's README, and work carries on with whatever doesn't depend on them.
+The person's decisions are listed in `RULES.md` ("Secrets and decisions"). In a big job, the lead lists each one in the job's README while it waits.
 
 **Who is working where**: a work README's `claude:` line names the account and session that last worked in the folder, and each session that works there refreshes it ([`templates/work-README.md`](../templates/work-README.md)), so the person can see which chat to open to pick the work up.

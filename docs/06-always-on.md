@@ -16,14 +16,7 @@ Notes:
 
 ## Guards
 
-Many Remote Control sessions with their agents, dev servers and browsers can use up a machine's memory until it stops responding, even over SSH. So my work VM runs a few small guards, in [`guards/`](../guards/) (setup steps in [`guards/README.md`](../guards/README.md)):
-
-- **A memory cap** on everything my user runs (a systemd slice), so the machine stays reachable over SSH when sessions use too much.
-- **earlyoom**, which ends the largest Claude, node, browser or Python process first when memory runs out.
-- **`vm-health`**: memory, disk and leftover processes. Its `--hook` form runs at the start of every session, so Claude sees the numbers (and the layout check's serious count) before it starts anything heavy, and starts the fixes below when a limit is passed.
-- **`vm-cleanup`** (daily): frees disk without losing anything that can't be rebuilt: idle build folders, merged worktrees, old container images, and caches when the disk is nearly full. It lists what it would not delete for me to decide.
-- **`reap-orphans`** (hourly): ends processes whose Claude session has gone and that have sat idle for hours.
-- **`buildq`**: lets only two heavy builds run at once; the rest wait their turn.
+Many Remote Control sessions with their agents, dev servers and browsers can use up a machine's memory until it stops responding, even over SSH. So my work VM runs a few small guards, in [`guards/`](../guards/): a memory cap on everything my user runs, earlyoom, a health check at the start of every session (`vm-health --hook`, which also starts the cleanup when a limit is passed), a daily disk cleanup, an hourly reaper of processes left by finished sessions, and a queue for heavy builds. What each does and how to set it up is in [`guards/README.md`](../guards/README.md).
 
 I also ask Claude to stop the dev servers and browsers it starts once it is done with them.
 

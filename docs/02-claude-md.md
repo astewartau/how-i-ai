@@ -13,7 +13,7 @@ Every session loads three files, and each thing is written in exactly one of the
 
 | File | Holds | Where it lives |
 |---|---|---|
-| [`RULES.md`](../RULES.md) | The rules: where things go, where Claude may write, moving and deleting, code branches, file budgets, resources, secrets | This repo, imported from your clone at `~/code/how-i-ai`. The same for everyone; `git pull` brings in changes |
+| [`RULES.md`](../RULES.md) | The rules: where things go, where Claude may write, moving and deleting, code branches, file budgets, resources, data permissions, secrets and the person's decisions | This repo, imported from your clone at `~/code/how-i-ai`. The same for everyone; `git pull` brings in changes |
 | `MY-COMPUTERS.md` | Facts about your computers: machines, connections, accounts, roots, documents and notes, projects and their data permissions, rules that never bend, and any deliberate override of `RULES.md` | Your private repo. Start from [`templates/my-computers.md`](../templates/my-computers.md) |
 | `machines/<machine>.md` | Which machine this is, its layout, and what only it has (guards, services, mounts) | Your private repo, linked as `~/.claude/CLAUDE.md`. Start from [`templates/machine.md`](../templates/machine.md) |
 
@@ -61,4 +61,4 @@ Claude Code reads `CLAUDE.md`; most other coding agents (Codex, Copilot, Cursor,
 
 ## Size
 
-The budget for everything loaded at session start is in `RULES.md` ("Files stay small"), and why it matters is in [Principles](01-principles.md). `guards/vm-health --hook` counts it at the start of every session: the words in `~/.claude/CLAUDE.md` and its `@` imports, any `CLAUDE.md` in the start folder, and the memory index, against `WORD_BUDGET` (default 3,000). It warns when the count is over.
+The budget for everything loaded at session start is in `RULES.md` ("Files stay small"), and why it matters is in [Principles](01-principles.md). `guards/vm-health --hook` counts it at the start of every session: the words in `~/.claude/CLAUDE.md`, each `CLAUDE.md` from the start folder up to `/`, their `@` imports, and the memory index of the start folder's repository ([Memory](09-memory.md)), against `WORD_BUDGET` (default 3,000). It warns when the count is over.
