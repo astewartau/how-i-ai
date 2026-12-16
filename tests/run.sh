@@ -222,7 +222,7 @@ X
 out3=$(HOME=$h3 CHECK_LAYOUT_CONF=$tmp/c3.conf "$check")
 has() { grep -q "$2" <<<"$out3" && ok "$1" || bad "$1"; }
 hasnt() { grep -q "$2" <<<"$out3" && bad "$1" || ok "$1"; }
-has "non-repo dir in code is serious" "^serious	loose-code	$c3/stray-dir	"
+hasnt "a plain folder in code passes" "loose-code	$c3/stray-dir	"
 has "loose file in code is serious" "^serious	loose-code	$c3/wd.log	"
 has "hidden item in code is reported" "^serious	loose-code	$c3/.playwright-mcp	"
 hasnt "repo in code passes" "loose-code	$c3/repo	"

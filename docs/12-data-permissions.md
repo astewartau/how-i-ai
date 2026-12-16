@@ -4,9 +4,9 @@ What may happen to each dataset: whether Claude may see its personal information
 
 ## General rules
 
-- **Storage.** Any dataset may be kept on any of the person's work machines, the cluster and its research storage, and the institution's own synced storage (such as UQ OneDrive), and moved between them over their private network, unless the dataset's Q13 says otherwise. That is neither sharing nor publishing. The person's own files name any machine work data must never reach. Files and folders get no permission management: personal folders need nothing, and anything in a group folder is open to the group (the placement rule is in `RULES.md`, "Where things go").
+- **Storage.** Any dataset may be kept on any of the person's work machines, the cluster and its research storage, and the person's own folders in the institution's synced storage (such as UQ OneDrive, which only the person can open), and moved between them over their private network. That is neither sharing nor publishing. A copy in synced storage sits away from its project, so the `README.md` beside it gives its `permissions:` line. The person's own files name any machine work data must never reach. Files and folders get no permission management: personal folders need nothing, and anything in a group folder is open to the group (the placement rule is in `RULES.md`, "Where things go").
 - **Viewing and analysing.** Q2 is about Claude viewing the images: opening or rendering them to look at. Analysing them by script (quantitative QC, measurements, statistics) is always allowed for data Claude may work with, and its results may be shown in the chat when they hold nothing personal.
-- **Private online spaces** (Q5): a private repository, a private OSF project or a private Hugging Face dataset that only the person and the people Q3 and Q4 allow can open. Uploading to any other online service counts as publishing, and so does making a private space public. The institution's own synced storage is the exception: it counts as storage (above).
+- **Private online spaces** (Q5): a private repository, a private OSF project or a private Hugging Face dataset that only the person and the people Q3 and Q4 allow can open. Uploading to any other online service counts as publishing, and so does making a private space public. The person's own folders in the institution's synced storage are the exception: they count as storage (above).
 - **Personal information** is never published or shown in the chat unless the dataset's answers allow it (Q1 for the chat).
 - Volumes never go in git. A few example images per paper may go in a repo when Q10 allows it.
 - **New data** whose permissions aren't written down: what is allowed until the person answers is in `RULES.md`, "Data permissions"; [`templates/data-permissions.md`](../templates/data-permissions.md) is the list to go through with them.
@@ -31,7 +31,7 @@ Answers are `yes`, `no` or `ask`, except Q11 to Q13, which take a few words, and
 | Q10 | May a few example images appear in papers? |
 | Q11 | What anonymisation is needed before it is shared outside the group or published (defacing, stripping headers, dates to ages, IDs to study codes)? `none` if none is needed. |
 | Q12 | Who must agree before anything is published: no one, the person, or the provider? |
-| Q13 | Any required acknowledgement, deletion date or storage limit (`no cloud storage`)? Per dataset; no preset. |
+| Q13 | Any required acknowledgement or deletion date? Per dataset; no preset. |
 
 ## Presets
 
