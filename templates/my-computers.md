@@ -1,6 +1,6 @@
 # <Your name>'s computers
 
-Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.md`, imported next to this file by every machine file. Keep this short: it is loaded in every session. (Save as `~/code/<private-repo>/MY-COMPUTERS.md`.)
+Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.md`, imported next to this file by every machine file. Keep this short: it is loaded in every session. (Save as `~/code/<private-repo>/MY-COMPUTERS.md`.) Lines marked `<UQ example>` show a University of Queensland setup: replace them with your own, or delete them.
 
 ## Machines
 
@@ -8,7 +8,7 @@ Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.
 |---|---|---|---|---|
 | `laptop` | `<hostname>` | <the machine I use directly> | <yes/no> | <work and personal files> |
 | `<work-vm>` | `<hostname>` | <work development, mostly driven through Claude; always on> | yes | <work only> |
-| `bunya` | `bunya.rcc.uq.edu.au` | UQ's cluster: heavy compute and research data | never (RCC's rule) | research data |
+| `<UQ example>` `bunya` | `bunya.rcc.uq.edu.au` | UQ's cluster: heavy compute and research data | never (RCC's rule) | research data |
 
 ## Who may connect to whom
 
@@ -18,7 +18,7 @@ Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.
 
 - Claude: <which accounts, on which machines; if one machine has two, their config folders>.
 - GitHub: <user or organisations>. Cloud storage: <e.g. UQ OneDrive, mounted at `~/onedrive`>.
-- Cluster: user `<username>`, Slurm account `<account>` (details in my cluster file below).
+- `<UQ example>` Cluster: user `<username>`, Slurm account `<account>` (details in my cluster file below).
 
 ## Where things live
 
@@ -26,12 +26,12 @@ Facts about my own computers and files. The rules are in `~/code/how-i-ai/RULES.
 |---|---|
 | Code | `~/code/<repo>`, flat (worktrees in `~/code/.worktrees/`) |
 | Projects | `~/projects/<project>/{work,data,env,previews}` on <machines>; temporary files in the work folder's `tmp/` |
-| Documents | `~/onedrive`: Claude writes in <folders, e.g. `research`, `teaching`>; the top and the provider's own folders are mine |
-| Notes and to-do | `~/onedrive/notes` (follow its `Conventions.md`) |
-| Research data, heavy results | Bunya scratch and RDM; bring back only small results |
-| My guides | Before any Bunya work, read `~/code/how-i-ai/bunya/BUNYA.md`, then my details in `~/code/<private-repo>/BUNYA.md` |
+| `<UQ example>` Documents | `~/onedrive`: Claude writes in <folders, e.g. `research`, `teaching`>; the top and the provider's own folders are mine |
+| `<UQ example>` Notes and to-do | `~/onedrive/notes` (follow its `Conventions.md`) |
+| `<UQ example>` Research data, heavy results | Bunya scratch and RDM; bring back only small results |
+| `<UQ example>` My guides | Before any Bunya work, read `~/code/how-i-ai/bunya/BUNYA.md`, then my details in `~/code/<private-repo>/BUNYA.md` |
 
-`~/onedrive` syncs both ways: deleting there deletes everywhere. Never point cleanup at it.
+`<UQ example>` `~/onedrive` syncs both ways: deleting there deletes everywhere. Never point cleanup at it.
 
 ## Projects and permissions
 

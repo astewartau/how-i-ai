@@ -15,12 +15,12 @@ Work in the piece's folder, `~/projects/<project>/work/YYYY-MM-DD-slug/` (on Bun
    - write where in `backup:` in both READMEs.
    - If the backup can't be made yet (RDM down, say), leave the copy where it is and write `backup: pending: <destination>, waiting on <what>` in both READMEs. The check lists it as minor (`backup-pending`) until it's done; whoever makes the copy later updates `backup:`.
 3. **Rerun script.** If the work produced results anyone may need again (always for consequential work), check there is a `run.sh` that reproduces them from the inputs in one command: running the scripts, submitting the cluster jobs, and executing any notebook from start to end (`jupyter nbconvert --execute`). It writes job IDs and the code commit to `logs/`. Write it if it's missing, and name it in the README's `run:`.
-4. **README.** Set `status: done` (or `abandoned`), `updated:` today (check `date`), and add a few lines of text: what was found, where the figures and numbers are, what is left. If the README keeps a `## Sessions` list, add a dated line: finished.
+4. **README.** Set `status: done` (or `abandoned`), `updated:` today (check `date`), and add a few lines of text: what was found, where the figures and numbers are, what is left. Refresh `claude:` if another session set it (`claude-whoami --title "<this session's title>"`).
 5. **Delete what is no longer needed**, made for this work only:
    - this folder's `tmp/` (always: delete it whole), other temporary files, caches, logs nobody will read, build outputs (`cargo clean`), worktrees whose branch is merged or pushed;
    - for throwaway work, the bulk data: keep the README, numbers, figures and the scripts that made them;
    - old copies: drafts, earlier versions of figures or tables that later ones replaced, earlier copies of data or code from a point in time, and duplicates of files kept elsewhere. Keep the final version, the code (in git), the inputs, and the results of experiments (those are outcomes, not old copies).
-   Before deleting anything a job or service could use, check running processes and jobs (on a cluster, every running and pending job, including paths reached through variables in sourced scripts). Anything you didn't create, or that is shared: list it and ask; one OK covers the list.
+   Before deleting, check what is running, and ask about anything you didn't create (RULES.md, "Moving and deleting").
 6. **Strays.** List what this work wrote outside its folder: `/tmp`, the folder the session started in, home, Downloads, OneDrive. Move what is worth keeping into the work folder, delete the temporary rest, and say what you did. Anything you aren't sure you created: list it and ask.
 7. **Stop** the dev servers, browsers and background jobs you started.
 8. **Check:** `~/code/how-i-ai/layout/check-layout.sh --serious` and fix anything it reports for this folder.

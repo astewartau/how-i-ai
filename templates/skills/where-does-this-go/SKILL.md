@@ -15,8 +15,8 @@ description: Given a file or folder (a download, a dataset, a PDF, an old analys
    - a note or a task → the notes vault, following its `Conventions.md`;
    - temporary → the session scratchpad, or the `tmp/` of the work folder it serves; a cache → `~/.cache`; delete it if it is clearly rebuildable;
    - built pages a preview service serves → `~/projects/<project>/previews/<name>/`, listed in that `previews/README.md`;
-   - a decision or a status note → the file it governs: the project README, the repo's `CONTRIBUTING.md` or `CLAUDE.md`, the notes vault's to-do list;
+   - a decision or a status note → the file it governs (RULES.md, "Files stay small");
    - an environment → the project's `env/`, rebuilt from a lock file;
    - something the person keeps outside the layout on purpose → leave it, and offer to add it to `OWNER_KEEPS` in the layout config (only the person edits that file).
 3. **Check for an existing home.** If the same data is already in some project's `data/`, refer to that one; never keep a second copy.
-4. **Propose, then wait.** Say what it is, where it should go and why, and the README header you would write (from `~/code/how-i-ai/templates/`). Move it only after a yes. Use `mv`, and fix everything that names the old path in the same step (RULES.md, "Moving and deleting").
+4. **Propose, then wait.** Say what it is, where it should go and why, and the README header you would write (from `~/code/how-i-ai/templates/`). Move it only after a yes. Use `mv`, after checking what is running, and fix everything that names the old path in the same step (RULES.md, "Moving and deleting").
