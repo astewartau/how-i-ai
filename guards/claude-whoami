@@ -2,19 +2,23 @@
 """claude-whoami: which Claude account and session is this?
 
 Prints one line for a README's `claude:` field, for example
+    claude: work account (me@uni.edu) · "Fix the parser" · 2026-12-15
+The chat's title is not visible from the shell: give it with --title, or set
+CLAUDE_SESSION_TITLE (a remote session's get_session tool returns it). Without a
+title, the session's short id goes in its place:
     claude: work account (me@uni.edu) · session 0123abcd · 2026-12-15
 Run it inside a Claude Code session (it reads CLAUDE_CONFIG_DIR and
-CLAUDE_CODE_SESSION_ID). The chat's title is not visible from the shell: a
-session that has a tool describing itself (get_session in a remote session)
-adds the title in quotes after the account.
+CLAUDE_CODE_SESSION_ID).
 
 Account names come from CLAUDE_ACCOUNTS in the layout config (layout/layout-conf),
 e.g. CLAUDE_ACCOUNTS="$HOME/.claude=work $HOME/.claude-personal=personal";
 otherwise the config folder's name is used.
 
-    claude-whoami          # the README line
-    claude-whoami --json   # every field
+    claude-whoami                      # the README line
+    claude-whoami --title "<title>"    # with the session's title
+    claude-whoami --json               # every field
 """
+import argparse
 import datetime
 import json
 import os
@@ -36,12 +40,21 @@ def account_labels():
 
 
 def main():
-    config_dir = os.environ.get('CLAUDE_CONFIG_DIR') or str(Path.home() / '.claude')
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--title', default=os.environ.get('CLAUDE_SESSION_TITLE', ''), help="the session's title")
+    ap.add_argument('--json', action='store_true', help='every field')
+    args = ap.parse_args()
+    default_dir = Path.home() / '.claude'
+    config_dir = os.environ.get('CLAUDE_CONFIG_DIR') or str(default_dir)
     info = {'config_dir': config_dir,
             'session_id': os.environ.get('CLAUDE_CODE_SESSION_ID', ''),
+            'title': args.title,
             'date': datetime.date.today().isoformat()}
-    # The account file is <config dir>/.claude.json, or ~/.claude.json for the default ~/.claude.
-    for f in (Path(config_dir) / '.claude.json', Path.home() / '.claude.json'):
+    # The account file is <config dir>/.claude.json, or ~/.claude.json for the default ~/.claude only.
+    files = [Path(config_dir) / '.claude.json']
+    if os.path.realpath(config_dir) == os.path.realpath(default_dir):
+        files.append(Path.home() / '.claude.json')
+    for f in files:
         if f.is_file():
             try:
                 acct = json.loads(f.read_text()).get('oauthAccount') or {}
@@ -52,13 +65,17 @@ def main():
             break
     label = account_labels().get(os.path.realpath(config_dir), Path(config_dir).name.lstrip('.'))
     info['account'] = label
-    if '--json' in sys.argv[1:]:
+    if args.json:
         print(json.dumps(info, indent=2))
         return
     who = f"{label} account" + (f" ({info['email']})" if info.get('email') else '')
-    sid = f" · session {info['session_id'][:8]}" if info['session_id'] else ' · not in a Claude session'
+    if args.title:
+        sid = f' · "{args.title}"'
+    elif info['session_id']:
+        sid = f" · session {info['session_id'][:8]}"
+    else:
+        sid = ' · not in a Claude session'
     print(f"claude: {who}{sid} · {info['date']}")
-
 
 if __name__ == '__main__':
     main()

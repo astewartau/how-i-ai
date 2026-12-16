@@ -2,7 +2,7 @@
 # branch-status: every local branch not merged into its repo's default branch, with
 # what it is for (the Goal: commit branch-start writes) and its latest Status: commit.
 #
-#   branch-status [root...]    # default: $CODE_DIR, or ~/code
+#   branch-status [root...]    # default: CODE_DIR, else CODE_ROOTS in the layout config
 #
 # Looks at each git repo directly under each root (worktrees share their repo's
 # branches, so they aren't listed twice). One line per branch, tab-separated:
@@ -11,7 +11,11 @@
 # gone was probably squash-merged: "(remote gone)" is added to its status.
 set -uo pipefail
 
-[ $# -gt 0 ] || set -- "${CODE_DIR:-$HOME/code}"
+if [ $# -eq 0 ]; then
+    if [ -n "${CODE_DIR:-}" ]; then set -- "$CODE_DIR"
+    else mapfile -t roots < <("$(dirname "$(readlink -f "$0")")"/../layout/layout-conf CODE_ROOTS 2>/dev/null | cut -f2); set -- "${roots[@]}"; fi
+    [ $# -gt 0 ] || { echo "branch-status: no code folder: set CODE_ROOTS in the layout config, or give one" >&2; exit 2; }
+fi
 for root in "$@"; do
     for repo in "$root"/*/; do
         repo=${repo%/}

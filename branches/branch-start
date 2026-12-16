@@ -2,40 +2,47 @@
 # branch-start: start a code branch with its goal written into git, so any later
 # session can see what the branch is for (how-i-ai RULES.md, "Code branches").
 #
-#   branch-start [--scope TEXT] [--chat TITLE] [--pr] <repo> <branch> "<goal>"
+#   branch-start [--scope TEXT] [--title TITLE] [--pr] <repo> <branch> "<goal>"
 #
-# <repo> is a path, or a repo name under $CODE_DIR (default ~/code). The branch starts
-# from the default branch (origin's, if there is one). If WORKTREES_DIR is set (in the
-# environment or the layout config, e.g. "$HOME/code/.worktrees"), the branch gets its
-# own worktree there as <repo>--<branch>; otherwise the repo's checkout switches to it.
+# <repo> is a path, or a repo name in one of the code folders (CODE_ROOTS in the layout
+# config; CODE_DIR=<folder> on the command line overrides it). The branch starts from the
+# default branch (origin's, if there is one) and tracks nothing until --pr pushes it. If
+# WORKTREES_DIR is set (in the environment or the layout config, e.g.
+# "$HOME/code/.worktrees"), the branch gets its own worktree there as <repo>--<branch>;
+# otherwise the repo's checkout switches to it.
 # The first commit is empty, with the message:
 #   Goal: <goal>
 #
-#   Scope: <scope>                       (only with --scope)
-#   Started by: <claude-whoami>, "<chat>"  (the chat only with --chat)
+#   Scope: <scope>                (only with --scope)
+#   Started by: <claude-whoami>   (the line for a README's claude: field, without
+#                                 "claude: "; --title is passed to it)
 # --pr pushes the branch and opens a draft pull request with the goal as its body.
 # Later: `git commit --allow-empty -m "Status: <done | next | blocked: ...>"` when work
 # pauses, and `branch-status` lists every open branch with its goal and status.
 set -euo pipefail
 
-scope=""; chat=""; pr=0
+scope=""; title=""; pr=0
 while [ $# -gt 0 ]; do
     case $1 in
         --scope) scope=$2; shift 2 ;;
-        --chat) chat=$2; shift 2 ;;
+        --title) title=$2; shift 2 ;;
         --pr) pr=1; shift ;;
-        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
         *) break ;;
     esac
 done
-[ $# -eq 3 ] || { echo "usage: branch-start [--scope TEXT] [--chat TITLE] [--pr] <repo> <branch> \"<goal>\"" >&2; exit 2; }
+[ $# -eq 3 ] || { echo "usage: branch-start [--scope TEXT] [--title TITLE] [--pr] <repo> <branch> \"<goal>\"" >&2; exit 2; }
 repo=$1; branch=$2; goal=$3
 case $goal in *$'\n'*) echo "branch-start: the goal is one line" >&2; exit 2 ;; esac
-[ -d "$repo" ] || repo=${CODE_DIR:-$HOME/code}/$repo
-repo=$(git -C "$repo" rev-parse --show-toplevel) || { echo "branch-start: not a git repo: $1" >&2; exit 2; }
+here=$(dirname "$(readlink -f "$0")")
+if [ ! -d "$repo" ]; then
+    if [ -n "${CODE_DIR:-}" ]; then roots=("$CODE_DIR")
+    else mapfile -t roots < <("$here"/../layout/layout-conf CODE_ROOTS 2>/dev/null | cut -f2); fi
+    for root in "${roots[@]}"; do [ -d "$root/$repo" ] && { repo=$root/$repo; break; }; done
+fi
+repo=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || { echo "branch-start: not a git repo here or in the code folders (CODE_ROOTS): $1" >&2; exit 2; }
 
 # WORKTREES_DIR from the environment, else from the layout config.
-here=$(dirname "$(readlink -f "$0")")
 [ -n "${WORKTREES_DIR+x}" ] || WORKTREES_DIR=$("$here"/../layout/layout-conf WORKTREES_DIR 2>/dev/null | cut -f2)
 
 git -C "$repo" show-ref --verify --quiet "refs/heads/$branch" && { echo "branch-start: $branch already exists in $repo" >&2; exit 1; }
@@ -49,19 +56,17 @@ fi
 if [ -n "$WORKTREES_DIR" ]; then
     where=$WORKTREES_DIR/$(basename "$repo")--${branch//\//-}
     mkdir -p "$WORKTREES_DIR"
-    git -C "$repo" worktree add -q -b "$branch" "$where" "$default"
+    git -C "$repo" worktree add -q --no-track -b "$branch" "$where" "$default"
 else
     where=$repo
-    git -C "$repo" switch -q -c "$branch" "$default"
+    git -C "$repo" switch -q --no-track -c "$branch" "$default"
 fi
 
 by=${BRANCH_STARTED_BY:-}
 if [ -z "$by" ]; then
-    whoami=$here/../guards/claude-whoami
-    by=$("$whoami" 2>/dev/null || true); by=${by#claude: }
-    [ -n "$by" ] || by="$(id -un)@$(hostname 2>/dev/null || uname -n), $(date +%F)"
+    by=$("$here"/../guards/claude-whoami ${title:+--title "$title"} 2>/dev/null || true); by=${by#claude: }
+    [ -n "$by" ] || by="$(id -un)@$(hostname 2>/dev/null || uname -n)${title:+ · \"$title\"} · $(date +%F)"
 fi
-[ -n "$chat" ] && by="$by, \"$chat\""
 msg="Goal: $goal"
 msg="$msg"$'\n'
 [ -n "$scope" ] && msg="$msg"$'\n'"Scope: $scope"

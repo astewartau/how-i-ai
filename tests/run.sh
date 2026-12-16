@@ -363,32 +363,54 @@ expect "gw: deny mode refuses" deny "$(GWCONF=$tmp/gwdeny.conf w "$gh/Downloads/
 expect "gw: deny mode still allows the layout" allow "$(GWCONF=$tmp/gwdeny.conf w "$ok_wf/x")"
 expect "gw: other tools ignored" allow "$(gwrun Read file_path /tmp/x)"
 
-# claude-whoami: names the account from CLAUDE_ACCOUNTS and reads the email.
-cw=$tmp/cw; mkdir -p "$cw/acct" "$cw/conf"
+# claude-whoami: names the account from CLAUDE_ACCOUNTS, reads the email, and puts the title or session id in.
+cw=$tmp/cw; mkdir -p "$cw/acct" "$cw/acct2" "$cw/conf"
 printf '{"oauthAccount":{"emailAddress":"me@example.org"}}' > "$cw/acct/.claude.json"
-printf 'CLAUDE_ACCOUNTS="%s=work"\n' "$cw/acct" > "$cw/conf/default.conf"
-line=$(env -u CHECK_LAYOUT_CONF CLAUDE_CONFIG_DIR=$cw/acct CLAUDE_CODE_SESSION_ID=abcdef1234 CHECK_LAYOUT_CONF_DIR=$cw/conf HOME=$cw "$repo/guards/claude-whoami")
-case "$line" in "claude: work account (me@example.org) · session abcdef12 · "*) ok "claude-whoami line";; *) bad "claude-whoami line ($line)";; esac
+printf '{"oauthAccount":{"emailAddress":"default@example.org"}}' > "$cw/.claude.json"
+printf 'CLAUDE_ACCOUNTS="%s=work %s=second"\n' "$cw/acct" "$cw/acct2" > "$cw/conf/default.conf"
+cwr() { env -u CHECK_LAYOUT_CONF -u CLAUDE_SESSION_TITLE CLAUDE_CONFIG_DIR=$cw/acct CLAUDE_CODE_SESSION_ID=abcdef1234 CHECK_LAYOUT_CONF_DIR=$cw/conf HOME=$cw "$@"; }
+today=$(date +%F)
+expect "claude-whoami: session id with no title" "claude: work account (me@example.org) · session abcdef12 · $today" "$(cwr "$repo/guards/claude-whoami")"
+expect "claude-whoami: --title" "claude: work account (me@example.org) · \"Fix the parser\" · $today" "$(cwr "$repo/guards/claude-whoami" --title "Fix the parser")"
+expect "claude-whoami: CLAUDE_SESSION_TITLE" "claude: work account (me@example.org) · \"From env\" · $today" "$(cwr env CLAUDE_SESSION_TITLE="From env" "$repo/guards/claude-whoami")"
+expect "claude-whoami: --json keeps every field" "config_dir session_id title date email organization account" \
+    "$(cwr "$repo/guards/claude-whoami" --title t --json | python3 -c 'import json,sys; print(*json.load(sys.stdin))')"
+expect "claude-whoami: another config folder doesn't borrow ~/.claude.json" "claude: second account · session abcdef12 · $today" \
+    "$(cwr env CLAUDE_CONFIG_DIR="$cw/acct2" "$repo/guards/claude-whoami")"
+expect "claude-whoami: the default ~/.claude uses ~/.claude.json" "claude: claude account (default@example.org) · session abcdef12 · $today" \
+    "$(cwr env -u CLAUDE_CONFIG_DIR "$repo/guards/claude-whoami")"
 
 # branch-start and branch-status: a branch's goal and status live in empty commits.
-bs=$tmp/bs; mkdir -p "$bs/code"
+bs=$tmp/bs; mkdir -p "$bs/code" "$bs/bin"
+git init -q --bare -b main "$bs/origin.git"
 git init -q -b main "$bs/code/r" && git -C "$bs/code/r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
-export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t BRANCH_STARTED_BY="tester"
-WORKTREES_DIR="" CODE_DIR=$bs/code "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
+git -C "$bs/code/r" remote add origin "$bs/origin.git" && git -C "$bs/code/r" push -q origin main && git -C "$bs/code/r" remote set-head origin main
+printf '#!/bin/sh\necho "gh $*" >> "%s/gh.log"\n' "$bs" > "$bs/bin/gh" && chmod +x "$bs/bin/gh"
+printf 'CODE_ROOTS=("%s/elsewhere" "%s/code")\n' "$bs" "$bs" > "$bs/layout.conf"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+BRANCH_STARTED_BY="tester" WORKTREES_DIR="" CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
 expect "branch-start goal commit" "Goal: fix the parser|Scope: parser only|Started by: tester" "$(git -C "$bs/code/r" log -1 --format=%B feat/a | sed '/^$/d' | paste -sd'|')"
-WORKTREES_DIR=$bs/code/.worktrees CODE_DIR=$bs/code "$repo/branches/branch-start" --chat "my chat" r feat/b "add a test" >/dev/null
+git -C "$bs/code/r" rev-parse -q --verify 'feat/a@{upstream}' >/dev/null 2>&1 && bad "branch-start: a new branch tracks nothing" || ok "branch-start: a new branch tracks nothing"
+expect "branch-start: from origin's default branch" "$(git -C "$bs/code/r" rev-parse origin/main)" "$(git -C "$bs/code/r" rev-parse feat/a~1)"
+cwr env WORKTREES_DIR="$bs/code/.worktrees" CODE_DIR="$bs/code" PATH="$bs/bin:$PATH" "$repo/branches/branch-start" --title "my chat" --pr r feat/b "add a test" >/dev/null
 [ -d "$bs/code/.worktrees/r--feat-b" ] && ok "branch-start makes a worktree" || bad "branch-start makes a worktree"
-grep -q 'Started by: tester, "my chat"' <<<"$(git -C "$bs/code/r" log -1 --format=%B feat/b)" && ok "branch-start names the chat" || bad "branch-start names the chat"
+expect "branch-start: Started by is the claude-whoami line" "Started by: work account (me@example.org) · \"my chat\" · $today" \
+    "$(git -C "$bs/code/r" log -1 --format=%B feat/b | grep '^Started by:')"
+expect "branch-start --pr pushes and tracks the branch" "origin/feat/b" "$(git -C "$bs/code/r" rev-parse --abbrev-ref 'feat/b@{upstream}' 2>/dev/null)"
+grep -q "^gh pr create --draft --title add a test" "$bs/gh.log" 2>/dev/null && ok "branch-start --pr opens a draft PR" || bad "branch-start --pr opens a draft PR"
 git -C "$bs/code/.worktrees/r--feat-b" commit -q --allow-empty -m "Status: next: write the docs"
 git -C "$bs/code/r" branch -q nogoal main && git -C "$bs/code/r" commit -q --allow-empty -m "work on nogoal" 2>/dev/null
 git -C "$bs/code/r" switch -q nogoal && git -C "$bs/code/r" commit -q --allow-empty -m "a change" && git -C "$bs/code/r" switch -q main
 git -C "$bs/code/r" branch -q merged main
-st=$(CODE_DIR=$bs/code "$repo/branches/branch-status")
+st=$(CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-status")
 grep -q "^r	feat/a	[0-9-]*	fix the parser	-$" <<<"$st" && ok "branch-status: goal, no status" || bad "branch-status: goal, no status ($st)"
 grep -q "^r	feat/b	.*	add a test	next: write the docs$" <<<"$st" && ok "branch-status: latest status" || bad "branch-status: latest status"
 grep -q "^r	nogoal	.*(no goal commit)" <<<"$st" && ok "branch-status: no goal commit" || bad "branch-status: no goal commit"
 grep -q "	merged	" <<<"$st" && bad "branch-status skips merged branches" || ok "branch-status skips merged branches"
-"$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
+expect "branch-status: CODE_DIR overrides CODE_ROOTS" "" "$(CODE_DIR=$bs/elsewhere CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-status")"
+"$repo/branches/branch-status" >/dev/null 2>&1 && bad "branch-status needs a code folder" || ok "branch-status needs a code folder"
+CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
+"$repo/branches/branch-start" r feat/c "no code folder" >/dev/null 2>&1 && bad "branch-start finds repos only in the code folders" || ok "branch-start finds repos only in the code folders"
 
 # guard-commands: reading the secrets file is refused; naming it is not.
 gc=$repo/settings/guard-commands
