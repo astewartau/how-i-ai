@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # vm-health: memory, disk, leftover-process and layout check (how-i-ai repo, guards/README.md).
-# Named for the VM it was written for; it works on any Linux machine.
+# It works on any Linux machine.
 #   vm-health          # full report, including the biggest folders to clean up (slow: runs du)
 #   vm-health --hook   # short version, run by Claude's SessionStart hook; its output goes into the session
 # Limits: disk under 90%, available memory over 15%, about 3,000 words loaded at session start.

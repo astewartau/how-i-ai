@@ -380,21 +380,22 @@ expect "gw: deny mode refuses" deny "$(GWCONF=$tmp/gwdeny.conf w "$gh/Downloads/
 expect "gw: deny mode still allows the layout" allow "$(GWCONF=$tmp/gwdeny.conf w "$ok_wf/x")"
 expect "gw: other tools ignored" allow "$(gwrun Read file_path /tmp/x)"
 
-# claude-whoami: names the account from CLAUDE_ACCOUNTS, reads the email, and puts the title or session id in.
+# claude-whoami: names the account from CLAUDE_ACCOUNTS, reads the email, and puts the title in, or says it wasn't recorded.
 cw=$tmp/cw; mkdir -p "$cw/acct" "$cw/acct2" "$cw/conf"
 printf '{"oauthAccount":{"emailAddress":"me@example.org"}}' > "$cw/acct/.claude.json"
 printf '{"oauthAccount":{"emailAddress":"default@example.org"}}' > "$cw/.claude.json"
 printf 'CLAUDE_ACCOUNTS="%s=work %s=second"\n' "$cw/acct" "$cw/acct2" > "$cw/conf/default.conf"
 cwr() { env -u CHECK_LAYOUT_CONF -u CLAUDE_SESSION_TITLE CLAUDE_CONFIG_DIR=$cw/acct CLAUDE_CODE_SESSION_ID=abcdef1234 CHECK_LAYOUT_CONF_DIR=$cw/conf HOME=$cw "$@"; }
 today=$(date +%F)
-expect "claude-whoami: session id with no title" "claude: work account (me@example.org) · session abcdef12 · $today" "$(cwr "$repo/guards/claude-whoami")"
+expect "claude-whoami: no title says so, with the session id" "claude: work account (me@example.org) · title not recorded (session abcdef12) · $today" "$(cwr "$repo/guards/claude-whoami")"
+expect "claude-whoami: no title and no session id" "claude: work account (me@example.org) · title not recorded · $today" "$(cwr env -u CLAUDE_CODE_SESSION_ID "$repo/guards/claude-whoami")"
 expect "claude-whoami: --title" "claude: work account (me@example.org) · \"Fix the parser\" · $today" "$(cwr "$repo/guards/claude-whoami" --title "Fix the parser")"
 expect "claude-whoami: CLAUDE_SESSION_TITLE" "claude: work account (me@example.org) · \"From env\" · $today" "$(cwr env CLAUDE_SESSION_TITLE="From env" "$repo/guards/claude-whoami")"
 expect "claude-whoami: --json keeps every field" "config_dir session_id title date email organization account" \
     "$(cwr "$repo/guards/claude-whoami" --title t --json | python3 -c 'import json,sys; print(*json.load(sys.stdin))')"
-expect "claude-whoami: another config folder doesn't borrow ~/.claude.json" "claude: second account · session abcdef12 · $today" \
+expect "claude-whoami: another config folder doesn't borrow ~/.claude.json" "claude: second account · title not recorded (session abcdef12) · $today" \
     "$(cwr env CLAUDE_CONFIG_DIR="$cw/acct2" "$repo/guards/claude-whoami")"
-expect "claude-whoami: the default ~/.claude uses ~/.claude.json" "claude: claude account (default@example.org) · session abcdef12 · $today" \
+expect "claude-whoami: the default ~/.claude uses ~/.claude.json" "claude: claude account (default@example.org) · title not recorded (session abcdef12) · $today" \
     "$(cwr env -u CLAUDE_CONFIG_DIR "$repo/guards/claude-whoami")"
 
 # branch-start and branch-status: a branch's goal and status live in empty commits.

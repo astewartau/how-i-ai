@@ -12,6 +12,6 @@ updated: <optional: YYYY-MM-DD>
 
 ## Decisions
 
-<The project's lasting decisions: what was chosen, why, and the date. Rules for its data. Remove ones that no longer apply.>
+<The project's lasting decisions: what was chosen and why. Rules for its data. Remove ones that no longer apply.>
 
 <Optional: jobs, services or scripts that use this project's paths, and its previews (listed in previews/README.md).>

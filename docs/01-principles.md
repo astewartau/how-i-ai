@@ -31,7 +31,7 @@ Any file that is only ever added to (a log, a decisions list, a list of notes) g
 
 - a work folder holds the log and the decisions of its own piece of work, and they end with it (`finish-work` keeps what matters in the README);
 - READMEs, `CLAUDE.md` files and memories describe how things are now. They are rewritten when things change, and each has a size budget;
-- older history comes from git and the session transcripts, which already keep it.
+- no file records history: what changed, when something was added or removed, old names, migration notes or the incident behind a rule. A rule's reason is written as a present fact ("RCC terminates jobs on `gpu_viz`"). History comes from git and the session transcripts, which already keep it. Dates that state a current fact stay: dated folder names, `updated:`, "last checked" on a copied external rule.
 
 A big job across many chats is itself a work folder (see [Running big pieces of work](10-orchestration.md)), and a decision that lasts goes in the file it governs (`RULES.md`, "Files stay small").
 
@@ -49,7 +49,7 @@ A rule in a markdown file is followed most of the time. For things that must nev
 
 ## Write the institution's rules where Claude reads them
 
-An agent takes the quickest route it is allowed to. Agents running my GPU training jobs on Bunya once used a partition reserved for interactive desktop sessions, because jobs there started fastest, and my own notes listed it as general-purpose. RCC stopped the jobs. The fix was to copy RCC's rules from their official documentation into my Bunya guide. If a rule matters, it has to be written where the AI will read it.
+An agent takes the quickest route it is allowed to. On Bunya, jobs on `gpu_viz`, the partition reserved for interactive desktop sessions, start fastest, so an agent picks it unless a rule it reads says not to, and RCC terminates jobs there. So RCC's rules are copied from their official documentation into my Bunya guide. If a rule matters, it has to be written where the AI will read it.
 
 ## Say what each dataset may do
 
