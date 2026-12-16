@@ -131,7 +131,7 @@ def worktree_in_main(wt):
     if run(["git", "status", "--porcelain"], cwd=wt).stdout.strip():
         return None
     head = run(["git", "rev-parse", "HEAD"], cwd=wt).stdout.strip()
-    base = run(["git", "rev-parse", "--abbrev-ref", "origin/HEAD"], cwd=wt).stdout.strip() or "origin/main"
+    base = run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], cwd=wt).stdout.strip() or "origin/main"
     run(["git", "fetch", "-q", "origin"], cwd=wt)
     if run(["git", "merge-base", "--is-ancestor", "HEAD", base], cwd=wt).returncode == 0:
         return f"already in {base}"
