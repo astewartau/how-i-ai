@@ -14,17 +14,20 @@ stderr shown to Claude). Settings come from the layout config (layout/layout-con
   GUARD_WRITES_MODE     ask (default), deny or log: what a write elsewhere does (with_mode)
 With no config the hook allows everything. Each decision goes to ~/.local/state/guard-writes.log
 (or $GUARD_WRITES_LOG); vm-cleanup keeps its last 30 days. A Bash command is read only for
-plain targets: redirections, tee, the last argument of cp/mv/rsync/install/ln/scp, mkdir,
-touch, curl -o and wget -O. A target holding a variable, $(...) or a glob is skipped. If the
+plain targets: redirections, tee, the last argument of cp/mv/rsync/install/ln/scp (or their
+-t DIR), mkdir, touch, curl -o and wget -O; option values (mkdir -m 700) are skipped. Parsing
+is settings/shellwords.py. A target holding a variable, $(...) or a glob is skipped. If the
 command can't be parsed the hook allows it and logs parse-error: a bug here never blocks work.
 """
 import datetime
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import shellwords  # noqa: E402  settings/shellwords.py, shared with the other hooks
 
 HOME = os.path.expanduser("~")
 UID = os.getuid()
@@ -164,8 +167,41 @@ def with_mode(answer, cfg):
 
 # --- Bash -------------------------------------------------------------------------------------
 
-WRAPPERS = {"sudo", "env", "nice", "nohup", "time", "command", "exec", "builtin", "ionice", "stdbuf",
-            "timeout", "buildq", "then", "do", "else", "if", "while", "until", "!", "{"}
+# Options that take a value, for the commands whose operands are targets; -t is the target folder.
+VALUE_OPTIONS = {"mkdir": ("m", ["--mode"]), "touch": ("dtr", ["--date", "--reference"]),
+                 "install": ("mogt", ["--mode", "--owner", "--group", "--target-directory"]),
+                 "cp": ("t", ["--target-directory"]), "mv": ("t", ["--target-directory"]),
+                 "ln": ("t", ["--target-directory"])}
+
+
+def operands(cmd, rest):
+    """(operands, target folder of -t DIR or None): the arguments that aren't options or their values."""
+    short, longs = VALUE_OPTIONS.get(cmd, ("", []))
+    out, target, i = [], None, 0
+    while i < len(rest):
+        a = rest[i]
+        if a == "--":
+            out += rest[i + 1:]
+            break
+        if a.startswith("--"):
+            name, eq, value = a.partition("=")
+            if name in longs and not eq:
+                value, i = (rest[i + 1] if i + 1 < len(rest) else ""), i + 1
+            if name == "--target-directory":
+                target = value
+        elif a.startswith("-"):
+            for k, ch in enumerate(a[1:], 2):
+                if ch in short:  # its value is the rest of the word, or the next word
+                    value = a[k:]
+                    if not value:
+                        value, i = (rest[i + 1] if i + 1 < len(rest) else ""), i + 1
+                    if ch == "t":
+                        target = value
+                    break
+        else:
+            out.append(a)
+        i += 1
+    return out, target
 
 
 def option_value(argv, short, long):
@@ -184,14 +220,11 @@ def option_value(argv, short, long):
 def targets_of(argv, cwd):
     """Write targets of one simple command (maybe relative), each with whether it may be host:path
     (only rsync and scp take one), and the cwd after it."""
-    while argv and (os.path.basename(argv[0]) in WRAPPERS or re.match(r"^[A-Za-z_]\w*=", argv[0])):
-        argv = argv[1:]
-        while argv and (argv[0].startswith("-") or re.fullmatch(r"[\d.]+[smhd]?", argv[0])):
-            argv = argv[1:]  # the wrapper's options, or timeout's duration
+    argv = shellwords.strip_wrappers(argv)
     if not argv:
         return [], cwd
     cmd, rest = os.path.basename(argv[0]), argv[1:]
-    args = [a for a in rest if not a.startswith("-")]
+    args, target = operands(cmd, rest)
     if cmd in ("cd", "pushd"):
         if not args:
             return [], HOME
@@ -201,6 +234,8 @@ def targets_of(argv, cwd):
         return [], os.path.normpath(os.path.join(cwd, new)) if cwd else (new if os.path.isabs(new) else None)
     if cmd in ("tee", "mkdir", "touch"):
         return [(a, False) for a in args], cwd
+    if cmd in ("cp", "mv", "install", "ln") and target is not None:
+        return [(target, False)], cwd
     if cmd in ("cp", "mv", "rsync", "install", "ln", "scp"):
         return [(a, cmd in ("rsync", "scp")) for a in args[-1:]] if len(args) >= 2 else [], cwd
     if cmd in ("curl", "wget"):
@@ -219,38 +254,22 @@ def plain(word):
     return bool(w) and not any(c in w for c in "$`*?[") and not w.startswith("~")
 
 
-def strip_heredocs(command):
-    out, waiting = [], []
-    for line in command.split("\n"):
-        if waiting:
-            if line.strip() == waiting[0]:
-                waiting.pop(0)
-            continue
-        waiting += [m.group(2) for m in re.finditer(r"(?<!<)<<-?\s*(['\"]?)([A-Za-z_]\w*)\1", line)]
-        out.append(re.sub(r"<<-?\s*(['\"]?)[A-Za-z_]\w*\1", " ", line))
-    return "\n".join(out)
-
-
 def bash_targets(command, cwd):
     """(target, cwd, remote) for each write target in a Bash command; remote: it may be host:path."""
-    lex = shlex.shlex(strip_heredocs(command), posix=True, punctuation_chars=";&|<>()\n")
-    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
-    tokens = list(lex)
+    tokens = shellwords.tokens(command)
     found, words, i = [], [], 0
     while i <= len(tokens):
-        tok = tokens[i] if i < len(tokens) else ";"
-        if tok.startswith("#") and not words:  # a comment, to the end of the line
-            while i < len(tokens) and "\n" not in tokens[i]:
-                i += 1
-        elif tok.isdigit() and i + 1 < len(tokens) and re.fullmatch(r"(>>?|>&|<|<&|>\|)", tokens[i + 1]):
+        tok = tokens[i] if i < len(tokens) else shellwords.Op(";")
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+        if i < len(tokens) and shellwords.is_fd(tokens, i):
             pass  # a file descriptor number (2>/dev/null), not an argument
-        elif re.fullmatch(r"(&>>?|>>?|>\|)", tok):
-            if i + 1 < len(tokens):
-                found.append((tokens[i + 1], cwd, False))
+        elif isinstance(tok, shellwords.Op) and tok in ("&>", "&>>", ">", ">>", ">|"):
+            if isinstance(nxt, shellwords.Word):
+                found.append((nxt, cwd, False))
             i += 1
-        elif tok in (">&", "<", "<<", "<<<", "<&", "<>"):
+        elif isinstance(tok, shellwords.Op) and tok in shellwords.REDIRECTS:
             i += 1
-        elif tok and all(c in ";&|()\n" for c in tok):
+        elif isinstance(tok, shellwords.Op):
             targets, cwd = targets_of(words, cwd)
             found += [(t, cwd, remote) for t, remote in targets]
             words = []

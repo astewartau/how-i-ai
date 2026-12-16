@@ -1,89 +1,76 @@
-#!/usr/bin/env bash
-# guard-commands: a Claude Code PreToolUse hook for Bash that refuses commands
-# which must never run, whatever words they use. Deny rules in settings.json
-# match command text only; this looks at what the command touches.
-# Wire it up in ~/.claude/settings.json (see settings.example.json).
-# Claude Code passes the tool call as JSON on stdin. Exit 2 blocks the command,
-# and what is printed on stderr is shown to Claude as the reason.
-#
-# It refuses only what must never happen: reading the secrets file. Hosts this machine must
-# never reach are deny rules in Claude's settings (settings/README.md); the network policy is
-# what really holds. Everything else (deleting, moving) follows the person's approval in the
-# conversation, not a prompt.
-#
-# It reads the command's text, so it has gaps: sourcing the secrets file is allowed (scripts
-# need the values), so a sourced value can still be echoed; and a heredoc body or a script
-# file run by the command isn't looked at.
+#!/usr/bin/env python3
+"""guard-commands: a Claude Code PreToolUse hook for Bash that refuses commands which must never
+run, whatever words they use. Deny rules in settings.json match command text only; this looks
+at what the command touches.
+Wire it up in ~/.claude/settings.json (see settings.example.json). Claude Code passes the tool
+call as JSON on stdin. Exit 2 blocks the command, and what is printed on stderr is shown to
+Claude as the reason. If the command can't be parsed, the hook allows it.
 
+It refuses only what must never happen: reading the secrets file. Hosts this machine must never
+reach are deny rules in Claude's settings (settings/README.md); the network policy is what
+really holds. Everything else (deleting, moving) follows the person's approval in the
+conversation, not a prompt.
+
+A command reads the file when one of its words is a reader (READERS, also by full path) and
+another names the file, or when it redirects input from it. Quoted text and comments are text,
+so a message, a search or a doc can name the file; a quoted word still counts when it is the
+file's full path ("$HOME/.secrets.env"), and a double-quoted $(...) is read as a command.
+Writing to the file (cat >> it) is allowed.
+
+It reads the command's text, so it has gaps: sourcing the secrets file is allowed (scripts
+need the values), so a sourced value can still be echoed; and a heredoc body, bash -c '...' or
+a script file run by the command isn't looked at.
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import shellwords  # noqa: E402  settings/shellwords.py, shared with the other hooks
+
+HOME = os.path.expanduser("~")
 # The secrets file: never read or printed.
-SECRETS="$HOME/.secrets.env"
+SECRETS = os.path.join(HOME, ".secrets.env")
+READERS = {"cat", "less", "more", "head", "tail", "grep", "egrep", "fgrep", "rg", "awk", "sed", "cut",
+           "strings", "xxd", "od", "hexdump", "base64", "cp", "mv", "scp", "rsync", "tee", "diff",
+           "sort", "uniq", "vi", "vim", "nano", "python", "python3", "perl", "curl"}
 
-# The command, without heredoc bodies and without the quoted text given to echo, printf or
-# git commit -m (unless it holds $(...) or `...`), so a message or a doc can name the file.
-cmd=$(python3 -c '
-import json, re, sys
-cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
-lines, waiting = [], []
-for line in cmd.split("\n"):
-    if waiting:
-        if line.strip() == waiting[0]:
-            waiting.pop(0)
-        continue
-    waiting += [m.group(2) for m in re.finditer(r"(?<!<)<<-?\s*([\x27\"]?)([A-Za-z_]\w*)\1", line)]
-    lines.append(line)
-cmd, out, words, word, i = "\n".join(lines), [], [], "", 0
 
-def text_arg():
-    if words[:1] in (["echo"], ["printf"]):
-        return True
-    msg = re.compile(r"-[A-Za-z]*m|--message=?")
-    return words[:2] == ["git", "commit"] and (msg.fullmatch(word) or (not word and msg.fullmatch(words[-1])))
+def names_secrets(word):
+    """Whether a word names the secrets file: unquoted, anywhere in it; quoted, as its full path."""
+    if not word.quoted:
+        return os.path.basename(SECRETS) in word
+    return word.replace("${HOME}", HOME).replace("$HOME", HOME) == SECRETS
 
-def close(i, c):
-    j = i + 1
-    while j < len(cmd) and cmd[j] != c:
-        j += 2 if c == "\"" and cmd[j] == "\\" else 1
-    return j
 
-while i < len(cmd):
-    c = cmd[i]
-    if c in "\x27\"":
-        end = close(i, c)
-        body = cmd[i + 1:end]
-        if text_arg() and not (c == "\"" and ("$(" in body or "`" in body)):
-            body = ""
-        out.append(c + body + c)
-        word += c + body + c
-        i = end + 1
-        continue
-    if c == "\\":
-        out.append(cmd[i:i + 2]); word += cmd[i:i + 2]; i += 2
-        continue
-    if c in " \t":
-        if word:
-            words.append(word); word = ""
-    elif c in ";&|()`\n":
-        words, word = [], ""
-    else:
-        word += c
-    out.append(c)
-    i += 1
-print("".join(out))
-' 2>/dev/null) || exit 0
-[ -n "$cmd" ] || exit 0
+def reads_secrets(command):
+    toks = shellwords.tokens(command)
+    for i, tok in enumerate(toks[:-1]):
+        if isinstance(tok, shellwords.Op) and tok in ("<", "<>") and isinstance(toks[i + 1], shellwords.Word) \
+                and names_secrets(toks[i + 1]):
+            return True
+    for words in shellwords.commands(command):
+        if any(w.substitution and reads_secrets(w) for w in words):
+            return True
+        if any(not w.quoted and os.path.basename(w) in READERS for w in words) \
+                and any(names_secrets(w) for w in words):
+            return True
+    return False
 
-block() { echo "guard-commands: $1. Ask the person instead." >&2; exit 2; }
 
-# Paths may be written with ~, $HOME or in full.
-norm=${cmd//\$HOME/$HOME}
-norm=${norm//\~/$HOME}
+def main():
+    command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+    if reads_secrets(command):
+        print("guard-commands: commands may not read or print the secrets file. Ask the person instead.",
+              file=sys.stderr)
+        return 2
+    return 0
 
-# A reader of the secrets file, or a redirect from it, is refused; sourcing it is not.
-readers='cat|less|more|head|tail|grep|egrep|fgrep|rg|awk|sed|cut|strings|xxd|od|hexdump|base64|cp|mv|scp|rsync|tee|diff|sort|uniq|wc|vi|vim|nano|python|python3|perl|curl'
-secrets_re='\.secrets\.env'
-if [[ -n $SECRETS ]]; then secrets_re="($secrets_re|${SECRETS//./\\.})"; fi
-if [[ $norm =~ (^|[\;\&\|[:space:]\(])($readers)[[:space:]][^\;\&\|]*$secrets_re ]] || [[ $norm =~ \<[[:space:]]*[^[:space:]]*$secrets_re ]]; then
-  block "commands may not read or print the secrets file"
-fi
 
-exit 0
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception:  # never block on a parse failure
+        sys.exit(0)
