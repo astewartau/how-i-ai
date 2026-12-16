@@ -8,9 +8,10 @@ The level follows how full the root disk (/) is; each level includes the ones be
                             files outside build and cache folders (BUILD_DIRS), untouched for a day; the branch is kept);
                             container images unused for 14 days;
                             the guard-writes log down to its last 30 days
-  pressure (disk >= 85%)    cargo targets idle 1 day; all unused container images; pip/uv/npm/pnpm caches;
-                            unreferenced packages in the pnpm store; system journal down to 500 MB
-  emergency (disk >= 90%)   cargo targets idle 2 hours
+  pressure (disk >= DISK_WARN)  cargo targets idle 1 day; all unused container images; pip/uv/npm/pnpm
+                            caches; unreferenced packages in the pnpm store; system journal down to 500 MB
+  emergency (disk >= DISK_STOP) cargo targets idle 2 hours
+DISK_WARN and DISK_STOP (percent, default 85 and 90) come from the environment, as for vm-health.
 Never deletes source, data, results, work folders' tmp/ or the Trash: what is left over goes in the
 "needs attention" list that `vm-health --hook` shows each new Claude session, to propose to the user.
 
@@ -46,6 +47,8 @@ GUARD_LOG = Path(os.environ.get("GUARD_WRITES_LOG") or
                  Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "guard-writes.log")
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "vm-cleanup"
 LEVELS = ["routine", "pressure", "emergency"]
+DISK_WARN = float(os.environ.get("DISK_WARN") or 85)
+DISK_STOP = float(os.environ.get("DISK_STOP") or 90)
 TARGET_IDLE_H = {"routine": 24 * 7, "pressure": 24, "emergency": 2}
 CARGO = shutil.which("cargo") or str(HOME / ".cargo/bin/cargo")
 GiB = 1 << 30
@@ -256,7 +259,7 @@ def main():
     state_file = STATE_DIR / "last.json"
     state = json.loads(state_file.read_text()) if state_file.exists() else {}
     before = disk_pct()
-    level = args.level or ("emergency" if before >= 90 else "pressure" if before >= 85 else "routine")
+    level = args.level or ("emergency" if before >= DISK_STOP else "pressure" if before >= DISK_WARN else "routine")
     apply = args.apply or args.auto
     if args.auto and level == "routine" and time.time() - state.get("routine_at", 0) < 20 * 3600:
         return
@@ -283,7 +286,7 @@ def main():
                   "done": len(done), "failed": failed[:5]})
     if level == "routine":
         state["routine_at"] = time.time()
-    state["attention"] = leftovers() if after >= 85 else []
+    state["attention"] = leftovers() if after >= DISK_WARN else []
     state_file.write_text(json.dumps(state, indent=1))
     print(f"vm-cleanup ({level}): disk {before:.0f}% -> {after:.0f}%, {len(done)} actions, {len(failed)} failed")
 

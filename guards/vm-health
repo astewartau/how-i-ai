@@ -55,9 +55,9 @@ else
 fi
 
 # What loads at session start, in words (how-i-ai RULES.md, "Files stay small"): the user CLAUDE.md,
-# each CLAUDE.md from the start folder (the hook's working directory) up to /, their @ imports, and
-# the memory index of the start folder's git repo (its main checkout, which worktrees share), or
-# of the start folder outside a repo.
+# each CLAUDE.md from the start folder (the hook's working directory) up to /, their @ imports, the
+# memory index of the start folder's git repo (its main checkout, which worktrees share), or of
+# the start folder outside a repo, and the description: of each skill in the config folder's skills/.
 words=$(python3 - "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "$PWD" <<'PY'
 import os, re, subprocess, sys
 from pathlib import Path
@@ -81,6 +81,21 @@ common = subprocess.run(["git", "-C", start, "rev-parse", "--path-format=absolut
                         capture_output=True, text=True).stdout.strip()
 project = str(Path(common).parent) if common else start
 load(conf / "projects" / re.sub(r"[^A-Za-z0-9]", "-", project) / "memory" / "MEMORY.md")
+# A skill's description: in its front matter, with the indented lines that continue it.
+for f in sorted((conf / "skills").glob("*/SKILL.md")):
+    lines = f.read_text(errors="replace").splitlines() if f.is_file() else []
+    if lines[:1] != ["---"] or "---" not in lines[1:]:
+        continue
+    fm = lines[1:lines.index("---", 1)]
+    for i, line in enumerate(fm):
+        if line.startswith("description:"):
+            text = [line[len("description:"):].strip().lstrip(">|-")]
+            for more in fm[i + 1:]:
+                if not more[:1].isspace():
+                    break
+                text.append(more)
+            words += len(" ".join(text).split())
+            break
 print(words)
 PY
 )

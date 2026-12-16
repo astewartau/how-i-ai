@@ -607,7 +607,8 @@ HOME=$tmp/ro XDG_STATE_HOME=$tmp/ro/state "$repo/guards/reap-orphans" >/dev/null
 [ ! -e "$tmp/ro/state" ] && ok "reap-orphans report saves no state" || bad "reap-orphans report saves no state"
 
 # vm-health: counts the words loaded at session start, following @ imports once each, with each
-# CLAUDE.md from the start folder up and the memory index of the start folder's git repo.
+# CLAUDE.md from the start folder up, the memory index of the start folder's git repo and the
+# skills' descriptions.
 vh=$tmp/vh; mkdir -p "$vh/home/.claude" "$vh/start/sub" && git init -q "$vh/start"
 mem=$vh/home/.claude/projects/$(sed 's/[^A-Za-z0-9]/-/g' <<<"$vh/start")/memory; mkdir -p "$mem"
 echo 'one two @extra.md' > "$vh/home/.claude/CLAUDE.md"
@@ -616,9 +617,14 @@ echo 'not counted at all' > "$vh/home/.claude/not.md"
 echo 'four' > "$vh/CLAUDE.md"
 echo 'five' > "$vh/start/CLAUDE.md"
 echo 'six seven' > "$mem/MEMORY.md"
+# Skill descriptions load too, a linked skill's included: eight nine, then ten eleven twelve.
+mkdir -p "$vh/home/.claude/skills/a" "$vh/linked"
+printf -- '---\nname: a skill\ndescription: eight nine\n---\nnot counted\n' > "$vh/home/.claude/skills/a/SKILL.md"
+printf -- '---\nname: b\ndescription: >\n  ten eleven\n  twelve\nlicense: x\n---\nnot counted\n' > "$vh/linked/SKILL.md"
+ln -s "$vh/linked" "$vh/home/.claude/skills/b"
 vho=$(cd "$vh/start/sub" && env -u CLAUDE_CONFIG_DIR HOME=$vh/home DISK_WARN=101 DISK_STOP=101 MEM_WARN=0 MEM_STOP=0 WORD_BUDGET=5 \
     CHECK_LAYOUT_CONF=/dev/null "$repo/guards/vm-health" --hook)
-grep -q "^Session start: 10 words loaded (budget 5)\.$" <<<"$vho" && ok "vm-health counts the session-start words" || bad "vm-health counts the session-start words ($vho)"
-grep -q "^- What loads at session start is 10 words, over the budget of 5" <<<"$vho" && ok "vm-health warns over the word budget" || bad "vm-health warns over the word budget"
+grep -q "^Session start: 15 words loaded (budget 5)\.$" <<<"$vho" && ok "vm-health counts the session-start words" || bad "vm-health counts the session-start words ($vho)"
+grep -q "^- What loads at session start is 15 words, over the budget of 5" <<<"$vho" && ok "vm-health warns over the word budget" || bad "vm-health warns over the word budget"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

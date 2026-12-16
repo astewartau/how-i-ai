@@ -3,6 +3,7 @@
 #   buildq cargo test --workspace     # waits for a slot, then runs in the foreground
 #   buildq status                     # who holds each slot, who is waiting
 # Slots: BUILDQ_SLOTS (default 2). Locks are released when the command exits, even if it is killed.
+# It refuses to start with the disk at DISK_STOP percent or more (default 90, as for vm-health).
 set -euo pipefail
 
 SLOTS=${BUILDQ_SLOTS:-2}
@@ -27,10 +28,11 @@ if [[ ${1:-} == status ]]; then
 fi
 [[ $# -gt 0 ]] || { echo "usage: buildq <command...> | buildq status" >&2; exit 2; }
 
-# Disk limit: 90%. BUILDQ_FORCE=1 overrides it, only with the user's go-ahead.
+# Disk limit: DISK_STOP. BUILDQ_FORCE=1 overrides it, only with the user's go-ahead.
+DISK_STOP=${DISK_STOP:-90}
 disk=$(df --output=pcent "$PWD" | tail -1 | tr -dc 0-9)
-if ((disk >= 90)) && [[ -z ${BUILDQ_FORCE:-} ]]; then
-  echo "buildq: disk is at ${disk}% (limit 90%). Clean up first; run vm-health for the biggest folders." >&2
+if ((disk >= DISK_STOP)) && [[ -z ${BUILDQ_FORCE:-} ]]; then
+  echo "buildq: disk is at ${disk}% (limit ${DISK_STOP}%). Clean up first; run vm-health for the biggest folders." >&2
   exit 3
 fi
 
