@@ -12,7 +12,7 @@ these rules, which are Bunya's (UQ RCC): the gpu_viz partition and viz QoS, /QRI
     memory (--mem, --mem-per-cpu or --mem-per-gpu) and --time;
   - not use the gpu_viz partition or the viz QoS;
   - send --output (and --error, if given) into that work folder's logs/ (created if missing);
-  - not write its log to /home or /QRISdata;
+  - not run in (--chdir) or write its log to /home or /QRISdata;
   - set TMPDIR to the job's own space, /scratch/temp/$SLURM_JOB_ID (in the script or a file it sources).
 --wrap is refused: write the command into a script in the work folder.
 
@@ -129,6 +129,8 @@ def main():
         problems.append("QoS viz is for onBunya desktops only: use gpu, debug or short.")
 
     submit_dir = Path(opts["chdir"]).expanduser() if opts.get("chdir") else work or Path.cwd()
+    if opts.get("chdir") and str(submit_dir.resolve()).startswith(("/home", "/QRISdata")):
+        problems.append(f"--chdir is {submit_dir}: jobs run on scratch, never in home or RDM.")
     user = os.environ.get("USER", "")
     for key in ("output", "error"):
         val = opts.get(key)

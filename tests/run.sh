@@ -253,6 +253,8 @@ grep -q "	4242	" "$wf/logs/jobs.tsv" 2>/dev/null && [ -f "$wf/logs/4242.sbatch" 
 grep -qx -- "--chdir=$wf" "$tmp/sbatch-args" && ok "jsub runs the job in its work folder" || bad "jsub runs the job in its work folder"
 "$jsub" --chdir="$jroot" "$wf/job.slurm" >/dev/null 2>&1
 [ "$(grep -c -- --chdir "$tmp/sbatch-args")" = 1 ] && grep -qx -- "--chdir=$jroot" "$tmp/sbatch-args" && ok "jsub keeps the job's own --chdir" || bad "jsub keeps the job's own --chdir"
+"$jsub" --check --chdir=/home/x "$wf/job.slurm" >/dev/null 2>&1 && bad "jsub refuses a --chdir in home" || ok "jsub refuses a --chdir in home"
+"$jsub" --check --chdir=/QRISdata/Q0000 "$wf/job.slurm" >/dev/null 2>&1 && bad "jsub refuses a --chdir on RDM" || ok "jsub refuses a --chdir on RDM"
 refuse() { # name script-transform
     good | sed "$2" > "$wf/bad.slurm"
     if "$jsub" --check "$wf/bad.slurm" >/dev/null 2>&1; then bad "jsub refuses $1"; else ok "jsub refuses $1"; fi
