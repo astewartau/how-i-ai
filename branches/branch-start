@@ -7,7 +7,8 @@
 # <repo> is a path, or a repo name in one of the code folders (CODE_ROOTS in the layout
 # config). The branch starts from the default branch (origin's, if there is one) and tracks nothing until --pr pushes it. If
 # WORKTREES_DIR is set (in the environment or the layout config, e.g.
-# "$HOME/code/.worktrees"), the branch gets its own worktree there as <repo>--<branch>;
+# "$HOME/code/.worktrees"), the branch gets its own worktree there as <repo>--<branch>,
+# and seed-target gives it target/ folders seeded from the main checkout's (Rust repos);
 # otherwise the repo's checkout switches to it.
 # The first commit is empty, with the message:
 #   Goal: <goal>
@@ -26,7 +27,7 @@ while [ $# -gt 0 ]; do
         --scope) scope=$2; shift 2 ;;
         --title) title=$2; shift 2 ;;
         --pr) pr=1; shift ;;
-        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
         *) break ;;
     esac
 done
@@ -55,6 +56,7 @@ if [ -n "$WORKTREES_DIR" ]; then
     where=$WORKTREES_DIR/$(basename "$repo")--${branch//\//-}
     mkdir -p "$WORKTREES_DIR"
     git -C "$repo" worktree add -q --no-track -b "$branch" "$where" "$default"
+    "$here"/seed-target "$where" || echo "branch-start: seeding target/ failed; the worktree is fine without it" >&2
 else
     where=$repo
     git -C "$repo" switch -q --no-track -c "$branch" "$default"

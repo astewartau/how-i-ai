@@ -213,16 +213,17 @@ grep -q "$h2/.cache" <<<"$out2" && bad "dot items in home aren't checked" || ok 
 # Code roots, envs and tmp/ in work folders, the owner's own items.
 r3=$tmp/r3; h3=$r3/home; c3=$h3/code; w3=$r3/projects/p/work/2026-01-01-w; d3=$r3/projects/p/work/2026-01-02-d
 mkdir -p "$c3/repo/.git" "$c3/wt" "$c3/stray-dir" "$c3/.worktrees" "$c3/.playwright-mcp" "$c3/mine" \
-    "$w3/venv" "$w3/tmp/big" "$d3/tmp" "$h3/.cache" "$h3/Downloads" "$h3/loose"
+    "$w3/venv" "$w3/tmp/big" "$d3/tmp" "$h3/.cache" "$h3/Downloads" "$h3/loose" "$h3/My Stuff" "$h3/My" \
+    "$r3/top/repo/.git" "$r3/top/.dot" "$r3/top/plain"
 touch "$c3/wt/.git" "$c3/wd.log" "$c3/CLAUDE.md" "$w3/venv/pyvenv.cfg" "$w3/tmp/big/x.nii"
 printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\n---\n' > "$w3/README.md"
 printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-02\nkind: throwaway\n---\n' > "$d3/README.md"
 printf -- '---\npurpose: p\nstatus: active\npermissions: open access\n---\n' > "$r3/projects/p/README.md"
 cat > "$tmp/c3.conf" <<X
 ROOTS=("$r3/projects")
-TOP_CHECKS=("$h3|code|nodots")
+TOP_CHECKS=("$h3|code|nodots" "$r3/top||repos|nodots")
 CODE_ROOTS=("$c3")
-OWNER_KEEPS="$h3/Downloads $c3/mine"
+OWNER_KEEPS=("$h3/Downloads" "$c3/mine" "$h3/My Stuff")
 X
 out3=$(HOME=$h3 CHECK_LAYOUT_CONF=$tmp/c3.conf "$check")
 has() { grep -q "$2" <<<"$out3" && ok "$1" || bad "$1"; }
@@ -240,6 +241,11 @@ has "env in a work folder" "^minor	work-env	$w3/venv	"
 hasnt "other dot items in home pass" "$h3/.cache"
 has "loose item in home" "^serious	loose-home	$h3/loose	"
 hasnt "owner's own item in home passes" "$h3/Downloads"
+hasnt "owner's own item with a space passes" "$h3/My Stuff"
+has "only whole OWNER_KEEPS paths count" "^serious	loose-home	$h3/My	"
+hasnt "TOP_CHECKS options combine: repos" "$r3/top/repo"
+hasnt "TOP_CHECKS options combine: nodots" "$r3/top/.dot"
+has "TOP_CHECKS options combine: a plain folder is still loose" "^serious	loose-top	$r3/top/plain	"
 
 # jsub: submit only jobs that follow the layout and the cluster rules.
 jsub=$repo/bunya/jsub
@@ -301,6 +307,22 @@ expect "hook blocks salloc --qos=viz" 2 "$(h "ssh bunya salloc --partition=gpu_c
 expect "hook allows srun on gpu_cuda" 0 "$(h "ssh bunya 'srun --partition=gpu_cuda --qos=gpu hostname'")"
 expect "hook blocks sbatch behind until" 2 "$(h "ssh bunya 'until sbatch job.slurm; do sleep 60; done'")"
 expect "hook blocks sbatch behind while !" 2 "$(h "ssh bunya 'while ! sbatch job.slurm; do sleep 60; done'")"
+expect "hook blocks sbatch in a heredoc to bash -s" 2 "$(h "ssh bunya bash -s <<'EOF'
+cd x
+sbatch job.slurm
+EOF")"
+expect "hook blocks sbatch in a heredoc to the login shell" 2 "$(h "ssh -T bunya <<EOF
+sbatch job.slurm
+EOF")"
+expect "hook allows jsub in a heredoc" 0 "$(h "ssh bunya bash -s <<'EOF'
+~/bin/jsub job.slurm
+EOF")"
+expect "hook allows a heredoc written to a file there" 0 "$(h "ssh bunya 'cat > run.sh' <<'EOF'
+sbatch job.slurm
+EOF")"
+expect "hook allows a local heredoc naming sbatch" 0 "$(h "cat > notes.md <<'EOF'
+ssh bunya sbatch job.slurm
+EOF")"
 
 # guard-writes hook: where Claude may write.
 gw=$repo/settings/guard-writes
@@ -377,8 +399,8 @@ mkdir -p "$gh/code/repo/layout" "$gh/.config/work-layout"
 cp "$tmp/gw.conf" "$gh/code/repo/layout/host.conf"
 ln -s "$gh/code/repo/layout/host.conf" "$gh/.config/work-layout/host.conf"
 expect "gw: the layout config by its real path asks" ask "$(GWCONF=$gh/.config/work-layout/host.conf w "$gh/code/repo/layout/host.conf")"
-expect "gw log mode: the hook itself still asks" ask "$(GWCONF=$tmp/gwlog.conf w "$gw")"
-expect "gw log mode: the layout check still asks" ask "$(GWCONF=$tmp/gwlog.conf w "$repo/layout/check-layout.sh")"
+expect "gw log mode: the hook itself is code like any other" allow "$(GWCONF=$tmp/gwlog.conf w "$gw")"
+expect "gw log mode: so is the layout check" allow "$(GWCONF=$tmp/gwlog.conf w "$repo/layout/check-layout.sh")"
 expect "gw: heredoc body is not parsed" ask "$(b "cat <<'EOF' > ~/x.md
 don't > /tmp/nothing
 EOF")"
@@ -388,6 +410,15 @@ expect "gw: README written first in the same command" allow "$(b "mkdir -p $nw/i
 X
 cp ~/Downloads/a.docx $nw/inputs/")"
 expect "gw: no README in the command is refused" deny "$(b "mkdir -p $nw/x && cp a $nw/x/"  "$ok_wf")"
+expect "gw: cp -r making a dated folder with no README is refused" deny "$(b "cp -r stuff $nw" "$ok_wf")"
+expect "gw: mv making a dated folder with no README is refused" deny "$(b "mv olddir $nw/" "$ok_wf")"
+expect "gw: rsync making a dated folder with no README is refused" deny "$(b "rsync -a src/ $nw/" "$ok_wf")"
+expect "gw: moving a work folder that has its README" allow "$(b "mv $ok_wf $nw")"
+expect "gw: cp -r with the README written first" allow "$(b "mkdir -p $nw && echo --- > $nw/README.md && cp -r stuff/. $nw/" "$ok_wf")"
+expect "gw: cp into a work folder that has its README" allow "$(b "cp -r stuff $ok_wf/" "$gh/code")"
+expect "gw: cd - makes the folder unknown" allow "$(b 'cd - && touch x' "$gh/code")"
+expect "gw: >& file is a target" deny "$(b "make >& $tmp/faketmp/build.log")"
+expect "gw: >&2 is not a target" allow "$(b 'echo x >&2; echo y >&-')"
 expect "gw: comment is ignored" allow "$(b "# echo > $tmp/faketmp/x
 ls")"
 expect "gw: an apostrophe in a comment, then a stray write asks" ask "$(b "# the person's notes
@@ -428,12 +459,17 @@ expect "claude-whoami: another config folder doesn't borrow ~/.claude.json" "cla
 expect "claude-whoami: the default ~/.claude uses ~/.claude.json" "claude: claude account (default@example.org) · title not recorded (session abcdef12) · $today" \
     "$(cwr env -u CLAUDE_CONFIG_DIR "$repo/guards/claude-whoami")"
 
-# branch-start and branch-status: a branch's goal and status live in empty commits.
+# branch-start, seed-target and branch-status: a branch's goal and status live in empty commits;
+# a worktree gets target/ folders seeded from the main checkout's.
 bs=$tmp/bs; mkdir -p "$bs/code" "$bs/bin"
 git init -q --bare -b main "$bs/origin.git"
 git init -q -b main "$bs/code/r" && git -C "$bs/code/r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$bs/code/r" remote add origin "$bs/origin.git" && git -C "$bs/code/r" push -q origin main && git -C "$bs/code/r" remote set-head origin main
 printf '#!/bin/sh\necho "gh $*" >> "%s/gh.log"\n' "$bs" > "$bs/bin/gh" && chmod +x "$bs/bin/gh"
+printf '#!/bin/sh\ncase $1 in metadata) echo %s ;; *) echo "cargo $* in $PWD" >> "%s/cargo.log" ;; esac\n' \
+    "'{\"packages\":[{\"name\":\"foo\"},{\"name\":\"bar\"}]}'" "$bs" > "$bs/bin/cargo" && chmod +x "$bs/bin/cargo"
+mkdir -p "$bs/code/r/target/debug/deps" "$bs/code/r/target/debug/incremental/foo-1" "$bs/code/r/untracked/target/debug"
+touch "$bs/code/r/target/debug/deps/libfoo.rlib" "$bs/code/r/target/debug/incremental/foo-1/x" "$bs/code/r/target/debug/.cargo-lock"
 printf 'CODE_ROOTS=("%s/elsewhere" "%s/code")\nCLAUDE_ACCOUNTS="%s=work"\n' "$bs" "$bs" "$cw/acct" > "$bs/layout.conf"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 cwr env CLAUDE_SESSION_TITLE="from env" WORKTREES_DIR="" CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
@@ -447,6 +483,13 @@ expect "branch-start: Started by is the claude-whoami line" "Started by: work ac
     "$(git -C "$bs/code/r" log -1 --format=%B feat/b | grep '^Started by:')"
 expect "branch-start --pr pushes and tracks the branch" "origin/feat/b" "$(git -C "$bs/code/r" rev-parse --abbrev-ref 'feat/b@{upstream}' 2>/dev/null)"
 grep -q "^gh pr create --draft --title add a test" "$bs/gh.log" 2>/dev/null && ok "branch-start --pr opens a draft PR" || bad "branch-start --pr opens a draft PR"
+wtb=$bs/code/.worktrees/r--feat-b
+expect "branch-start seeds target/ with hard links" "$(stat -c %i "$bs/code/r/target/debug/deps/libfoo.rlib")" "$(stat -c %i "$wtb/target/debug/deps/libfoo.rlib" 2>/dev/null)"
+[ ! -e "$wtb/target/debug/incremental" ] && ok "seed-target drops the incremental caches" || bad "seed-target drops the incremental caches"
+[ -f "$wtb/target/debug/.cargo-lock" ] && [ "$(stat -c %i "$wtb/target/debug/.cargo-lock")" != "$(stat -c %i "$bs/code/r/target/debug/.cargo-lock")" ] \
+    && ok "seed-target gives the worktree its own cargo lock" || bad "seed-target gives the worktree its own cargo lock"
+expect "seed-target cleans the workspace's own packages" "cargo clean -q -p foo -p bar in $wtb" "$(cat "$bs/cargo.log" 2>/dev/null)"
+[ ! -e "$wtb/untracked" ] && ok "seed-target skips a folder the worktree doesn't have" || bad "seed-target skips a folder the worktree doesn't have"
 git -C "$bs/code/.worktrees/r--feat-b" commit -q --allow-empty -m "Status: next: write the docs"
 git -C "$bs/code/r" branch -q nogoal main && git -C "$bs/code/r" commit -q --allow-empty -m "work on nogoal" 2>/dev/null
 git -C "$bs/code/r" switch -q nogoal && git -C "$bs/code/r" commit -q --allow-empty -m "a change" && git -C "$bs/code/r" switch -q main
@@ -459,6 +502,12 @@ grep -q "	merged	" <<<"$st" && bad "branch-status skips merged branches" || ok "
 expect "branch-status: folders given override CODE_ROOTS" "" "$(CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-status" "$bs/elsewhere")"
 CHECK_LAYOUT_CONF=$tmp/missing.conf "$repo/branches/branch-status" >/dev/null 2>&1 && bad "branch-status needs a code folder" || ok "branch-status needs a code folder"
 CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
+git -C "$bs/code/r" worktree add -q "$bs/code/.worktrees/r--merged" merged
+PATH="$bs/bin:$PATH" "$repo/branches/seed-target" "$bs/code/.worktrees/r--merged" >/dev/null
+[ -f "$bs/code/.worktrees/r--merged/target/debug/deps/libfoo.rlib" ] && ok "seed-target after a plain git worktree add" || bad "seed-target after a plain git worktree add"
+grep -q "exists, left as it is" <<<"$(PATH="$bs/bin:$PATH" "$repo/branches/seed-target" "$bs/code/.worktrees/r--merged")" \
+    && ok "seed-target leaves an existing target/" || bad "seed-target leaves an existing target/"
+"$repo/branches/seed-target" "$bs/code/r" >/dev/null 2>&1 && bad "seed-target refuses the main checkout" || ok "seed-target refuses the main checkout"
 CHECK_LAYOUT_CONF=$tmp/missing.conf "$repo/branches/branch-start" r feat/c "no code folder" >/dev/null 2>&1 && bad "branch-start finds repos only in the code folders" || ok "branch-start finds repos only in the code folders"
 
 # guard-commands: reading the secrets file is refused; naming it in text is not.
@@ -558,7 +607,8 @@ HOME=$tmp/ro XDG_STATE_HOME=$tmp/ro/state "$repo/guards/reap-orphans" >/dev/null
 [ ! -e "$tmp/ro/state" ] && ok "reap-orphans report saves no state" || bad "reap-orphans report saves no state"
 
 # vm-health: counts the words loaded at session start, following @ imports once each, with each
-# CLAUDE.md from the start folder up and the memory index of the start folder's git repo.
+# CLAUDE.md from the start folder up, the memory index of the start folder's git repo and the
+# skills' descriptions.
 vh=$tmp/vh; mkdir -p "$vh/home/.claude" "$vh/start/sub" && git init -q "$vh/start"
 mem=$vh/home/.claude/projects/$(sed 's/[^A-Za-z0-9]/-/g' <<<"$vh/start")/memory; mkdir -p "$mem"
 echo 'one two @extra.md' > "$vh/home/.claude/CLAUDE.md"
@@ -567,9 +617,14 @@ echo 'not counted at all' > "$vh/home/.claude/not.md"
 echo 'four' > "$vh/CLAUDE.md"
 echo 'five' > "$vh/start/CLAUDE.md"
 echo 'six seven' > "$mem/MEMORY.md"
+# Skill descriptions load too, a linked skill's included: eight nine, then ten eleven twelve.
+mkdir -p "$vh/home/.claude/skills/a" "$vh/linked"
+printf -- '---\nname: a skill\ndescription: eight nine\n---\nnot counted\n' > "$vh/home/.claude/skills/a/SKILL.md"
+printf -- '---\nname: b\ndescription: >\n  ten eleven\n  twelve\nlicense: x\n---\nnot counted\n' > "$vh/linked/SKILL.md"
+ln -s "$vh/linked" "$vh/home/.claude/skills/b"
 vho=$(cd "$vh/start/sub" && env -u CLAUDE_CONFIG_DIR HOME=$vh/home DISK_WARN=101 DISK_STOP=101 MEM_WARN=0 MEM_STOP=0 WORD_BUDGET=5 \
     CHECK_LAYOUT_CONF=/dev/null "$repo/guards/vm-health" --hook)
-grep -q "^Session start: 10 words loaded (budget 5)\.$" <<<"$vho" && ok "vm-health counts the session-start words" || bad "vm-health counts the session-start words ($vho)"
-grep -q "^- What loads at session start is 10 words, over the budget of 5" <<<"$vho" && ok "vm-health warns over the word budget" || bad "vm-health warns over the word budget"
+grep -q "^Session start: 15 words loaded (budget 5)\.$" <<<"$vho" && ok "vm-health counts the session-start words" || bad "vm-health counts the session-start words ($vho)"
+grep -q "^- What loads at session start is 15 words, over the budget of 5" <<<"$vho" && ok "vm-health warns over the word budget" || bad "vm-health warns over the word budget"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

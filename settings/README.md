@@ -31,15 +31,15 @@ Only you keep things outside the layout (`RULES.md`, "Where Claude may write"). 
 |---|---|
 | The layout of each root in `ROOTS` and `GROUP_ROOTS` (the root's README, project READMEs, dated work and data folders, `env/`, `previews/`), a place in `WRITE_ALLOWED` (`layout/example.conf`), the session scratchpad, Claude's own folders, tool caches in home | allowed |
 | `/tmp` outside the scratchpad | refused: temporary files go in the scratchpad, large ones in the work folder's `tmp/` |
-| A dated work folder with no README yet (unless the same command writes it) | refused: README first |
-| The layout config (by any path, including where it really lives), `layout-conf`, the layout check, this hook, Claude's `settings.json` | a permission prompt: only you change those |
+| A dated work folder with no README yet, including a `cp`, `mv`, `rsync`, `install` or `ln` that makes the folder itself (unless the same command writes its README, or the folder copied or moved has one) | refused: README first |
+| The layout config (by any path, including where it really lives), Claude's `settings.json` | a permission prompt: only you change those |
 | Anywhere else: home, Downloads, Desktop, the start folder, the code folder outside a repo, undated scratch, the top of home on another machine (`scp file host:`) | a permission prompt, with where the file should go |
 
 The prompt is the override: you can approve one write, and Claude cannot answer its own prompt. For a place Claude should always be able to write, add it to `WRITE_ALLOWED` yourself.
 
 `GUARD_WRITES_MODE` in the layout config changes what a prompt becomes. Allowed and refused writes are the same in every mode.
 
-| Mode | A protected file | Anywhere else |
+| Mode | The layout config, Claude's settings | Anywhere else |
 |---|---|---|
 | `ask` (default) | a permission prompt | a permission prompt |
 | `deny` | refused | refused |
@@ -47,8 +47,8 @@ The prompt is the override: you can approve one write, and Claude cannot answer 
 
 With no layout config on the machine, the hook allows everything. Each decision is appended to `~/.local/state/guard-writes.log` (time, tool, decision, path, why), which the weekly tidy-up reads; `vm-cleanup`'s daily run keeps its last 30 days.
 
-In a Bash command it reads only targets whose meaning is plain: redirections (`>`, `>>`, `&>`), `tee`, the last argument of `cp`, `mv`, `rsync`, `install`, `ln` and `scp`, or their `-t DIR` (an `scp`/`rsync` to the top of a remote home asks), `mkdir`, `touch`, `curl -o` and `wget -O`. It skips option values (`mkdir -m 700`, `touch -d ...`), follows `cd`, and skips heredoc bodies and comments. A target that holds a variable, `$(...)` or a glob is skipped, never guessed. If a command can't be parsed, the hook allows it and logs `parse-error`: a bug in the guard must never block work.
+In a Bash command it reads only targets whose meaning is plain: redirections (`>`, `>>`, `&>`, `>& file`), `tee`, the last argument of `cp`, `mv`, `rsync`, `install`, `ln` and `scp`, or their `-t DIR` (an `scp`/`rsync` to the top of a remote home asks), `mkdir`, `touch`, `curl -o` and `wget -O`. It skips option values (`mkdir -m 700`, `touch -d ...`), follows `cd` (after `cd -` the folder is unknown, so relative targets are skipped), and skips heredoc bodies and comments. A target that holds a variable, `$(...)` or a glob is skipped, never guessed. If a command can't be parsed, the hook allows it and logs `parse-error`: a bug in the guard must never block work.
 
-**What it can't catch.** Anything a program decides by itself: `tar` and `unzip` extraction, `git clone`, `dd`, `curl -O`, `wget` without `-O`, venvs, `jupyter nbconvert`, `bash -c '...'`, `python script.py`, `python -c "open(...)"`, `bash run.sh`, `make`, `cargo` and package managers (fine: build outputs go to their own targets), `find -exec`, `xargs`, `eval`, `sed -i` on existing files, a tool's default output folder (the Playwright browser MCP writes `.playwright-mcp/` into the folder Claude started in unless given `--output-dir`), MCP tools that write files, a subshell's `cd` (it is treated as lasting), and commands run on another machine through `ssh host '...'`. The layout check catches what gets past it.
+**What it can't catch.** Anything a program decides by itself: `tar` and `unzip` extraction, `git clone`, `dd`, `curl -O`, `wget` without `-O`, venvs, `jupyter nbconvert`, `bash -c '...'`, `python script.py`, `python -c "open(...)"`, `bash run.sh`, `make`, `cargo` and package managers (fine: build outputs go to their own targets), `find -exec`, `xargs`, `eval`, `sed -i` on existing files, a tool's default output folder (the Playwright browser MCP writes `.playwright-mcp/` into the folder Claude started in unless given `--output-dir`), MCP tools that write files, a subshell's `cd` (it is treated as lasting), an option after the destination of `cp`, `mv`, `rsync` or `scp` (`rsync -a src/ dst/ --exclude x` takes `x` as the target), `ln -s target` with one operand (it links into the current folder), and commands run on another machine through `ssh host '...'`. The layout check catches what gets past it.
 
 **Install.** Add the `Write|Edit|MultiEdit|NotebookEdit|Bash` entry from `settings.example.json`. The hook asks before any write to the layout config, so it needs no deny rule. Before relying on it, test that `ask` shows a prompt in every permission mode you use (default, auto, bypass); if a mode skips the prompt, set `GUARD_WRITES_MODE=deny` on that machine. A quick test: ask Claude to write `~/test-guard.txt` (a prompt), `/tmp/x` (refused) and a file in a work folder (allowed), then read the log.
