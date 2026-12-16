@@ -9,7 +9,7 @@ description: Log in to UQ's Bunya cluster without a terminal, using the Okta Ver
 2. **Start the login:** `~/.local/bin/bunya-connect`. It prints the Okta prompt, for example `Push code 82 sent`.
 3. **Tell the person the number straight away**, on its own line so it's easy to see. If they may not be watching the chat, send a push notification too. Then wait for them to say they've approved it. Never approve anything yourself.
 4. **Finish:** `~/.local/bin/bunya-connect ok`. It prints `BUNYA_SOCKET_UP` when the connection is ready. If it doesn't, show the last lines of `~/.cache/bunya-login/ssh.log` and start again from step 2.
-5. **Use it:** run commands as `ssh -o BatchMode=yes bunya '...'`; `scp` and `rsync` reuse the same connection. It stays up for about 12 hours.
+5. **Use it:** run commands as `ssh -o BatchMode=yes bunya '...'`; compute nodes (`bun*`), `scp` and `rsync` reuse the same connection. It stays up for about 12 hours.
 
 Follow the person's Bunya guide (`MY-COMPUTERS.md` says where it is) for everything you do once connected. Agents you start must not run `bunya-connect`, `bunya-connect ok`, or kill ssh processes: that drops the connection for every session.
 
