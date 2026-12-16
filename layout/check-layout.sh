@@ -238,7 +238,7 @@ for top in "${TOP_CHECKS[@]}"; do
 done
 for code in "${CODE_ROOTS[@]}"; do
     [ -d "$code" ] || { report no-root "$code" "code root: not a directory"; continue; }
-    check_top loose-code "$code" "$CODE_ALLOWED" repos "not a git repo; only repos go in a code folder"
+    check_top loose-code "$code" "$CODE_ALLOWED" dirs "only folders go in a code folder"
 done
 
 if [ "$mode" = count ]; then echo "${#serious_lines[@]}"; exit 0; fi

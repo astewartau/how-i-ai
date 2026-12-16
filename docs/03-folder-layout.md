@@ -8,7 +8,7 @@ A **root** is a folder that holds only project folders: `~/projects` by default,
 
 | What | Where | Notes |
 |---|---|---|
-| Code | `~/code/<repo>`, flat | Every repo on GitHub. Never inside `data/` or on scratch. Worktrees in `~/code/.worktrees/`. |
+| Code | `~/code/<repo>`, flat | One folder per repo or code project; every repo on GitHub. Never inside `data/` or on scratch. Worktrees in `~/code/.worktrees/`. |
 | Projects | `~/projects/<project>/` | One folder per project, README first: purpose, status, data permissions (if it holds research data), the repos it uses and its lasting decisions. |
 | Analyses | `~/projects/<project>/work/YYYY-MM-DD-slug/` | One folder per piece of work, README first. Its temporary files go in its `tmp/`. |
 | Data | `~/projects/<project>/data/YYYY-MM-DD-slug/` | Copies of data and promoted results. Read-only, README required. |
@@ -82,7 +82,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - The fields, and which are required, are in the template.
 - `claude` names the account and session that last worked in the folder (`claude-whoami --title "<session title>"`, in `guards/`), so you know which chat to open to pick the work up. Without a title it says `title not recorded (session <8-character id>)`. Each session that works in the folder refreshes it; agents leave it as it is, since it names the session that started them.
 - `kind` is one of two:
-  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM or OneDrive unless the data's Q13 limits storage; a private Git repo only if its Q5 allows it), and record where in both READMEs.
+  - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM or OneDrive; a private Git repo only if the data's Q5 allows it), and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
 
 Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.
@@ -113,7 +113,7 @@ The rules are in [`RULES.md`](../RULES.md) ("Where Claude may write"), loaded in
 
 **Temporary files.** Small ones go in the session scratchpad (Claude Code gives each session one). Larger ones, or ones that must outlive the session, go in the work folder's `tmp/`. Nothing may depend on `tmp/`: no code, no envs, no results and no notes. `finish-work` deletes it, and the check lists a `tmp/` left in finished work. Tool caches go in `~/.cache` (on a cluster, its temp space).
 
-**Results for people to open.** Results or figures copied to a documents folder (OneDrive or similar) get a `README.md` in that folder, written at the moment of copying, from [`templates/results-README.md`](../templates/results-README.md): the question, the answer in plain words, how it was made, the key numbers, the limits, what each file is, and where the work folder and its `run.sh` are. These copies are what people open later, away from the work folder, so they must make sense on their own.
+**Results for people to open.** Results or figures copied to a documents folder (OneDrive or similar) get a `README.md` in that folder, written at the moment of copying, from [`templates/results-README.md`](../templates/results-README.md): the question, the answer in plain words, how it was made, the key numbers, the limits, what each file is, and where the work folder and its `run.sh` are, and the data's `permissions:` line if it holds research data. These copies are what people open later, away from the work folder, so they must make sense on their own.
 
 ## Moving things
 
@@ -148,7 +148,7 @@ What the check looks at comes from the config:
 
 - `ROOTS`: the roots, each checked down to its projects' work and data folders. `GROUP_ROOTS`: roots in a folder the group shares, where data must be shareable in the group (`not-for-group`).
 - `TOP_CHECKS`: other folders whose top is checked, each `"DIR|what may sit there[|dirs|repos|nodots]"`. Home is one of them, usually with `nodots` so dot items aren't checked, and its loose items are reported as `loose-home`; elsewhere (such as `$SCR` on a cluster) they are `loose-top`.
-- `CODE_ROOTS`: code folders, which hold only git repos and `CODE_ALLOWED` (default `.worktrees CLAUDE.md README.md`).
+- `CODE_ROOTS`: code folders, which hold folders (repos and other code) and `CODE_ALLOWED` (default `.worktrees CLAUDE.md README.md`); a file at the top is loose.
 
 There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it.
 

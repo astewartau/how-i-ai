@@ -11,7 +11,7 @@ How I set up my computers and files so that Claude Code can do a large share of 
 
 ```
 every machine that does work (laptop, work VM)        Bunya (UQ's cluster; Claude drives it over SSH)
-~/code/<repo>/              git repos only, flat      ~/code/<repo>/
+~/code/<repo>/              one per repo, flat        ~/code/<repo>/
 ~/code/.worktrees/          one per open branch       $SCR/projects/<project>/        same shape as ~/projects
 ~/code/how-i-ai/            this repo: RULES.md,      $PROJ/projects/<project>/       for projects too big for $SCR
                             templates, scripts        $SCR/{cache,tmp}/

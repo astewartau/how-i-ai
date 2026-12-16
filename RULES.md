@@ -3,7 +3,7 @@
 The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own files (`MY-COMPUTERS.md`, the machine file) hold the facts; where they override a rule here, they win.
 
 ## Where things go
-- Code: the code folder, git repos only, flat (worktrees in its `.worktrees/`), pushed early; never on scratch, in `data/` or on one machine only. A work folder names the repo@commit it used.
+- Code: the code folder, one folder per repo or project, flat (worktrees in its `.worktrees/`); repos pushed early; never on scratch, in `data/` or on one machine only. A work folder names the repo@commit it used.
 - Everything else: a project folder in a root (`~/projects/<p>/` unless the person's files say otherwise), which holds only project folders. A project holds `README.md`, `work/YYYY-MM-DD-slug/` (README first; temporary files in its `tmp/`), `data/YYYY-MM-DD-slug/` (README, then `chmod -R a-w`), `env/` and `previews/<name>/`. One-offs: `admin/work/`. Start work with `new-work`, end it with `finish-work`.
 - Data the group may not see (Q3 isn't `yes`) stays out of group folders. Shared data lives in one project's `data/`; others refer to it by path.
 - Environments: one per project in `env/`, built with uv from a lock file in the project's repo (`docs/03-folder-layout.md`, "env/").
