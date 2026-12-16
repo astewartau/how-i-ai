@@ -15,12 +15,12 @@ Deny rules in `settings.json` (the `permissions.deny` list) are the one place fo
 | `settings.example.json` | Deny rules, the `guard-commands` and `require-jsub` hooks on every Bash command, the `guard-writes` hook on every write, and a SessionStart hook that runs `guards/vm-health --hook` (memory, disk, and the layout check's serious count) |
 | `guard-commands` | The PreToolUse hook for commands. The secrets file is set at the top |
 | `guard-writes` | The PreToolUse hook for where files go (Write, Edit, MultiEdit, NotebookEdit and Bash). Reads `ROOTS`, `GROUP_ROOTS`, `WRITE_ALLOWED` and `GUARD_WRITES_MODE` from the layout config (`layout/layout-conf` finds it) |
-| `../bunya/require-jsub` | A second PreToolUse hook, for cluster users: blocks `sbatch` sent over ssh, so every job goes through `jsub`, which checks it first |
+| `../bunya/require-jsub` | A second PreToolUse hook, for cluster users: in the command sent to the cluster over ssh, it blocks `sbatch`, so every job goes through `jsub`, which checks it first, and `srun`/`salloc` on the `gpu_viz` partition or the `viz` QoS |
 | `tailscale-acl.example.hujson` | A minimal Tailscale policy: `tag:work` machines cannot reach `tag:personal` ones |
 
 Merge what you need into `~/.claude/settings.json`; don't replace the file. Claude Code's documentation lists the full permission and hook syntax. Test after installing: ask Claude to run `ssh <a blocked host>` (refused by the deny rules) and `ssh <an allowed host> true` (allowed).
 
-`guard-commands` is a check on what Claude types, so a determined script could still get around it. It catches the ordinary mistakes, which are the ones that happen.
+`guard-commands` is a check on what Claude types, so a determined script could still get around it. It catches the ordinary mistakes, which are the ones that happen. It skips heredoc bodies and the quoted text given to `echo`, `printf` and `git commit -m`, so a message or a doc can name the secrets file. Sourcing the file is allowed, because scripts need the values, so a sourced value can still be echoed; a script file the command runs isn't looked at either.
 
 ## guard-writes
 
@@ -31,10 +31,18 @@ Only you keep things outside the layout (`RULES.md`, "Where Claude may write"). 
 | The layout of each root in `ROOTS` and `GROUP_ROOTS` (the root's README, project READMEs, dated work and data folders, `env/`, `previews/`), a place in `WRITE_ALLOWED` (`layout/example.conf`), the session scratchpad, Claude's own folders, tool caches in home | allowed |
 | `/tmp` outside the scratchpad | refused: temporary files go in the scratchpad, large ones in the work folder's `tmp/` |
 | A dated work folder with no README yet (unless the same command writes it) | refused: README first |
-| The layout config, this hook, Claude's `settings.json` | a permission prompt: only you change those |
-| Anywhere else: home, Downloads, Desktop, the start folder, the code folder outside a repo, undated scratch, the top of home on another machine (`scp file host:`) | a permission prompt, with where the file should go. `GUARD_WRITES_MODE=deny` refuses instead; `GUARD_WRITES_MODE=log` lets it through and logs it, and the layout check reports what ends up loose |
+| The layout config (by any path, including where it really lives), `layout-conf`, the layout check, this hook, Claude's `settings.json` | a permission prompt: only you change those |
+| Anywhere else: home, Downloads, Desktop, the start folder, the code folder outside a repo, undated scratch, the top of home on another machine (`scp file host:`) | a permission prompt, with where the file should go |
 
-The prompt is the override: you can approve one write, and Claude cannot answer its own prompt. For a place Claude should always be able to write, add it to `WRITE_ALLOWED` yourself; there are no dated exceptions. With no layout config on the machine, the hook allows everything. Each decision is appended to `~/.local/state/guard-writes.log` (time, tool, decision, path, why), which the weekly tidy-up reads; `vm-cleanup`'s daily run keeps its last 30 days.
+The prompt is the override: you can approve one write, and Claude cannot answer its own prompt. For a place Claude should always be able to write, add it to `WRITE_ALLOWED` yourself.
+
+`GUARD_WRITES_MODE` in the layout config changes what a prompt becomes. Allowed and refused writes are the same in every mode.
+
+| Mode | A protected file | Anywhere else |
+|---|---|---|
+| `ask` (default) | a permission prompt | a permission prompt |
+| `deny` | refused | refused |
+| `log` | a permission prompt | allowed and logged; the layout check reports what ends up loose | With no layout config on the machine, the hook allows everything. Each decision is appended to `~/.local/state/guard-writes.log` (time, tool, decision, path, why), which the weekly tidy-up reads; `vm-cleanup`'s daily run keeps its last 30 days.
 
 In a Bash command it reads only targets whose meaning is plain: redirections (`>`, `>>`, `&>`), `tee`, the last argument of `cp`, `mv`, `rsync`, `install`, `ln` and `scp` (an `scp`/`rsync` to the top of a remote home asks), `mkdir`, `touch`, `curl -o` and `wget -O`. It follows `cd`, and skips heredoc bodies and comments. A target that holds a variable, `$(...)` or a glob is skipped, never guessed. If a command can't be parsed, the hook allows it and logs `parse-error`: a bug in the guard must never block work.
 

@@ -37,7 +37,7 @@ X
 mkdir "$root/open/work/2026-01-01-nofm"
 printf '# 2026-01-01-nofm\n\nJust notes.\n' > "$root/open/work/2026-01-01-nofm/README.md"
 
-# New-format work README with a missing required field (kind): minor only.
+# Work README with a missing required field (kind): minor only.
 mkdir "$root/open/work/2026-01-02-new"
 cat > "$root/open/work/2026-01-02-new/README.md" <<'X'
 ---
@@ -113,22 +113,23 @@ expect "layout-conf: then default.conf" "$confdir/default.conf" "$(lcr "$lc")"
 CHECK_LAYOUT_CONF=$tmp/none.conf "$lc" >/dev/null && bad "layout-conf: none found" || ok "layout-conf: none found"
 grep -q "no-readme	$root/open/work/2026-01-05-bare" <<<"$(lcr "$check")" && ok "the check reads default.conf" || bad "the check reads default.conf"
 
-# A group root (GROUP_ROOTS): data the group may not see (Q3 isn't yes) is not-for-group,
-# unless an owner-only folder holds it there; data the group may see is fine.
-g=$tmp/group; mkdir -p "$g/ok" "$g/k" "$g/q3" "$g/u" "$g/closed" "$g/n" "$g/r" "$g/ry" "$g/ok/work/2026-01-01-own"
+# A group root (GROUP_ROOTS): data the group may not see (Q3 isn't yes) is not-for-group;
+# data the group may see is fine, and a placeholder line takes its project's.
+g=$tmp/group; mkdir -p "$g/ok" "$g/k" "$g/q3" "$g/u" "$g/n" "$g/r" "$g/ry" "$g/ok/work/2026-01-01-own" "$g/oa/data/2026-01-01-ph"
 pr() { printf -- '---\npurpose: x\nstatus: active\n%b---\n' "$2" > "$g/$1/README.md"; }
 pr ok 'permissions: group only; Q5 yes\n'; pr k 'permissions: ask\n'; pr q3 'permissions: derived only; Q3 no, Q4 no\n'
-pr u 'permissions: consortium data\n'; pr closed 'permissions: ask\n'; pr n ''
+pr u 'permissions: consortium data\n'; pr oa 'permissions: open access\n'; pr n ''
 pr r 'permissions: restricted\n'; pr ry 'permissions: Restricted; Q3 yes\n'
 printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\npermissions: ethics-approved patient data; Q3 ask\n---\n' \
     > "$g/ok/work/2026-01-01-own/README.md"
-chmod 700 "$g/closed"
+printf -- '---\nwhat: w\nsource: s\nmanifest: m\nbackup: not needed\nupdated: 2026-01-01\npermissions: <preset>\n---\n' \
+    > "$g/oa/data/2026-01-01-ph/README.md"
 printf 'GROUP_ROOTS=("%s")\n' "$g" > "$tmp/g.conf"
 outg=$(CHECK_LAYOUT_CONF=$tmp/g.conf "$check")
 for x in k q3 u r ok/work/2026-01-01-own; do
     grep -q "^serious	not-for-group	$g/$x	" <<<"$outg" && ok "not-for-group: $x" || bad "not-for-group: $x"
 done
-for x in ok closed n ry; do
+for x in ok n ry oa oa/data/2026-01-01-ph; do
     grep -q "not-for-group	$g/$x	" <<<"$outg" && bad "fine in a group root: $x" || ok "fine in a group root: $x"
 done
 grep -q "not-for-group" <<<"$(CHECK_LAYOUT_CONF=/dev/null "$check" "$g")" && bad "only group roots are checked" || ok "only group roots are checked"
@@ -141,13 +142,14 @@ printf -- '---\npurpose: p\nstatus: active\npermissions: open access\nrepos: rep
 printf -- '---\npurpose: q\nstatus: active\npermissions: open access\n---\n' > "$r2/q/README.md"
 printf -- '---\npurpose: n\nstatus: active\n---\n' > "$r2/n/README.md"
 # A project with no research data has no permissions line; a data folder still needs one.
-mkdir -p "$r2/n/data/2026-01-01-nop" "$r2/n/data/2026-01-01-own" "$r2/p/data/2026-01-01-inh" "$r2/t"
+mkdir -p "$r2/n/data/2026-01-01-nop" "$r2/n/data/2026-01-01-own" "$r2/n/data/2026-01-01-ph" "$r2/p/data/2026-01-01-inh" "$r2/t"
 printf -- '---\npurpose: t\nstatus: done\npermissions: <preset>\n---\n' > "$r2/t/README.md"
 dr='what: w\nsource: s\nmanifest: m\nbackup: not needed: copy of s\nupdated: 2026-01-01\n'
 printf -- "---\n${dr}---\n" > "$r2/n/data/2026-01-01-nop/README.md"
 printf -- "---\n${dr}permissions: open access\n---\n" > "$r2/n/data/2026-01-01-own/README.md"
+printf -- "---\n${dr}permissions: <preset>\n---\n" > "$r2/n/data/2026-01-01-ph/README.md"
 printf -- "---\n${dr}---\n" > "$r2/p/data/2026-01-01-inh/README.md"
-# Presets: one with notes after it, one undecided, one derived only, restricted, and a removed one.
+# Presets: one with notes after it, one undecided, one derived only, restricted, and an unrecognised one.
 mkdir -p "$r2/o" "$r2/k" "$r2/d" "$r2/r" "$r2/u"
 printf -- '---\npurpose: o\nstatus: active\npermissions: Open access; Q13 cite the paper\n---\n' > "$r2/o/README.md"
 printf -- '---\npurpose: k\nstatus: active\npermissions: ask (agreement being checked)\n---\n' > "$r2/k/README.md"
@@ -163,11 +165,9 @@ ln -s "$r2/p/README.md" "$r2/p/work/2026-01-01-pend/inputs/working"
 ln -s "$r2/p/gone" "$r2/p/work/2026-01-01-pend/inputs/broken"
 cat > "$tmp/c2.conf" <<X
 ROOTS=("$r2")
-TOP_CHECKS=("$s2|projects cache tmp README.md")
-HOME_ROOT="$h2"
-HOME_ALLOWED="code"
+TOP_CHECKS=("$s2|projects cache tmp README.md" "$h2|code|nodots" "$tmp/missing|x")
 X
-out2=$(CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
+out2=$(HOME=$h2 CHECK_LAYOUT_CONF=$tmp/c2.conf "$check")
 grep -q "^minor	backup-pending	.*2026-01-01-pend	.*pending" <<<"$out2" && ok "a pending backup is minor" || bad "a pending backup is minor"
 grep -q "no-backup	.*2026-01-01-pend" <<<"$out2" && bad "a pending backup is not no-backup" || ok "a pending backup is not no-backup"
 grep -q "/inputs/working" <<<"$out2" && bad "a working link in a work folder passes" || ok "a working link in a work folder passes"
@@ -179,13 +179,16 @@ grep -q "$r2/README.md" <<<"$out2" && bad "README.md at a root's top passes" || 
 grep -q "^serious	no-readme	$r2/old	project" <<<"$out2" && ok "a project with no README is serious" || bad "a project with no README is serious"
 grep -q "$r2/n/README.md" <<<"$out2" && bad "no permissions line is no finding by itself" || ok "no permissions line is no finding by itself"
 grep -q "^serious	no-permissions	$r2/n/data/2026-01-01-nop	" <<<"$out2" && ok "a data folder with no permissions line anywhere" || bad "a data folder with no permissions line anywhere"
+grep -q "^serious	no-permissions	$r2/n/data/2026-01-01-ph	" <<<"$out2" && ok "a placeholder line in a data folder is no line" || bad "a placeholder line in a data folder is no line"
+grep -q "^minor	unfilled-field	$r2/n/data/2026-01-01-ph/README.md	permissions (fill it in: a data folder always" <<<"$out2" && ok "a data folder's placeholder line must be filled in" || bad "a data folder's placeholder line must be filled in"
 grep -q "no-permissions	$r2/n/data/2026-01-01-own	" <<<"$out2" && bad "a data folder with its own line passes" || ok "a data folder with its own line passes"
 grep -q "no-permissions	$r2/p/data/2026-01-01-inh	" <<<"$out2" && bad "a data folder inherits its project's line" || ok "a data folder inherits its project's line"
 grep -q "^minor	unfilled-field	$r2/t/README.md	permissions" <<<"$out2" && ok "a placeholder permissions line is unfilled" || bad "a placeholder permissions line is unfilled"
 grep -q "unknown-permissions	$r2/[okdpqnr]/" <<<"$out2" && bad "presets are recognised" || ok "presets are recognised"
-grep -q "^minor	unknown-permissions	$r2/u/README.md	" <<<"$out2" && ok "a removed preset is unknown-permissions" || bad "a removed preset is unknown-permissions"
+grep -q "^minor	unknown-permissions	$r2/u/README.md	" <<<"$out2" && ok "an unrecognised preset is unknown-permissions" || bad "an unrecognised preset is unknown-permissions"
 grep -q "^serious	loose-top	$s2/old	" <<<"$out2" && ok "TOP_CHECKS: a stray folder is loose" || bad "TOP_CHECKS: a stray folder is loose"
 grep -q "loose-top	$s2/\(cache\|projects\)	" <<<"$out2" && bad "TOP_CHECKS: allowed items pass" || ok "TOP_CHECKS: allowed items pass"
+grep -q "^serious	no-root	$tmp/missing	TOP_CHECKS" <<<"$out2" && ok "TOP_CHECKS: a missing folder is no-root" || bad "TOP_CHECKS: a missing folder is no-root"
 grep -q "^serious	loose-project	.*/p/notes	" <<<"$out2" && ok "a loose item in a project" || bad "a loose item in a project"
 grep -q "loose-project	.*/previews" <<<"$out2" && bad "previews/ in a project is accepted" || ok "previews/ in a project is accepted"
 grep -q "no-preview-readme	$r2/p/" <<<"$out2" && bad "previews/ with a README passes" || ok "previews/ with a README passes"
@@ -207,12 +210,11 @@ printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-02\nkind: throwaway\n---
 printf -- '---\npurpose: p\nstatus: active\npermissions: open access\n---\n' > "$r3/projects/p/README.md"
 cat > "$tmp/c3.conf" <<X
 ROOTS=("$r3/projects")
-HOME_ROOT="$h3"
-HOME_ALLOWED="code"
+TOP_CHECKS=("$h3|code|nodots")
 CODE_ROOTS=("$c3")
 OWNER_KEEPS="$h3/Downloads $c3/mine"
 X
-out3=$(CHECK_LAYOUT_CONF=$tmp/c3.conf "$check")
+out3=$(HOME=$h3 CHECK_LAYOUT_CONF=$tmp/c3.conf "$check")
 has() { grep -q "$2" <<<"$out3" && ok "$1" || bad "$1"; }
 hasnt() { grep -q "$2" <<<"$out3" && bad "$1" || ok "$1"; }
 has "non-repo dir in code is serious" "^serious	loose-code	$c3/stray-dir	"
@@ -267,12 +269,19 @@ good > "$jroot/loose.slurm"
 mv "$wf/README.md" "$wf/R"; "$jsub" --check "$wf/job.slurm" >/dev/null 2>&1 && bad "jsub needs a README" || ok "jsub needs a README"; mv "$wf/R" "$wf/README.md"
 (cd "$wf" && "$jsub" --check --output=logs/x-%j.out job.slurm >/dev/null 2>&1) && ok "jsub accepts a relative logs/ path from the work folder" || bad "jsub accepts a relative logs/ path from the work folder"
 
-# require-jsub hook: blocks direct sbatch on the cluster only.
+# require-jsub hook: reads only the command sent to the cluster over ssh.
 hook=$repo/bunya/require-jsub
 h() { python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$1" | "$hook" 2>/dev/null; echo $?; }
 expect "hook blocks ssh bunya sbatch" 2 "$(h "ssh -o BatchMode=yes bunya 'cd x && sbatch job.slurm'")"
+expect "hook blocks sbatch through user@ and bash -lc" 2 "$(h "ssh -i key u@bunya bash -lc 'sbatch job.slurm'")"
 expect "hook allows jsub" 0 "$(h "ssh -o BatchMode=yes bunya '~/bin/jsub job.slurm'")"
 expect "hook ignores other commands" 0 "$(h "grep -rn sbatch .")"
+expect "hook allows a local commit message naming both" 0 "$(h "git commit -m 'ssh bunya and sbatch are blocked'")"
+expect "hook allows a remote grep for sbatch" 0 "$(h "ssh bunya 'grep -rn sbatch ~/code'")"
+expect "hook allows ssh to another host" 0 "$(h "ssh other 'sbatch job.slurm'")"
+expect "hook blocks srun -p gpu_viz" 2 "$(h "ssh bunya 'srun -p gpu_viz --pty bash'")"
+expect "hook blocks salloc --qos=viz" 2 "$(h "ssh bunya salloc --partition=gpu_cuda --qos=viz")"
+expect "hook allows srun on gpu_cuda" 0 "$(h "ssh bunya 'srun --partition=gpu_cuda --qos=gpu hostname'")"
 
 # guard-writes hook: where Claude may write.
 gw=$repo/settings/guard-writes
@@ -343,6 +352,14 @@ expect "gw: scp to remote home top asks" ask "$(b 'scp out.csv cluster:')"
 expect "gw: scp to a remote path" allow "$(b 'scp out.csv cluster:/scratch/x/y/')"
 expect "gw: scp into a remote home folder" allow "$(b 'scp tool.sh cluster:bin/')"
 expect "gw: scp to a bare remote name asks" ask "$(b 'scp tool.sh cluster:tool.sh')"
+expect "gw: a colon in a local name is local" allow "$(b 'cp a run-12:30.csv')"
+expect "gw: rsync to an existing local name with a colon" allow "$(touch "$ok_wf/run-1:2"; b 'rsync -a a run-1:2')"
+mkdir -p "$gh/code/repo/layout" "$gh/.config/work-layout"
+cp "$tmp/gw.conf" "$gh/code/repo/layout/host.conf"
+ln -s "$gh/code/repo/layout/host.conf" "$gh/.config/work-layout/host.conf"
+expect "gw: the layout config by its real path asks" ask "$(GWCONF=$gh/.config/work-layout/host.conf w "$gh/code/repo/layout/host.conf")"
+expect "gw log mode: the hook itself still asks" ask "$(GWCONF=$tmp/gwlog.conf w "$gw")"
+expect "gw log mode: the layout check still asks" ask "$(GWCONF=$tmp/gwlog.conf w "$repo/layout/check-layout.sh")"
 expect "gw: heredoc body is not parsed" ask "$(b "cat <<'EOF' > ~/x.md
 don't > /tmp/nothing
 EOF")"
@@ -412,15 +429,26 @@ expect "branch-status: CODE_DIR overrides CODE_ROOTS" "" "$(CODE_DIR=$bs/elsewhe
 CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
 "$repo/branches/branch-start" r feat/c "no code folder" >/dev/null 2>&1 && bad "branch-start finds repos only in the code folders" || ok "branch-start finds repos only in the code folders"
 
-# guard-commands: reading the secrets file is refused; naming it is not.
+# guard-commands: reading the secrets file is refused; naming it in text is not.
 gc=$repo/settings/guard-commands
 gcr() { python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$1" | HOME=/home/u "$gc" 2>/dev/null; echo $?; }
 sf='.secrets''.env'
 expect "guard-commands refuses cat of secrets" 2 "$(gcr "cat ~/$sf")"
 expect "guard-commands refuses grep of secrets" 2 "$(gcr "grep KEY /home/u/$sf | head")"
 expect "guard-commands refuses redirect from secrets" 2 "$(gcr "python3 x.py < ~/$sf")"
+expect "guard-commands refuses cat after cd ~" 2 "$(gcr "cd ~ && cat $sf")"
+expect "guard-commands refuses a substitution in an echo" 2 "$(gcr "echo \"\$(cat ~/$sf)\"")"
 expect "guard-commands allows sourcing secrets" 0 "$(gcr "source ~/$sf && run")"
+expect "guard-commands allows ls -l of secrets" 0 "$(gcr "ls -l ~/$sf")"
 expect "guard-commands allows naming secrets in text" 0 "$(gcr "echo 'deny rule for ~/$sf added' >> log.md")"
+expect "guard-commands allows a commit message" 0 "$(gcr "git commit -am \"Refuse cat ~/$sf\" && git push")"
+expect "guard-commands allows a heredoc body" 0 "$(gcr "cat > notes.md <<'EOF'
+Never cat ~/$sf or grep it.
+EOF")"
+expect "guard-commands still reads after a heredoc" 2 "$(gcr "cat > notes.md <<'EOF'
+x
+EOF
+cat ~/$sf")"
 expect "guard-commands lets deletes follow the person's approval" 0 "$(gcr 'rm ~/onedrive/old/a.pdf')"
 
 # vm-cleanup: the guard-writes log keeps its last 30 days.

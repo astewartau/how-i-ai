@@ -1,26 +1,118 @@
-#!/usr/bin/env bash
-# require-jsub: a Claude Code PreToolUse hook for Bash. It refuses commands that
-# submit cluster jobs with sbatch directly, so every job goes through jsub, which
-# checks the job against the layout and the cluster rules first.
-# Wire it up in ~/.claude/settings.json (see settings/settings.example.json).
-# Claude Code passes the tool call as JSON on stdin; exit 2 blocks the command and
-# stderr is shown to Claude as the reason.
+#!/usr/bin/env python3
+"""require-jsub: a Claude Code PreToolUse hook for Bash. It refuses a command sent to the
+cluster over ssh that submits a job with sbatch directly, so every job goes through jsub,
+which checks the job against the layout and the cluster rules first. It also refuses srun or
+salloc there on the gpu_viz partition or the viz QoS, which jsub would refuse in a script.
+Only the command given to `ssh [options] <cluster>` is read; text elsewhere (a local commit
+message, a grep) never matches.
+Wire it up in ~/.claude/settings.json (see settings/settings.example.json).
+Claude Code passes the tool call as JSON on stdin; exit 2 blocks the command and stderr is
+shown to Claude as the reason. If the command can't be parsed, the hook allows it.
+"""
+import json
+import os
+import re
+import shlex
+import sys
 
 # ssh names of the clusters this applies to.
-read -r -a CLUSTERS <<< "${JSUB_CLUSTERS:-bunya}"
+CLUSTERS = os.environ.get("JSUB_CLUSTERS", "bunya").split()
+# ssh options that take a value.
+SSH_VALUE = set("bcDEeFIiJLlmOopQRSWw")
+SHELLS = {"bash", "sh", "zsh"}
+WRAPPERS = {"env", "nice", "nohup", "time", "command", "exec", "timeout", "then", "do", "else", "if"}
 
-cmd=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
-[ -n "$cmd" ] || exit 0
+JSUB = ("submit cluster jobs with ~/bin/jsub <script> instead of sbatch. jsub checks that the script is in "
+        "a dated work folder with a README, states every resource, logs to that folder's logs/ and sets "
+        "TMPDIR, then calls sbatch and records the job. See the submit-job skill")
+VIZ = ("the gpu_viz partition and the viz QoS are for onBunya desktops only: use gpu_cuda (or gpu_sxm "
+       "with CUDA >= 12.2) and the gpu, debug or short QoS")
 
-on_cluster=0
-for c in "${CLUSTERS[@]}"; do
-  [[ $cmd =~ (^|[^[:alnum:]_.-])(ssh|srun|sbatch)([^;|&]*)[[:space:]]$c([[:space:]:\'\"]|$) || $cmd == *"ssh"*" $c "* || $cmd == *"ssh"*" $c" ]] && on_cluster=1
-done
-[ $on_cluster = 1 ] || exit 0
 
-# sbatch as a command word (not inside a word like jsub's own name or a path to a .sbatch copy).
-if [[ $cmd =~ (^|[[:space:]\'\"\;\&\|\(\`])sbatch([[:space:]]|$) ]]; then
-  echo "require-jsub: submit cluster jobs with ~/bin/jsub <script> instead of sbatch. jsub checks that the script is in a dated work folder with a README, states every resource, logs to that folder's logs/ and sets TMPDIR, then calls sbatch and records the job. See the submit-job skill." >&2
-  exit 2
-fi
-exit 0
+def commands(text):
+    """The simple commands (lists of words) in a shell command line."""
+    lex = shlex.shlex(text, posix=True, punctuation_chars=";&|()\n")
+    lex.whitespace, lex.whitespace_split = " \t\r", True
+    out, words = [], []
+    for tok in list(lex) + [";"]:
+        if all(c in ";&|()\n" for c in tok):
+            if words:
+                out.append(words)
+            words = []
+        else:
+            words.append(tok)
+    return out
+
+
+def strip_wrappers(words):
+    while words and (words[0] in WRAPPERS or re.match(r"^[A-Za-z_]\w*=", words[0])):
+        words = words[1:]
+        while words and (words[0].startswith("-") or re.fullmatch(r"[\d.]+[smhd]?", words[0])):
+            words = words[1:]
+    return words
+
+
+def remote_command(words):
+    """The command an ssh to a cluster runs there, or None."""
+    if os.path.basename(words[0]) != "ssh":
+        return None
+    i = 1
+    while i < len(words) and words[i].startswith("-"):
+        i += 2 if words[i][-1] in SSH_VALUE and len(words[i]) == 2 else 1
+    if i >= len(words) or words[i].rpartition("@")[2] not in CLUSTERS:
+        return None
+    return " ".join(words[i + 1:])
+
+
+def option(words, short, long):
+    """Every value of -x V, -xV, --long V or --long=V."""
+    vals = []
+    for i, w in enumerate(words):
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        if w in (short, long):
+            vals.append(nxt)
+        elif w.startswith(long + "="):
+            vals.append(w[len(long) + 1:])
+        elif w.startswith(short) and not w.startswith("--"):
+            vals.append(w[len(short):])
+    return vals
+
+
+def problem(text):
+    """Why a command run on the cluster is refused, or None."""
+    for words in commands(text):
+        words = strip_wrappers(words)
+        if not words:
+            continue
+        cmd = os.path.basename(words[0])
+        if cmd == "sbatch":
+            return JSUB
+        if cmd in ("srun", "salloc"):
+            parts = [p for v in option(words, "-p", "--partition") for p in v.split(",")]
+            if "gpu_viz" in parts or "viz" in option(words, "-q", "--qos"):
+                return VIZ
+        if cmd in SHELLS:  # bash -lc '...'
+            for i, w in enumerate(words[1:-1], 1):
+                if re.fullmatch(r"-[a-z]*c[a-z]*", w) and (why := problem(words[i + 1])):
+                    return why
+    return None
+
+
+def main():
+    command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+    for words in commands(command):
+        remote = remote_command(strip_wrappers(words) or [""])
+        why = remote is not None and problem(remote)
+        if why:
+            print(f"require-jsub: {why}.", file=sys.stderr)
+            return 2
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception:  # never block on a parse failure
+        sys.exit(0)

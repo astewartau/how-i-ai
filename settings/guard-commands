@@ -10,11 +10,66 @@
 # never reach are deny rules in Claude's settings (settings/README.md); the network policy is
 # what really holds. Everything else (deleting, moving) follows the person's approval in the
 # conversation, not a prompt.
+#
+# It reads the command's text, so it has gaps: sourcing the secrets file is allowed (scripts
+# need the values), so a sourced value can still be echoed; and a heredoc body or a script
+# file run by the command isn't looked at.
 
 # The secrets file: never read or printed.
 SECRETS="$HOME/.secrets.env"
 
-cmd=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || exit 0
+# The command, without heredoc bodies and without the quoted text given to echo, printf or
+# git commit -m (unless it holds $(...) or `...`), so a message or a doc can name the file.
+cmd=$(python3 -c '
+import json, re, sys
+cmd = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+lines, waiting = [], []
+for line in cmd.split("\n"):
+    if waiting:
+        if line.strip() == waiting[0]:
+            waiting.pop(0)
+        continue
+    waiting += [m.group(2) for m in re.finditer(r"(?<!<)<<-?\s*([\x27\"]?)([A-Za-z_]\w*)\1", line)]
+    lines.append(line)
+cmd, out, words, word, i = "\n".join(lines), [], [], "", 0
+
+def text_arg():
+    if words[:1] in (["echo"], ["printf"]):
+        return True
+    msg = re.compile(r"-[A-Za-z]*m|--message=?")
+    return words[:2] == ["git", "commit"] and (msg.fullmatch(word) or (not word and msg.fullmatch(words[-1])))
+
+def close(i, c):
+    j = i + 1
+    while j < len(cmd) and cmd[j] != c:
+        j += 2 if c == "\"" and cmd[j] == "\\" else 1
+    return j
+
+while i < len(cmd):
+    c = cmd[i]
+    if c in "\x27\"":
+        end = close(i, c)
+        body = cmd[i + 1:end]
+        if text_arg() and not (c == "\"" and ("$(" in body or "`" in body)):
+            body = ""
+        out.append(c + body + c)
+        word += c + body + c
+        i = end + 1
+        continue
+    if c == "\\":
+        out.append(cmd[i:i + 2]); word += cmd[i:i + 2]; i += 2
+        continue
+    if c in " \t":
+        if word:
+            words.append(word); word = ""
+    elif c in ";&|()`\n":
+        words, word = [], ""
+    else:
+        word += c
+    out.append(c)
+    i += 1
+print("".join(out))
+' 2>/dev/null) || exit 0
 [ -n "$cmd" ] || exit 0
 
 block() { echo "guard-commands: $1. Ask the person instead." >&2; exit 2; }
@@ -23,8 +78,7 @@ block() { echo "guard-commands: $1. Ask the person instead." >&2; exit 2; }
 norm=${cmd//\$HOME/$HOME}
 norm=${norm//\~/$HOME}
 
-# Reading or copying the secrets file is refused; sourcing it, or a command that only
-# names it (a log line, a commit message), is not.
+# A reader of the secrets file, or a redirect from it, is refused; sourcing it is not.
 readers='cat|less|more|head|tail|grep|egrep|fgrep|rg|awk|sed|cut|strings|xxd|od|hexdump|base64|cp|mv|scp|rsync|tee|diff|sort|uniq|wc|vi|vim|nano|python|python3|perl|curl'
 secrets_re='\.secrets\.env'
 if [[ -n $SECRETS ]]; then secrets_re="($secrets_re|${SECRETS//./\\.})"; fi
