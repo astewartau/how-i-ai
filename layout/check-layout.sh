@@ -15,11 +15,19 @@
 # (2: no config and no roots given, or outside a Slurm job where REQUIRE_SLURM=1).
 set -u
 
+# The presets and each one's Q3 answer (may the group see it?), from the table in
+# docs/12-data-permissions.md ("Presets"). ask means the preset isn't decided.
+declare -A PRESET_Q3=(
+    ["open access"]=yes ["derived only"]=yes ["group only"]=yes
+    ["ethics-approved patient data"]=yes [restricted]=no [ask]=ask
+)
+PRESETS=$(for x in "${!PRESET_Q3[@]}"; do [ "$x" = ask ] || echo "$x"; done | sort | paste -sd, | sed 's/,/, /g')
+
 mode=all
 case "${1:-}" in --serious) mode=serious; shift ;; --count) mode=count; shift ;; esac
 
 ROOTS=(); GROUP_ROOTS=(); TOP_CHECKS=(); CODE_ROOTS=(); REQUIRE_SLURM=0
-HOME_ROOT=""; HOME_ALLOWED="README.md"; CODE_ALLOWED=".worktrees CLAUDE.md README.md"; OWNER_KEEPS=""
+CODE_ALLOWED=".worktrees CLAUDE.md README.md"; OWNER_KEEPS=""
 PROJECT_ALLOWED="data work env previews README.md"
 conf=$("$(dirname "$(readlink -f "$0")")/layout-conf")
 if [ -n "$conf" ]; then
@@ -40,7 +48,6 @@ else for g in "${GROUP_ROOTS[@]}"; do in_list "$g" "${ROOTS[*]}" || ROOTS+=("$g"
 WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status"
-PRESETS="open access, derived only, group only, ethics-approved patient data, restricted"
 STATUSES="active waiting parked done abandoned"
 SERIOUS="no-readme no-permissions not-for-group no-backup no-root loose-top loose-home loose-code loose-project loose-preview"
 
@@ -75,7 +82,7 @@ read_readme() {
 
 # blank VALUE: empty, or a template placeholder (<...>).
 blank() { [ -z "$1" ] || [ "${1#<}" != "$1" ]; }
-check_fields() { # readme fields
+check_fields() { # readme fields [what an unfilled permissions: line needs]
     local f v
     if [ -n "${F[_nofm]:-}" ]; then report no-fields "$1" "no front matter: not a layout README"; return; fi
     for f in $2; do
@@ -93,7 +100,7 @@ check_fields() { # readme fields
     fi
     v=${F[permissions]:-}
     if [ -n "$v" ] && blank "$v"; then
-        report unfilled-field "$1" "permissions (fill it in, or delete the line if the folder holds no research data)"
+        report unfilled-field "$1" "permissions (${3:-fill it in, or delete the line if the folder holds no research data})"
     elif [ -n "$v" ] && [ -z "$(preset "$v")" ]; then
         report unknown-permissions "$1" "$v (want a preset first: $PRESETS, or ask)"
     fi
@@ -104,37 +111,33 @@ preset() {
     local p=${1%%;*} x
     p=${p%%(*}; p=${p,,}
     p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
-    for x in "open access" "derived only" "group only" "ethics-approved patient data" restricted ask; do
-        [ "$p" = "$x" ] && { echo "$x"; return; }
-    done
+    [ -n "$p" ] && [ -n "${PRESET_Q3[$p]:-}" ] && echo "$p"
 }
 # check_group DIR PERMISSIONS: in a group root, data must be shareable in the group (Q3 yes).
-# Q3 is the preset's (no for restricted, ask for ask or an unknown line, yes for the others)
-# unless the line answers it after the preset. No line means no research data.
+# Q3 is the preset's (PRESET_Q3; ask for an unknown line) unless the line answers it after
+# the preset. No line means no research data.
 check_group() {
     [ "$group" = 1 ] && [ -n "$2" ] || return 0
     local q3 re='(^|[;,[:space:]])q3[[:space:]]+(yes|no|ask)'
-    case $(preset "$2") in restricted) q3=no ;; ask|"") q3=ask ;; *) q3=yes ;; esac
+    q3=$(preset "$2"); q3=${q3:+${PRESET_Q3[$q3]}}; q3=${q3:-ask}
     [[ ${2,,} =~ $re ]] && q3=${BASH_REMATCH[2]}
     [ "$q3" = yes ] && return 0
-    local d=$1  # the exception: an owner-only folder from here up to the group root
-    while [ "${d#"$root"}" != "$d" ]; do
-        [ "$(stat -c %a "$d" 2>/dev/null | tail -c 3)" = 00 ] && return 0
-        d=$(dirname "$d")
-    done
-    report not-for-group "$1" "permissions: $2; Q3 isn't yes, so it doesn't go in a group folder: move it to a personal one (home, user scratch), or make its project folder owner-only"
+    report not-for-group "$1" "permissions: $2; Q3 isn't yes, so it doesn't go in a group folder: move it to a personal one (home, user scratch)"
 }
 check_name() {
     [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"
 }
+# own_perm PROJECT-PERMISSIONS: the folder's own permissions: line (in F), or its project's
+# when it has none or only a placeholder.
+own_perm() { if blank "${F[permissions]:-}"; then echo "$1"; else echo "${F[permissions]}"; fi; }
 check_data() { # dir project-permissions
     local d=$1 hit perm
     check_name "$d"
     if [ ! -f "$d/README.md" ]; then report no-readme "$d" data
     else
         read_readme "$d/README.md"
-        check_fields "$d/README.md" "$DATA_FIELDS"
-        perm=${F[permissions]:-$2}
+        check_fields "$d/README.md" "$DATA_FIELDS" "fill it in: a data folder always holds research data"
+        perm=$(own_perm "$2")
         [ -z "$perm" ] && report no-permissions "$d" "a data folder holds research data: give it (or its project) a permissions: line (docs/12-data-permissions.md)"
         [ "$perm" != "$2" ] && check_group "$d" "$perm"
     fi
@@ -142,7 +145,7 @@ check_data() { # dir project-permissions
     [ -n "$hit" ] && report data-writable "$d" "e.g. $hit: chmod -R a-w once it is complete"
 }
 check_work() { # dir project-permissions
-    local d=$1 status kind backup
+    local d=$1 status kind backup perm
     check_name "$d"
     if [ ! -f "$d/README.md" ]; then
         report no-readme "$d" work
@@ -151,7 +154,8 @@ check_work() { # dir project-permissions
     report_envs "$d" work-env "envs go in the project's env/"
     read_readme "$d/README.md"
     check_fields "$d/README.md" "$WORK_FIELDS"
-    [ "${F[permissions]:-$2}" != "$2" ] && check_group "$d" "${F[permissions]}"
+    perm=$(own_perm "$2")
+    [ "$perm" != "$2" ] && check_group "$d" "$perm"
     status=${F[status]:-}; kind=${F[kind]:-}; backup=${F[backup]:-}
     if [[ ${status,,} == done* && ${kind,,} == consequential* ]]; then
         if blank "$backup" || [[ ${backup,,} == none* ]]; then report no-backup "$d" "done + consequential"
@@ -222,10 +226,12 @@ for root in "${ROOTS[@]}"; do
     done
 done
 
-[ -n "$HOME_ROOT" ] && check_top loose-home "$HOME_ROOT" "$HOME_ALLOWED" nodots
+# TOP_CHECKS entries: "DIR|ALLOWED[|dirs|repos|nodots]" (check_top); home's items are loose-home.
 for top in "${TOP_CHECKS[@]}"; do
-    [ -d "${top%%|*}" ] || { report no-root "${top%%|*}" "TOP_CHECKS: not a directory"; continue; }
-    check_top loose-top "${top%%|*}" "${top#*|}"
+    IFS='|' read -r dir allowed also <<<"$top"
+    [ -d "$dir" ] || { report no-root "$dir" "TOP_CHECKS: not a directory"; continue; }
+    kind=loose-top; [ "$(readlink -f "$dir")" = "$(readlink -f "$HOME")" ] && kind=loose-home
+    check_top "$kind" "$dir" "$allowed" "$also"
 done
 for code in "${CODE_ROOTS[@]}"; do
     [ -d "$code" ] || { report no-root "$code" "code root: not a directory"; continue; }
