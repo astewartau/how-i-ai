@@ -56,7 +56,7 @@ On top of that, optional and independent of the above:
 | Path | What it is |
 |---|---|
 | [`RULES.md`](RULES.md) | The rules every session loads, imported from each machine's `CLAUDE.md` |
-| [`SETUP.md`](SETUP.md) | Instructions for Claude: how to set this up for a new person, step by step |
+| [`SETUP.md`](SETUP.md) | Instructions for Claude: a minimum setup in one session, and the full setup for a new person, step by step |
 | [`docs/`](docs/) | The reasoning and details behind each part |
 | [`templates/`](templates/) | The person's own files (`my-computers.md`, `machine.md`), README templates, a notes-vault conventions file, skills |
 | [`layout/`](layout/) | A read-only layout check script and its configs |

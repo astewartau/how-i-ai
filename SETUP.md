@@ -4,7 +4,17 @@ You are helping someone move to the way of working described in this repository.
 
 What the setup builds, and nothing more: a clone of this repo at `~/code/how-i-ai` (used in place, never copied out); a private repo of their own holding `MY-COMPUTERS.md` (from `templates/my-computers.md`), one `machines/<machine>.md` per machine (from `templates/machine.md`, linked as `~/.claude/CLAUDE.md` and importing `RULES.md` and `MY-COMPUTERS.md`), one `layout/<hostname>.conf` per machine (from `layout/example.conf`) and, for Bunya users, a short `BUNYA.md` with their own cluster details; the empty layout; the hooks; and the skills they choose.
 
-This is not a one-step install. Most people have years of files in their own arrangement, often across several machines. The goal is that, at the end, everything they keep has a documented place and a new session can understand whatever it finds. Getting there means learning what they have, agreeing a plan with them, and moving things in stages. It will usually take several sessions.
+This is not a one-step install. Most people have years of files in their own arrangement, often across several machines. The goal is that, at the end, everything they keep has a documented place and a new session can understand whatever it finds. Getting there means learning what they have, agreeing a plan with them, and moving things in stages. It will usually take several sessions; the minimum setup below is a short first step.
+
+## Minimum setup
+
+For someone who wants the rules, the work skills and the layout check now, and the full setup below later or never. It takes one session. Show each file before writing it.
+
+1. Clone this repo to `~/code/how-i-ai`.
+2. Write a machine file from `templates/machine.md` as `~/.claude/CLAUDE.md`, importing `@~/code/how-i-ai/RULES.md` (leave out the `MY-COMPUTERS.md` import until they have one). If a `~/.claude/CLAUDE.md` exists, propose a merged version.
+3. Copy `layout/example.conf` to `~/.config/work-layout/$(hostname -s).conf` and set the roots and `OWNER_KEEPS`. Create `~/projects/admin/` with a README from `templates/project-README.md`.
+4. Link the skills: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>` for `new-work`, `finish-work` and `tidy-check`.
+5. Add the SessionStart hook from `settings/settings.example.json` to `~/.claude/settings.json`. Start a new session: its opening lines show the check's serious count and the words loaded at session start.
 
 ## Ground rules
 

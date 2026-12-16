@@ -7,7 +7,7 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 - Everything else: a project folder in a root (`~/projects/<p>/` unless the person's files say otherwise), which holds only project folders. A project holds `README.md`, `work/YYYY-MM-DD-slug/` (README first; temporary files in its `tmp/`), `data/YYYY-MM-DD-slug/` (README, then `chmod -R a-w`), `env/` and `previews/<name>/`. One-offs: `admin/work/`. Start work with `new-work`, end it with `finish-work`.
 - Data the group may not see (Q3 isn't `yes`) stays out of group folders. Shared data lives in one project's `data/`; others refer to it by path.
 - Environments: one per project in `env/`, built with uv from a lock file in the project's repo (`docs/03-folder-layout.md`, "env/").
-- Documents and notes go in their own folders, following their own rules. Temporary files go in the session scratchpad or the work folder's `tmp/`, caches in `~/.cache`; nothing may depend on them. Something waiting for a backup waits in place, with `backup: pending: <where>` in its README.
+- Documents and notes go in their own folders, following their own rules. Temporary files go in the session scratchpad or the work folder's `tmp/`; nothing may depend on them.
 
 ## Where Claude may write
 - Only in a dated work folder (README first), a `data/` folder, a project's `env/` or `previews/`, the fixed folders the person's files list, a repo the task changes, the documents folders, the notes vault and the session scratchpad; tool and config folders only when changing them is the task. Any file wanted after the session needs a work folder, even for a quick one-off. Inputs from elsewhere are copied in first (data to a new `data/` folder, a document to the work folder's `inputs/`).
@@ -23,11 +23,11 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 - Branches start with a `Goal:` commit and pause with a `Status:` commit (`branch-start`, `branch-status`); read them before picking one up. Open a draft PR early with the goal as its body. No progress notes in the branch: they go in a work folder.
 
 ## Files stay small
-- Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's own files, the notes vault's to-do list; a brief in its work folder. No separate handover, state or decision files.
+- Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's own files, the notes vault's to-do list; a brief in its work folder (big jobs: `docs/10-orchestration.md`). No separate handover, state or decision files.
 - Files say only how things are now: no record of what changed or when, no "used to", "no longer", "replaced", old names, migration notes or dated incident stories. A rule's reason is a present fact. History lives in git and session transcripts. Dates stating current facts stay.
 - No file grows forever: each record belongs to something that finishes (a work folder's log ends with it) or is rewritten within its size budget (READMEs, `CLAUDE.md`, memories).
 - Everything loaded at session start (this file, the person's files, `CLAUDE.md` files, the memory index) stays under about 3,000 words; `vm-health --hook` counts it. Detail goes in guides and skills, with a pointer.
-- Memory holds only how the person wants Claude to work, facts about people, tools and machines no `CLAUDE.md` has, and pointers; project facts go in the project README, repo conventions in the repo. Index at most 100 lines; one fact per file, at most a screen. Update before adding; delete what turns out wrong.
+- Memory: what goes there and its budgets are in `docs/09-memory.md`.
 
 ## Resources
 - Keep every disk under 90%, and above 85% clean up before anything that writes a lot. Before a big job, check memory and disk (`vm-health` where installed) and say if either is tight.
@@ -37,7 +37,6 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 - A folder that holds research data has a `permissions:` line in its README (`docs/12-data-permissions.md`). Follow it; `ask` counts as no until the person answers.
 - New data with no line: ask the person first (`templates/data-permissions.md`). Until they answer, the strictest answers hold: no personal information in the chat, no viewing images, nothing shared or published.
 
-## Secrets, decisions, writing
+## Secrets and decisions
 - Secrets live in `~/.secrets.env` (mode 600), sourced by the shell. Never print, paste or commit them.
 - Some decisions are the person's: a default users rely on, a published method, a study direction, a release, deleting what isn't clearly temporary. Give options with a recommendation, and carry on with what doesn't depend on them.
-- Anything someone else will read, including a report back after a long task: the `write-for-audience` skill. Briefing an agent or worker: the `brief` skill. Big jobs over several chats: `docs/10-orchestration.md`.
