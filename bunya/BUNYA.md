@@ -23,9 +23,13 @@ Source: RCC's documentation, https://docs.hpc.rcc.uq.edu.au/. Last checked 2026-
 - **Login nodes: no computing at all, however small.** Only edit, list, submit and check jobs. Builds, installs (pip, conda, R, `git clone` + cargo), untar, copies to or from RDM and any script run go in a job. Short tasks: `--qos=debug` (about 4 CPUs, 32G, 1 h). Apptainer exists only on compute nodes.
 - **Scheduler etiquette.** Check status at most once a minute (prefer `--dependency`). Don't resubmit a failed job without finding out why. If a submission is rejected (account, QoS, limit), stop and report: never try other partitions, QoS or accounts. No recursive scans (`find`, `du`, `ls -R`, `rg`) over the `/scratch`, `/home` or `/QRISdata` roots; run `du` on RDM inside a job.
 
+## This repo on Bunya
+
+Bunya uses a clone of this repo at `~/code/how-i-ai` (clones go in `~/code` there). Clone it in a job, since login nodes run no work. `~/bin/jsub`, `~/bin/check-layout.sh` and `~/bin/layout-conf` are links into it (`bunya/jsub`, `layout/check-layout.sh`, `layout/layout-conf`). The layout-check job (below) starts with `git -C ~/code/how-i-ai pull --ff-only`, which keeps the clone current. Only the person's config is a copy: `layout/bunya.conf`, saved as `~/.config/work-layout/default.conf`.
+
 ## Jobs
 
-- **Submit every job with `~/bin/jsub <script>`** (from this repo's `bunya/jsub`; copy it to `~/bin/` on Bunya). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, running the job in its work folder unless the job gives `--chdir`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On the work machine a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub, and blocks `srun` or `salloc` on `gpu_viz` or the `viz` QoS. The `submit-job` skill has the steps.
+- **Submit every job with `~/bin/jsub <script>`** ("This repo on Bunya"). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, running the job in its work folder unless the job gives `--chdir`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On the work machine a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub, and blocks `srun` or `salloc` on `gpu_viz` or the `viz` QoS. The `submit-job` skill has the steps.
 - Every job states all its resources: `--account` (see your private file) `--partition --qos --cpus-per-task --mem --time`. Default walltime is 30 min; maximum 14 days on `general`, 7 days on GPU partitions. GPUs default to zero.
 - QoS (checked 2026-11-16): `normal` (CPU only, 1536 CPUs per user), `debug` (1 h, 2 running / 20 submitted), `short` (12 h, 2 running / 20 submitted), `gpu` (1 week, 4 GPUs, at most 4 H100s, 4 running / 100 submitted). Arrays: at most 1000 tasks; throttle with `%n`. A group CPU quota can make big arrays queue. Check current limits in RCC's documentation.
 - Fair share charges what you request, not what you use. Size requests from a test run (`seff <id>`, `jobstats <id>`). Past 15M billing minutes, jobs stop with `AssocGrpBillingMinutes`; check usage with `sshare` (usage has a 28-day half-life).
@@ -111,11 +115,7 @@ The layout is the one in how-i-ai `docs/03-folder-layout.md`, with the rules in 
 
 ### Checking the layout
 
-`check-layout.sh` (how-i-ai `layout/`) is read-only; its findings are in `docs/03-folder-layout.md`, "Checking it". Writes made on the cluster through ssh are seen only by this check, not by any hook on the work machine. On Bunya:
-
-1. Copy the scripts: `scp check-layout.sh layout-conf bunya:bin/` (the check reads its config through `layout-conf`).
-2. Copy `layout/bunya.conf` to `~/.config/work-layout/default.conf` on Bunya. The check runs on a compute node, whose name changes from job to job, so it reads `default.conf`.
-3. Run it only in a job (it refuses to run outside Slurm). Keep one long-lived work folder for the checks, `$SCR/projects/admin/work/YYYY-MM-DD-layout-checks/`, with a README and a `check.slurm` made from the job template (`--qos=debug`, 1 CPU, 2G, 30 min, `--output` into its `logs/`, running `$HOME/bin/check-layout.sh`), and submit it with `~/bin/jsub`.
+`check-layout.sh` (how-i-ai `layout/`) is read-only; its findings are in `docs/03-folder-layout.md`, "Checking it". Writes made on the cluster through ssh are seen only by this check, not by any hook on the work machine. The scripts and config are set up as "This repo on Bunya" says. The check runs on a compute node, whose name changes from job to job, so it reads `default.conf`. Run it only in a job (it refuses to run outside Slurm). Keep one long-lived work folder for the checks, `$SCR/projects/admin/work/YYYY-MM-DD-layout-checks/`, with a README and a `check.slurm` made from the job template (`--qos=debug`, 1 CPU, 2G, 30 min, `--output` into its `logs/`, running `git -C ~/code/how-i-ai pull --ff-only` and then `$HOME/bin/check-layout.sh`), and submit it with `~/bin/jsub`.
 
 ## RDM collections
 
