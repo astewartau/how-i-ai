@@ -80,7 +80,7 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - One piece of work keeps one folder. Coming back to it later, carry on in that folder (and update `updated:`) instead of starting a copy.
 - No old copies (`RULES.md`, "Moving and deleting"); `finish-work` deletes them.
 - The fields, and which are required, are in the template.
-- `claude` names the account and session that last worked in the folder (`claude-whoami --title "<session title>"`, in `guards/`), so you know which chat to open to pick the work up. Each session that works in the folder refreshes it; agents leave it as it is, since it names the session that started them.
+- `claude` names the account and session that last worked in the folder (`claude-whoami --title "<session title>"`, in `guards/`), so you know which chat to open to pick the work up. Without a title it says `title not recorded (session <8-character id>)`. Each session that works in the folder refreshes it; agents leave it as it is, since it names the session that started them.
 - `kind` is one of two:
   - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive, or a private Git repo if the data's Q5 allows it), and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
@@ -98,7 +98,7 @@ One environment per project, in `env/` (named ones in `env/<name>`), built with 
 Untouched copies of external data, and results promoted from `work/`.
 
 - Make it read-only straight after copying: `chmod -R a-w <dir>`. This guards against accidental edits; the check lists a writable one as minor.
-- README from [`templates/data-README.md`](../templates/data-README.md). Required: `what`, `source`, `manifest` (file list and checksums, or the manifest file's name), `backup` (or "not needed: copy of <source>"), `updated`. Optional: `by`, `changed` (only if it changed since it was copied), `permissions`.
+- README from [`templates/data-README.md`](../templates/data-README.md). Required: `what`, `source`, `manifest` (file list and checksums, or the manifest file's name), `backup` (or "not needed: copy of <source>"), `updated`. Optional: `by`, `changed` (only if it differs from its source), `permissions`.
 - Shared data lives in one project's `data/`; other projects refer to it by path. Never keep a second copy.
 
 ## Where Claude may write

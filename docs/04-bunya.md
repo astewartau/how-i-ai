@@ -23,7 +23,7 @@ The full guide I give Claude is [`bunya/BUNYA.md`](../bunya/BUNYA.md): RCC's rul
 - The same project layout as on my machine, under `$SCR/projects/`.
 - One Python environment per project, built with uv from a lock file.
 - Checking running jobs before deleting or moving anything ("Before deleting or moving anything" is the one detailed description).
-- Known problems and their fixes, each with a date.
+- Known problems and their fixes.
 
 ## RDM
 

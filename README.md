@@ -69,7 +69,7 @@ On top of that, optional and independent of the above:
 
 ## Docs
 
-- [Principles](docs/01-principles.md): why this works, and what I learned the hard way
+- [Principles](docs/01-principles.md): why this works, and the reason for each rule
 - [CLAUDE.md](docs/02-claude-md.md): the rules file, your facts file and your machine file
 - [Folder layout](docs/03-folder-layout.md): a documented place for everything
 - [Bunya](docs/04-bunya.md): letting Claude run HPC work within RCC's rules, and research data on UQ's RDM

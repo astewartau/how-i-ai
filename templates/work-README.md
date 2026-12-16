@@ -9,7 +9,7 @@ code: <optional: repo@commit, and the scripts here that ran>
 outputs: <optional: what this produces, where in this folder>
 run: <optional: how to reproduce the outputs, normally `./run.sh`; it writes job IDs and the code commit to logs/>
 owner: <optional: who works here, so others leave it alone>
-claude: <the account and session that last worked here (`claude-whoami --title "<session title>"`); refresh it the first time a session writes here>
+claude: <the account and session that last worked here (`claude-whoami --title "<session title>"`; without a title it says `title not recorded`); refresh it the first time a session writes here>
 permissions: <optional: only if it differs from the project's: preset, then answers that differ>
 ---
 # <YYYY-MM-DD-slug>

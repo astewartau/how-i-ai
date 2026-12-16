@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """vm-cleanup: free disk without losing anything that cannot be rebuilt or re-downloaded.
-Named for the VM it was written for; it works on any Linux machine.
+It works on any Linux machine.
 
 Each level includes the ones before it:
   routine  (daily)          cargo targets idle 7 days; old copies of test binaries (2 newest kept per name);

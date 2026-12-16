@@ -16,7 +16,7 @@ Notes:
 
 ## Guards
 
-My work VM once stopped responding for two and a half hours: 16 Remote Control sessions with their agents, dev servers and browsers had used up its memory. Since then it runs a few small guards, in [`guards/`](../guards/) (setup steps in [`guards/README.md`](../guards/README.md)):
+Many Remote Control sessions with their agents, dev servers and browsers can use up a machine's memory until it stops responding, even over SSH. So my work VM runs a few small guards, in [`guards/`](../guards/) (setup steps in [`guards/README.md`](../guards/README.md)):
 
 - **A memory cap** on everything my user runs (a systemd slice), so the machine stays reachable over SSH when sessions use too much.
 - **earlyoom**, which ends the largest Claude, node, browser or Python process first when memory runs out.

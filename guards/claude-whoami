@@ -5,8 +5,9 @@ Prints one line for a README's `claude:` field, for example
     claude: work account (me@uni.edu) · "Fix the parser" · 2026-12-15
 The chat's title is not visible from the shell: give it with --title, or set
 CLAUDE_SESSION_TITLE (a remote session's get_session tool returns it). Without a
-title, the session's short id goes in its place:
-    claude: work account (me@uni.edu) · session 0123abcd · 2026-12-15
+title, the line says so and gives the session's short id:
+    claude: work account (me@uni.edu) · title not recorded (session 0123abcd) · 2026-12-15
+and with no session id either, just `title not recorded`.
 Run it inside a Claude Code session (it reads CLAUDE_CONFIG_DIR and
 CLAUDE_CODE_SESSION_ID).
 
@@ -72,9 +73,9 @@ def main():
     if args.title:
         sid = f' · "{args.title}"'
     elif info['session_id']:
-        sid = f" · session {info['session_id'][:8]}"
+        sid = f" · title not recorded (session {info['session_id'][:8]})"
     else:
-        sid = ' · not in a Claude session'
+        sid = ' · title not recorded'
     print(f"claude: {who}{sid} · {info['date']}")
 
 if __name__ == '__main__':

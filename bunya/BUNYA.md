@@ -35,7 +35,7 @@ Source: RCC's documentation, https://docs.hpc.rcc.uq.edu.au/. Last checked 2026-
   - Idle GPU jobs are deleted automatically (GPU idle for 4 h). Never hold a GPU while waiting on CPU steps or downloads; no keep-alive jobs or idle interactive sessions.
   - Keep CPUs and memory per GPU within the guide's per-node maximums (e.g. H100 PCIe 64 CPUs / 700 GB, L40S 64 CPUs / 250 GB per GPU); jobs blocking unused GPUs may be terminated.
 - Build Bunya binaries on `--constraint=epyc3` (with `--batch=epyc3`) or without `target-cpu=native`, so they run on every node. Bunya runs Rocky 9: binaries built for an older system may need recompiling.
-- **Set `TMPDIR` explicitly in every job script**: `TMPDIR=/scratch/temp/$SLURM_JOB_ID`, and refuse a `TMPDIR` that resolves into `/home`. Login-shell job scripts (`#!/bin/bash --login` or `-l`) re-read `~/.bashrc`, and a wrong `TMPDIR` there once filled a home folder and failed hundreds of array tasks. Don't rely on `~/.bashrc` getting it right.
+- **Set `TMPDIR` explicitly in every job script**: `TMPDIR=/scratch/temp/$SLURM_JOB_ID`, and refuse a `TMPDIR` that resolves into `/home`. Login-shell job scripts (`#!/bin/bash --login` or `-l`) re-read `~/.bashrc`, and a wrong `TMPDIR` there puts temporary files in home, which fills its quota and fails every task that writes there. Don't rely on `~/.bashrc` getting it right.
 - In jobs, put temporary and many-small-file work in `$TMPDIR` (not `/tmp`; up to 10 TB, not counted in quotas) and copy results out at the end. Set `APPTAINER_CACHEDIR`, `APPTAINER_TMPDIR` and the pip/uv/conda caches to scratch, or home fills up.
 - Maintenance: second Tuesday of February, May, August and November, 9 pm Monday to 9 pm Tuesday. Jobs whose walltime would run into it stay pending.
 - `sbatch --export=A=x,B=y` splits on commas. Put variables in the environment and use `--export=ALL`.
@@ -138,4 +138,4 @@ List the collections you use in your private file, never here: collection names 
 - Interactive jobs end abruptly, and background processes started in them die too. Check worktrees, open PRs and `squeue -u $USER` for what survived.
 - `module load ffmpeg` fails from zsh.
 
-Add new problems to your private file with the date and the fix, and offer the general ones back here.
+Add new problems to your private file with their fix, and offer the general ones back here.

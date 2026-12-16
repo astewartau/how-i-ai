@@ -49,7 +49,7 @@ Editing a file in the repo changes what every session reads, with nothing to cop
 
 - Anything only some tasks need. That goes in a guide or a skill, with a one-line pointer.
 - Secrets. `MY-COMPUTERS.md` may say `~/.secrets.env` exists, never what is in it.
-- History. Dated incidents and old decisions go in git history, or in the guide they apply to if they still explain a rule.
+- History: what changed, when, and incidents. That goes in commit messages and PR bodies. A reason a rule needs is written as a present fact (`RULES.md`, "Files stay small").
 
 ## Other AI tools: AGENTS.md
 

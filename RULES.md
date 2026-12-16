@@ -24,9 +24,10 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 
 ## Files stay small
 - Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's own files, the notes vault's to-do list; a brief in its work folder. No separate handover, state or decision files.
-- No file grows forever: each record belongs to something that finishes (a work folder's log ends with it) or is rewritten within its size budget (READMEs, `CLAUDE.md`, memories). Older history comes from git and session transcripts.
-- Everything loaded at session start (this file, the person's files, `CLAUDE.md` files, the memory index) stays under about 3,000 words; `vm-health --hook` counts it. Detail goes in guides and skills, with a one-line pointer.
-- Memory holds only how the person wants Claude to work, facts about people, tools and machines that no `CLAUDE.md` has, and pointers; project facts go in the project's README, repo conventions in the repo. Index at most 100 lines; one fact per file, at most a screen. Update before adding; delete what turns out wrong.
+- Files say only how things are now: no record of what changed or when, no "used to", "no longer", "replaced", old names, migration notes or dated incident stories. A rule's reason is a present fact. History lives in git and session transcripts. Dates stating current facts stay.
+- No file grows forever: each record belongs to something that finishes (a work folder's log ends with it) or is rewritten within its size budget (READMEs, `CLAUDE.md`, memories).
+- Everything loaded at session start (this file, the person's files, `CLAUDE.md` files, the memory index) stays under about 3,000 words; `vm-health --hook` counts it. Detail goes in guides and skills, with a pointer.
+- Memory holds only how the person wants Claude to work, facts about people, tools and machines no `CLAUDE.md` has, and pointers; project facts go in the project README, repo conventions in the repo. Index at most 100 lines; one fact per file, at most a screen. Update before adding; delete what turns out wrong.
 
 ## Resources
 - Keep every disk under 90%, and above 85% clean up before anything that writes a lot. Before a big job, check memory and disk (`vm-health` where installed) and say if either is tight.

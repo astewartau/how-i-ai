@@ -38,10 +38,10 @@ After a long session the context is full of source material: briefs, agent repor
 
 ## Example
 
-A results email after a study. The first draft followed the meeting's action list: it gave every check in turn, explained a bug that had since been fixed, and included a comparison that differed from the main test in three ways rather than one. The reader needed four things:
+A results email after a study. A first draft that follows the meeting's action list gives every check in turn, explains a bug that is already fixed, and includes a comparison that differs from the main test in three ways rather than one. The reader needs four things:
 - the question the study set out to answer;
 - what was done, and that it covered all the data;
 - the one check that was fair, and its result;
 - the answer, and what it means for the next step.
 
-Everything else stayed in the notes.
+Everything else stays in the notes.
