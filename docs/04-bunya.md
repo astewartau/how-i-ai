@@ -10,8 +10,8 @@ The full guide I give Claude is [`bunya/BUNYA.md`](../bunya/BUNYA.md): RCC's rul
 
 - **Claude never runs on Bunya.** RCC does not permit commercial AI agents on Bunya. Claude runs on my own machine and drives Bunya over SSH.
 - **The address.** Bunya's login address is `bunya.rcc.uq.edu.au`. An entry in `~/.ssh/config` ([`bunya/ssh-config.example`](../bunya/ssh-config.example)) gives it the short name `bunya`, with your username and connection sharing, so commands can say `ssh bunya`.
-- **Login without a terminal.** Bunya uses an Okta Verify push with number matching. `bunya-connect` opens an SSH connection in the background and prints the number Okta shows. Claude tells me the number; I approve it on my phone; Claude runs `bunya-connect ok`. The connection lasts about 12 hours, and every later `ssh bunya '...'`, `scp` and `rsync` reuses it. The `bunya-login` skill walks Claude through this.
-- **Every job goes through `jsub`.** A job script lives in the work folder it belongs to, states every resource, logs to that folder's `logs/` and sets its temp folder. `jsub` checks this before calling `sbatch`, and a hook stops Claude calling `sbatch` directly. Rules in a guide are followed most of the time; a check at submission is followed every time.
+- **Login without a terminal.** `bunya-connect` opens an SSH connection in the background and prints the Okta Verify number, which I approve on my phone, and the connection then serves every `ssh bunya '...'`, `scp` and `rsync` for about 12 hours. The `bunya-login` skill has the steps.
+- **Every job goes through `jsub`.** A job script lives in the work folder it belongs to, states every resource, logs to that folder's `logs/` and sets its temp folder. `jsub` checks this before calling `sbatch`, and a hook stops Claude calling `sbatch` directly or using the `gpu_viz` partition. Rules in a guide are followed most of the time; a check at submission is followed every time.
 - **Only the main session logs in.** Agents must not run `bunya-connect` or kill SSH processes: that drops everyone's connection. The `brief` skill puts this in every brief.
 - **The human approves every login.** The helper never answers a password prompt and never approves anything by itself; it only presses Enter after I have approved the push.
 
@@ -19,11 +19,17 @@ The full guide I give Claude is [`bunya/BUNYA.md`](../bunya/BUNYA.md): RCC's rul
 
 - RCC's rules, copied from their documentation with the date checked: no AI on Bunya, no computing on login nodes, scheduler etiquette, the GPU partitions that are off-limits.
 - How to write a job: state every resource, size from a test run, set `TMPDIR` explicitly.
-- Storage: home, scratch (purged after 90 days idle), project space, RDM.
+- Storage: home, scratch (purged after 90 days idle), project space, RDM (below).
 - The same project layout as on my machine, under `$SCR/projects/`.
 - One Python environment per project, built with uv from a lock file.
-- Checking running jobs before deleting or moving anything.
+- Checking running jobs before deleting or moving anything ("Before deleting or moving anything" is the one detailed description).
 - Known problems and their fixes, each with a date.
+
+## RDM
+
+UQ's Research Data Manager (RDM) collections are long-term storage for research data, mounted on Bunya under `/QRISdata/Qxxxx`. The rules Claude follows for them (one research project per collection, write-once archives, how an item is packed and checked, tape recall) are in the guide: "Storage", "RDM collections" and "Known problems".
+
+In your private `BUNYA.md`, keep a table of the collections you use: the collection name, its `Qxxxx` path, what it holds, and any rules specific to it (for example, data that must never be published, or a site map that must stay private). Collection names and contents don't go in a public repo.
 
 ## Files
 
@@ -35,5 +41,5 @@ The full guide I give Claude is [`bunya/BUNYA.md`](../bunya/BUNYA.md): RCC's rul
 | [`bunya/bashrc-snippet.sh`](../bunya/bashrc-snippet.sh) | Scratch, temp and cache settings for Bunya's `~/.bashrc` |
 | [`bunya/job-template.slurm`](../bunya/job-template.slurm) | A job script that follows the guide |
 | [`bunya/jsub`](../bunya/jsub) | Submits a job only if it follows the guide, and records it in the work folder's `logs/` |
-| [`bunya/require-jsub`](../bunya/require-jsub) | Claude Code hook on the work machine that blocks `sbatch` over ssh, so every job goes through jsub |
+| [`bunya/require-jsub`](../bunya/require-jsub) | Claude Code hook on the work machine that blocks `sbatch` over ssh, so every job goes through jsub, and `srun`/`salloc` on `gpu_viz` or the `viz` QoS |
 | [`layout/bunya.conf`](../layout/bunya.conf) | Layout check config for Bunya (save as `~/.config/work-layout/default.conf` there) |

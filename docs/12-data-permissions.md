@@ -9,7 +9,7 @@ What may happen to each dataset: whether Claude may see its personal information
 - **Private online spaces** (Q5): a private repository, a private OSF project or a private Hugging Face dataset that only the person and the people Q3 and Q4 allow can open. Uploading to any other online service counts as publishing, and so does making a private space public.
 - **Personal information** is never published or shown in the chat unless the dataset's answers allow it (Q1 for the chat).
 - Volumes never go in git. A few example images per paper may go in a repo when Q10 allows it.
-- **New data** whose permissions aren't written down: the strictest answers hold until the person answers (`RULES.md`, "Data permissions"); [`templates/data-permissions.md`](../templates/data-permissions.md) is the list to go through with them.
+- **New data** whose permissions aren't written down: what is allowed until the person answers is in `RULES.md`, "Data permissions"; [`templates/data-permissions.md`](../templates/data-permissions.md) is the list to go through with them.
 
 **Personal information** is anything that could tell someone who a person is: names, initials, dates of birth, exact scan dates, addresses, hospital or Medicare numbers, the IDs a hospital or biobank uses, and faces (a 3D head volume can be rendered to a face). Codes the study assigns (`S017`) are not personal information; the key linking them to people is.
 

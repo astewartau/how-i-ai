@@ -31,7 +31,7 @@ every machine that does work (laptop, work VM)        Bunya (UQ's cluster; Claud
 
 Claude does good work when it knows where things are, what they are for and what the rules are. Every new session starts knowing nothing, so that knowledge is written down once, in plain markdown files, in places Claude always looks:
 
-1. **Rules and facts, loaded in every session, one copy of each.** [`RULES.md`](RULES.md) (in this repo) says where things go, where Claude may write, and how to move, delete and branch. The person's own `MY-COMPUTERS.md` and machine file (in a private repo) say which machines they have, where their files live and what their projects are. Together, under about 200 lines.
+1. **Rules and facts, loaded in every session, one copy of each.** [`RULES.md`](RULES.md) (in this repo) says where things go, where Claude may write, and how to move, delete and branch. The person's own `MY-COMPUTERS.md` and machine file (in a private repo) say which machines they have, where their files live and what their projects are. Together they stay short (the budget is in `RULES.md`, "Files stay small").
 2. **A documented place for everything.** Code, analyses, data, environments, documents and notes each have one place, the same on every machine and on Bunya. Every analysis and every data copy gets a dated folder with a README saying what it is, where it came from, whether it is finished and where it is backed up.
 3. **Guides read only when needed**, such as a Bunya user guide with RCC's rules, and **skills** (saved routines) for jobs that repeat.
 4. **Nothing grows forever.** Every record belongs to a piece of work that finishes, or is rewritten to describe now. History comes from git and session transcripts.
@@ -48,7 +48,7 @@ On top of that, optional and independent of the above:
 | Layer | For | What |
 |---|---|---|
 | **Generic** | anyone | `RULES.md`, `docs/` 01–03 and 06–12, `templates/`, `layout/` (check and `example.conf`), `settings/`, `guards/`, `branches/`, `remote/` |
-| **UQ and lab** | people at UQ, and my research group | `bunya/` (guide, login helper, `jsub`), `docs/04-bunya.md`, `docs/05-rdm.md`, `layout/bunya.conf`, the `bunya-login` and `submit-job` skills, the lab's shared project space |
+| **UQ and lab** | people at UQ, and my research group | `bunya/` (guide, login helper, `jsub`), `docs/04-bunya.md`, `layout/bunya.conf`, the `bunya-login` and `submit-job` skills, the lab's shared project space |
 | **Personal** | each person, in their own private repo | `MY-COMPUTERS.md`, `machines/<machine>.md`, `layout/<hostname>.conf`, their `BUNYA.md` (account, project space, RDM collections). Made from `templates/` during setup; never in this repo |
 
 ## What's here
@@ -69,18 +69,17 @@ On top of that, optional and independent of the above:
 
 ## Docs
 
-1. [Principles](docs/01-principles.md): why this works, and what I learned the hard way
-2. [CLAUDE.md](docs/02-claude-md.md): the rules file, your facts file and your machine file
-3. [Folder layout](docs/03-folder-layout.md): a documented place for everything
-4. [Bunya](docs/04-bunya.md): letting Claude run HPC work within RCC's rules
-5. [RDM](docs/05-rdm.md): research data on UQ's RDM
-6. [Always on](docs/06-always-on.md): Remote Control, Tailscale, secrets
-7. [Notes vault](docs/07-notes-vault.md): notes and a to-do list Claude can keep current
-8. [Skills](docs/08-skills.md): routines I use every day
-9. [Memory](docs/09-memory.md): what Claude remembers between sessions, and keeping it small
-10. [Running big pieces of work](docs/10-orchestration.md): a lead chat, workers and agents, with the job's state in its own work folder
-11. [Optional extras](docs/11-extras.md): web previews and a page for passing secrets in, over Tailscale
-12. [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and five presets
+- [Principles](docs/01-principles.md): why this works, and what I learned the hard way
+- [CLAUDE.md](docs/02-claude-md.md): the rules file, your facts file and your machine file
+- [Folder layout](docs/03-folder-layout.md): a documented place for everything
+- [Bunya](docs/04-bunya.md): letting Claude run HPC work within RCC's rules, and research data on UQ's RDM
+- [Always on](docs/06-always-on.md): Remote Control, Tailscale, secrets
+- [Notes vault](docs/07-notes-vault.md): notes and a to-do list Claude can keep current
+- [Skills](docs/08-skills.md): routines I use every day
+- [Memory](docs/09-memory.md): what Claude remembers between sessions, and keeping it small
+- [Running big pieces of work](docs/10-orchestration.md): a lead chat, workers and agents, with the job's state in its own work folder
+- [Optional extras](docs/11-extras.md): web previews and a page for passing secrets in, over Tailscale
+- [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and five presets
 
 ## This is my setup
 

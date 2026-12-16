@@ -11,7 +11,7 @@ Claude Code also writes down what it learns as it goes (its memory files). That 
 The biggest gain came from making my file system predictable and documented:
 
 - every kind of thing has one place (code, analyses, data, environments, documents, notes);
-- the layout is the same on every machine that does work, including Bunya; a personal machine may use a simpler layout, but it is written in its machine file and checked;
+- the layout is the same on every machine that does work, including Bunya;
 - every analysis and every data copy has a README that says what it is, where it came from, whether it is finished and where it is backed up;
 - `RULES.md` and the person's own files (`MY-COMPUTERS.md` and the machine file) describe all of this.
 
@@ -33,15 +33,15 @@ Any file that is only ever added to (a log, a decisions list, a list of notes) g
 - READMEs, `CLAUDE.md` files and memories describe how things are now. They are rewritten when things change, and each has a size budget;
 - older history comes from git and the session transcripts, which already keep it.
 
-A big job across many chats is itself a work folder (see [Running big pieces of work](10-orchestration.md)), and a decision that lasts goes where it applies: the repo's docs, the project's README, a `CLAUDE.md`.
+A big job across many chats is itself a work folder (see [Running big pieces of work](10-orchestration.md)), and a decision that lasts goes in the file it governs (`RULES.md`, "Files stay small").
 
 ## Moving means fixing every reference
 
-When something moves, everything that names it is fixed in the same step (the rule is in `RULES.md`; how to find them is in [Folder layout](03-folder-layout.md), "Moving things"). I don't leave a link at the old path "for now": those links are never removed, and a later session can't tell which path is the real one. If a reference can't be fixed yet, the thing doesn't move yet. Deleting works the same way: every `rm` names the paths it deletes, and on a cluster every running and pending job is checked first.
+When something moves, everything that names it is fixed in the same step (the rule is in `RULES.md`; how to find them is in [Folder layout](03-folder-layout.md), "Moving things"). I don't leave a link at the old path "for now": those links are never removed, and a later session can't tell which path is the real one. If a reference can't be fixed yet, the thing doesn't move yet. Deleting works the same way: every `rm` names the paths it deletes, and what is running is checked first (`RULES.md`, "Moving and deleting").
 
 ## Small files loaded always, big files loaded when needed
 
-Everything in `CLAUDE.md` is loaded into every session and every agent, so it costs context every time, and long files are followed less reliably. I keep everything loaded at session start (all `CLAUDE.md` files, their imports and the memory index) under about 200 lines in total, and put detail into guides that are read only when a task needs them (the Bunya guide, for example), with a one-line pointer from `CLAUDE.md`.
+Everything in `CLAUDE.md` is loaded into every session and every agent, so it costs context every time, and long files are followed less reliably. I keep everything loaded at session start (all `CLAUDE.md` files, their imports and the memory index) within a word budget (`RULES.md`, "Files stay small"), and put detail into guides that are read only when a task needs them (the Bunya guide, for example), with a one-line pointer from `CLAUDE.md`.
 
 ## Rules that must never bend go outside the markdown too
 
@@ -57,7 +57,7 @@ A blanket rule like "research data stays out of the chat" is too strict for most
 
 ## Keep the human decisions with the human
 
-Claude can make a lot of decisions quickly, and some of them aren't its to make: changing a default that users rely on, changing a published method, choosing a study direction. I ask it to present options with a recommendation for those. A big job's README lists what waits on me; a decision, once made, goes where it applies.
+Claude can make a lot of decisions quickly, and some of them aren't its to make: changing a default that users rely on, changing a published method, choosing a study direction. I ask it to present options with a recommendation for those. A big job's README lists what waits on me; a decision, once made, goes in the file it governs.
 
 ## Talk more than type
 
