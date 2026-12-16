@@ -3,7 +3,7 @@
 # It works on any Linux machine.
 #   vm-health          # full report, including the biggest folders to clean up (slow: runs du)
 #   vm-health --hook   # short version, run by Claude's SessionStart hook; its output goes into the session
-# Limits: disk under 90%, available memory over 15%, about 3,000 words loaded at session start.
+# Limits: the root disk (/) under 90%, available memory over 15%, about 3,000 words loaded at session start.
 # Change them with the variables below.
 set -uo pipefail
 
@@ -55,9 +55,11 @@ else
 fi
 
 # What loads at session start, in words (how-i-ai RULES.md, "Files stay small"): the user CLAUDE.md,
-# a CLAUDE.md in the start folder (the hook's working directory), their @ imports, and the memory index.
+# each CLAUDE.md from the start folder (the hook's working directory) up to /, their @ imports, and
+# the memory index of the start folder's git repo (its main checkout, which worktrees share), or
+# of the start folder outside a repo.
 words=$(python3 - "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "$PWD" <<'PY'
-import os, re, sys
+import os, re, subprocess, sys
 from pathlib import Path
 conf, start = Path(sys.argv[1]), sys.argv[2]
 seen, words = set(), 0
@@ -73,8 +75,12 @@ def load(f):
     for m in re.finditer(r"(?:^|\s)@(~?[\w./-]+)", re.sub(r"```.*?```|`[^`\n]*`", "", text, flags=re.S)):
         load(f.parent / os.path.expanduser(m.group(1)))
 load(conf / "CLAUDE.md")
-load(Path(start) / "CLAUDE.md")
-load(conf / "projects" / re.sub(r"[^A-Za-z0-9]", "-", start) / "memory" / "MEMORY.md")
+for d in [Path(start), *Path(start).parents]:
+    load(d / "CLAUDE.md")
+common = subprocess.run(["git", "-C", start, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                        capture_output=True, text=True).stdout.strip()
+project = str(Path(common).parent) if common else start
+load(conf / "projects" / re.sub(r"[^A-Za-z0-9]", "-", project) / "memory" / "MEMORY.md")
 print(words)
 PY
 )
