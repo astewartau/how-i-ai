@@ -9,7 +9,8 @@ preview server, a sync client) are left alone.
 
 It is killed only when it is also older than --min-age hours and has used no CPU across
 --idle-runs consecutive runs (the timer runs hourly, so 2 runs = idle for 2 hours).
-When less than 20% of memory is available, that drops to 1 hour old and 1 idle run.
+When less than MEM_WARN percent of memory is available (from the environment, default 30, the
+same limit vm-health uses), that drops to 1 hour old and 1 idle run.
 SIGTERM to the process and its descendants, then SIGKILL after 10 s.
 
     reap-orphans            # list orphans and what would be killed (no changes, no state saved)
@@ -31,6 +32,7 @@ ALWAYS_KEEP = [
 UNITS = os.environ.get("REAP_ORPHANS_UNITS", r"claude-remote[\w-]*")
 CLAUDE_CGROUP = re.compile(rf"/(session-\d+\.scope|(?:{UNITS})\.service)$")
 TICK = os.sysconf("SC_CLK_TCK")
+MEM_WARN = float(os.environ.get("MEM_WARN", 30))
 
 
 def read_proc(pid):
@@ -50,28 +52,11 @@ def read_proc(pid):
     }
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--kill", action="store_true", help="kill eligible orphans (default: report only)")
-    ap.add_argument("--min-age", type=float, default=24, help="hours (default 24)")
-    ap.add_argument("--idle-runs", type=int, default=2, help="consecutive runs with no CPU (default 2)")
-    args = ap.parse_args()
-
-    # Low memory: don't wait a day. Orphans idle since the last run (an hour) and at least 1 h old go.
-    mem = dict(l.split(":") for l in Path("/proc/meminfo").read_text().splitlines())
-    avail_pct = 100 * int(mem["MemAvailable"].split()[0]) / int(mem["MemTotal"].split()[0])
-    if avail_pct < 20:
-        args.min_age, args.idle_runs = min(args.min_age, 1), min(args.idle_runs, 1)
-        print(f"memory {avail_pct:.0f}% available: reaping orphans older than 1 h, idle 1 run")
-
-    uptime = float(Path("/proc/uptime").read_text().split()[0])
-    me = os.getuid()
-    procs = {p["pid"]: p for p in (read_proc(int(d)) for d in os.listdir("/proc") if d.isdigit()) if p and p["uid"] == me}
+def orphans(procs, old, uptime, keep_re, min_age, idle_runs, tick=TICK):
+    """Decide which processes are orphans and which of them to kill. Pure: it reads only its arguments.
+    procs: {pid: record from read_proc}; old: the state saved by the last --kill run.
+    Returns (rows, new state): a row per orphan, its record plus age_h, idle, rss_mb, tree and kill."""
     user_mgr = {pid for pid, p in procs.items() if p["cmd"].startswith("/usr/lib/systemd/systemd --user")}
-    keep = ALWAYS_KEEP + ([l.strip() for l in KEEP_FILE.read_text().splitlines() if l.strip() and not l.startswith("#")]
-                          if KEEP_FILE.exists() else [])
-    keep_re = re.compile("|".join(f"(?:{k})" for k in keep))
-
     children = {}
     for p in procs.values():
         children.setdefault(p["ppid"], []).append(p["pid"])
@@ -82,8 +67,7 @@ def main():
             out += tree(c)
         return out
 
-    old = json.loads(STATE.read_text()) if STATE.exists() else {}
-    new, victims, report = {}, [], []
+    new, rows = {}, []
     for p in procs.values():
         if p["ppid"] not in ({1} | user_mgr) or not CLAUDE_CGROUP.search(p["cgroup"]) or keep_re.search(p["cmd"]):
             continue
@@ -91,31 +75,57 @@ def main():
         prev = old.get(key)
         idle = prev["idle"] + 1 if prev and prev["cpu"] == p["cpu"] else 0
         new[key] = {"cpu": p["cpu"], "idle": idle}
-        age_h = (uptime - p["start"] / TICK) / 3600
-        rss_mb = sum(procs[q]["rss_kb"] for q in tree(p["pid"]) if q in procs) // 1024
-        eligible = age_h >= args.min_age and idle >= args.idle_runs
-        report.append(f"{'KILL' if eligible else 'keep'} pid={p['pid']} age={age_h:.0f}h idle_runs={idle} "
-                      f"rss={rss_mb}MB {p['cgroup'].rsplit('/', 1)[-1]} {p['cmd'][:120]}")
-        if eligible:
-            victims.append((p["pid"], tree(p["pid"]), rss_mb))
+        age_h = (uptime - p["start"] / tick) / 3600
+        pids = tree(p["pid"])
+        rows.append({**p, "age_h": age_h, "idle": idle, "tree": pids,
+                     "rss_mb": sum(procs[q]["rss_kb"] for q in pids if q in procs) // 1024,
+                     "kill": age_h >= min_age and idle >= idle_runs})
+    return rows, new
 
-    print("\n".join(report) if report else "no orphaned processes")
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--kill", action="store_true", help="kill eligible orphans (default: report only)")
+    ap.add_argument("--min-age", type=float, default=24, help="hours (default 24)")
+    ap.add_argument("--idle-runs", type=int, default=2, help="consecutive runs with no CPU (default 2)")
+    args = ap.parse_args()
+
+    # Low memory: don't wait a day. Orphans idle since the last run (an hour) and at least 1 h old go.
+    mem = dict(l.split(":") for l in Path("/proc/meminfo").read_text().splitlines())
+    avail_pct = 100 * int(mem["MemAvailable"].split()[0]) / int(mem["MemTotal"].split()[0])
+    if avail_pct < MEM_WARN:
+        args.min_age, args.idle_runs = min(args.min_age, 1), min(args.idle_runs, 1)
+        print(f"memory {avail_pct:.0f}% available: reaping orphans older than 1 h, idle 1 run")
+
+    uptime = float(Path("/proc/uptime").read_text().split()[0])
+    me = os.getuid()
+    procs = {p["pid"]: p for p in (read_proc(int(d)) for d in os.listdir("/proc") if d.isdigit()) if p and p["uid"] == me}
+    keep = ALWAYS_KEEP + ([l.strip() for l in KEEP_FILE.read_text().splitlines() if l.strip() and not l.startswith("#")]
+                          if KEEP_FILE.exists() else [])
+    keep_re = re.compile("|".join(f"(?:{k})" for k in keep))
+    old = json.loads(STATE.read_text()) if STATE.exists() else {}
+    rows, new = orphans(procs, old, uptime, keep_re, args.min_age, args.idle_runs)
+    victims = [r for r in rows if r["kill"]]
+
+    print("\n".join(f"{'KILL' if r['kill'] else 'keep'} pid={r['pid']} age={r['age_h']:.0f}h idle_runs={r['idle']} "
+                    f"rss={r['rss_mb']}MB {r['cgroup'].rsplit('/', 1)[-1]} {r['cmd'][:120]}" for r in rows)
+          if rows else "no orphaned processes")
     if not args.kill:
         return  # a report (vm-health runs one at every session start) must not count as an idle run
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(new))
     if not victims:
         return
-    for _, pids, _ in victims:
-        for q in pids:
+    for r in victims:
+        for q in r["tree"]:
             try: os.kill(q, signal.SIGTERM)
             except ProcessLookupError: pass
     time.sleep(10)
-    for _, pids, _ in victims:
-        for q in pids:
+    for r in victims:
+        for q in r["tree"]:
             try: os.kill(q, signal.SIGKILL)
             except ProcessLookupError: pass
-    print(f"killed {len(victims)} orphan trees, ~{sum(v[2] for v in victims)} MB", file=sys.stderr)
+    print(f"killed {len(victims)} orphan trees, ~{sum(r['rss_mb'] for r in victims)} MB", file=sys.stderr)
 
 
 if __name__ == "__main__":

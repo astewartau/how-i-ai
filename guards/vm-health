@@ -3,10 +3,11 @@
 # Named for the VM it was written for; it works on any Linux machine.
 #   vm-health          # full report, including the biggest folders to clean up (slow: runs du)
 #   vm-health --hook   # short version, run by Claude's SessionStart hook; its output goes into the session
-# Limits: disk under 90%, available memory over 15%. Change them with the variables below.
+# Limits: disk under 90%, available memory over 15%, about 3,000 words loaded at session start.
+# Change them with the variables below.
 set -uo pipefail
 
-DISK_WARN=${DISK_WARN:-85} DISK_STOP=${DISK_STOP:-90} MEM_WARN=${MEM_WARN:-30} MEM_STOP=${MEM_STOP:-15}
+DISK_WARN=${DISK_WARN:-85} DISK_STOP=${DISK_STOP:-90} MEM_WARN=${MEM_WARN:-30} MEM_STOP=${MEM_STOP:-15} WORD_BUDGET=${WORD_BUDGET:-3000}
 here=$(dirname "$(readlink -f "$0")")
 WORKTREES_DIR=${WORKTREES_DIR:-$("$here"/../layout/layout-conf WORKTREES_DIR 2>/dev/null | cut -f2)}
 
@@ -52,6 +53,34 @@ elif [[ $layout =~ ^[0-9]+$ ]]; then
 else
   echo "Layout check: did not finish (exit ${layout_rc})."
 fi
+
+# What loads at session start, in words (how-i-ai RULES.md, "Files stay small"): the user CLAUDE.md,
+# a CLAUDE.md in the start folder (the hook's working directory), their @ imports, and the memory index.
+words=$(python3 - "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "$PWD" <<'PY'
+import os, re, sys
+from pathlib import Path
+conf, start = Path(sys.argv[1]), sys.argv[2]
+seen, words = set(), 0
+def load(f):
+    global words
+    f = Path(os.path.realpath(f))
+    if f in seen or not f.is_file():
+        return
+    seen.add(f)
+    text = f.read_text(errors="replace")
+    words += len(text.split())
+    # @path imports, relative to the importing file; code is not read for them.
+    for m in re.finditer(r"(?:^|\s)@(~?[\w./-]+)", re.sub(r"```.*?```|`[^`\n]*`", "", text, flags=re.S)):
+        load(f.parent / os.path.expanduser(m.group(1)))
+load(conf / "CLAUDE.md")
+load(Path(start) / "CLAUDE.md")
+load(conf / "projects" / re.sub(r"[^A-Za-z0-9]", "-", start) / "memory" / "MEMORY.md")
+print(words)
+PY
+)
+[[ $words =~ ^[0-9]+$ ]] || words=0
+echo "Session start: ${words} words loaded (budget ${WORD_BUDGET})."
+((words > WORD_BUDGET)) && problems+=("What loads at session start is ${words} words, over the budget of ${WORD_BUDGET}: move detail out of CLAUDE.md files and the memory index into guides and skills, with a one-line pointer.")
 
 for p in "${problems[@]}"; do echo "- $p"; done
 [[ ${1:-} == --hook ]] && exit 0

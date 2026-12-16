@@ -380,32 +380,54 @@ expect "gw: deny mode refuses" deny "$(GWCONF=$tmp/gwdeny.conf w "$gh/Downloads/
 expect "gw: deny mode still allows the layout" allow "$(GWCONF=$tmp/gwdeny.conf w "$ok_wf/x")"
 expect "gw: other tools ignored" allow "$(gwrun Read file_path /tmp/x)"
 
-# claude-whoami: names the account from CLAUDE_ACCOUNTS and reads the email.
-cw=$tmp/cw; mkdir -p "$cw/acct" "$cw/conf"
+# claude-whoami: names the account from CLAUDE_ACCOUNTS, reads the email, and puts the title or session id in.
+cw=$tmp/cw; mkdir -p "$cw/acct" "$cw/acct2" "$cw/conf"
 printf '{"oauthAccount":{"emailAddress":"me@example.org"}}' > "$cw/acct/.claude.json"
-printf 'CLAUDE_ACCOUNTS="%s=work"\n' "$cw/acct" > "$cw/conf/default.conf"
-line=$(env -u CHECK_LAYOUT_CONF CLAUDE_CONFIG_DIR=$cw/acct CLAUDE_CODE_SESSION_ID=abcdef1234 CHECK_LAYOUT_CONF_DIR=$cw/conf HOME=$cw "$repo/guards/claude-whoami")
-case "$line" in "claude: work account (me@example.org) · session abcdef12 · "*) ok "claude-whoami line";; *) bad "claude-whoami line ($line)";; esac
+printf '{"oauthAccount":{"emailAddress":"default@example.org"}}' > "$cw/.claude.json"
+printf 'CLAUDE_ACCOUNTS="%s=work %s=second"\n' "$cw/acct" "$cw/acct2" > "$cw/conf/default.conf"
+cwr() { env -u CHECK_LAYOUT_CONF -u CLAUDE_SESSION_TITLE CLAUDE_CONFIG_DIR=$cw/acct CLAUDE_CODE_SESSION_ID=abcdef1234 CHECK_LAYOUT_CONF_DIR=$cw/conf HOME=$cw "$@"; }
+today=$(date +%F)
+expect "claude-whoami: session id with no title" "claude: work account (me@example.org) · session abcdef12 · $today" "$(cwr "$repo/guards/claude-whoami")"
+expect "claude-whoami: --title" "claude: work account (me@example.org) · \"Fix the parser\" · $today" "$(cwr "$repo/guards/claude-whoami" --title "Fix the parser")"
+expect "claude-whoami: CLAUDE_SESSION_TITLE" "claude: work account (me@example.org) · \"From env\" · $today" "$(cwr env CLAUDE_SESSION_TITLE="From env" "$repo/guards/claude-whoami")"
+expect "claude-whoami: --json keeps every field" "config_dir session_id title date email organization account" \
+    "$(cwr "$repo/guards/claude-whoami" --title t --json | python3 -c 'import json,sys; print(*json.load(sys.stdin))')"
+expect "claude-whoami: another config folder doesn't borrow ~/.claude.json" "claude: second account · session abcdef12 · $today" \
+    "$(cwr env CLAUDE_CONFIG_DIR="$cw/acct2" "$repo/guards/claude-whoami")"
+expect "claude-whoami: the default ~/.claude uses ~/.claude.json" "claude: claude account (default@example.org) · session abcdef12 · $today" \
+    "$(cwr env -u CLAUDE_CONFIG_DIR "$repo/guards/claude-whoami")"
 
 # branch-start and branch-status: a branch's goal and status live in empty commits.
-bs=$tmp/bs; mkdir -p "$bs/code"
+bs=$tmp/bs; mkdir -p "$bs/code" "$bs/bin"
+git init -q --bare -b main "$bs/origin.git"
 git init -q -b main "$bs/code/r" && git -C "$bs/code/r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
-export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t BRANCH_STARTED_BY="tester"
-WORKTREES_DIR="" CODE_DIR=$bs/code "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
+git -C "$bs/code/r" remote add origin "$bs/origin.git" && git -C "$bs/code/r" push -q origin main && git -C "$bs/code/r" remote set-head origin main
+printf '#!/bin/sh\necho "gh $*" >> "%s/gh.log"\n' "$bs" > "$bs/bin/gh" && chmod +x "$bs/bin/gh"
+printf 'CODE_ROOTS=("%s/elsewhere" "%s/code")\n' "$bs" "$bs" > "$bs/layout.conf"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+BRANCH_STARTED_BY="tester" WORKTREES_DIR="" CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
 expect "branch-start goal commit" "Goal: fix the parser|Scope: parser only|Started by: tester" "$(git -C "$bs/code/r" log -1 --format=%B feat/a | sed '/^$/d' | paste -sd'|')"
-WORKTREES_DIR=$bs/code/.worktrees CODE_DIR=$bs/code "$repo/branches/branch-start" --chat "my chat" r feat/b "add a test" >/dev/null
+git -C "$bs/code/r" rev-parse -q --verify 'feat/a@{upstream}' >/dev/null 2>&1 && bad "branch-start: a new branch tracks nothing" || ok "branch-start: a new branch tracks nothing"
+expect "branch-start: from origin's default branch" "$(git -C "$bs/code/r" rev-parse origin/main)" "$(git -C "$bs/code/r" rev-parse feat/a~1)"
+cwr env WORKTREES_DIR="$bs/code/.worktrees" CODE_DIR="$bs/code" PATH="$bs/bin:$PATH" "$repo/branches/branch-start" --title "my chat" --pr r feat/b "add a test" >/dev/null
 [ -d "$bs/code/.worktrees/r--feat-b" ] && ok "branch-start makes a worktree" || bad "branch-start makes a worktree"
-grep -q 'Started by: tester, "my chat"' <<<"$(git -C "$bs/code/r" log -1 --format=%B feat/b)" && ok "branch-start names the chat" || bad "branch-start names the chat"
+expect "branch-start: Started by is the claude-whoami line" "Started by: work account (me@example.org) · \"my chat\" · $today" \
+    "$(git -C "$bs/code/r" log -1 --format=%B feat/b | grep '^Started by:')"
+expect "branch-start --pr pushes and tracks the branch" "origin/feat/b" "$(git -C "$bs/code/r" rev-parse --abbrev-ref 'feat/b@{upstream}' 2>/dev/null)"
+grep -q "^gh pr create --draft --title add a test" "$bs/gh.log" 2>/dev/null && ok "branch-start --pr opens a draft PR" || bad "branch-start --pr opens a draft PR"
 git -C "$bs/code/.worktrees/r--feat-b" commit -q --allow-empty -m "Status: next: write the docs"
 git -C "$bs/code/r" branch -q nogoal main && git -C "$bs/code/r" commit -q --allow-empty -m "work on nogoal" 2>/dev/null
 git -C "$bs/code/r" switch -q nogoal && git -C "$bs/code/r" commit -q --allow-empty -m "a change" && git -C "$bs/code/r" switch -q main
 git -C "$bs/code/r" branch -q merged main
-st=$(CODE_DIR=$bs/code "$repo/branches/branch-status")
+st=$(CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-status")
 grep -q "^r	feat/a	[0-9-]*	fix the parser	-$" <<<"$st" && ok "branch-status: goal, no status" || bad "branch-status: goal, no status ($st)"
 grep -q "^r	feat/b	.*	add a test	next: write the docs$" <<<"$st" && ok "branch-status: latest status" || bad "branch-status: latest status"
 grep -q "^r	nogoal	.*(no goal commit)" <<<"$st" && ok "branch-status: no goal commit" || bad "branch-status: no goal commit"
 grep -q "	merged	" <<<"$st" && bad "branch-status skips merged branches" || ok "branch-status skips merged branches"
-"$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
+expect "branch-status: CODE_DIR overrides CODE_ROOTS" "" "$(CODE_DIR=$bs/elsewhere CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-status")"
+"$repo/branches/branch-status" >/dev/null 2>&1 && bad "branch-status needs a code folder" || ok "branch-status needs a code folder"
+CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
+"$repo/branches/branch-start" r feat/c "no code folder" >/dev/null 2>&1 && bad "branch-start finds repos only in the code folders" || ok "branch-start finds repos only in the code folders"
 
 # guard-commands: reading the secrets file is refused; naming it in text is not.
 gc=$repo/settings/guard-commands
@@ -434,5 +456,76 @@ printf '2020-01-01T00:00:00\tWrite\task\t/x\tk\n%s\tWrite\tallow\t/y\tk\n' "$(da
 GUARD_WRITES_LOG=$tmp/trim.log PYTHONDONTWRITEBYTECODE=1 CHECK_LAYOUT_CONF=/dev/null python3 -c 'import sys; from importlib.machinery import SourceFileLoader as L
 L("vc", sys.argv[1]).load_module().trim_guard_log()' "$repo/guards/vm-cleanup"
 expect "vm-cleanup trims the guard-writes log" "allow" "$(cut -f3 "$tmp/trim.log" | paste -sd' ')"
+
+# vm-cleanup: a worktree goes only when its work is already in main; the dry run changes nothing.
+vc=$tmp/vc; mkdir -p "$vc/home" "$vc/wt" "$vc/bin"
+printf '#!/bin/sh\necho "[]"\n' > "$vc/bin/gh" && chmod +x "$vc/bin/gh"
+git init -q --bare -b main "$vc/origin.git" && git clone -q "$vc/origin.git" "$vc/repo" 2>/dev/null
+echo a > "$vc/repo/a.txt" && git -C "$vc/repo" add a.txt && git -C "$vc/repo" commit -q -m init
+git -C "$vc/repo" push -q origin main && git -C "$vc/repo" remote set-head origin main
+for x in in-main commits dirty recent; do git -C "$vc/repo" worktree add -q --no-track -b "$x" "$vc/wt/$x" origin/main; done
+echo b > "$vc/wt/commits/b.txt" && git -C "$vc/wt/commits" add b.txt && git -C "$vc/wt/commits" commit -q -m "local work"
+echo c > "$vc/wt/dirty/c.txt"
+find "$vc/wt" -exec touch -h -d '3 days ago' {} +
+touch "$vc/wt/recent/a.txt"
+vcr() { HOME=$vc/home WORKTREES_DIR=$vc/wt PATH="$vc/bin:$PATH" CHECK_LAYOUT_CONF=/dev/null PYTHONDONTWRITEBYTECODE=1 \
+    XDG_STATE_HOME=$vc/state GUARD_WRITES_LOG=$vc/gw.log "$@"; }
+vplan=$(vcr python3 -c 'import sys; from importlib.machinery import SourceFileLoader as L
+m = L("vc", sys.argv[1]).load_module(); print(*[d for d, _, _ in m.plan("routine")], sep="\n")' "$repo/guards/vm-cleanup")
+grep -q "^remove worktree in-main (already in origin/main; branch kept)$" <<<"$vplan" && ok "vm-cleanup removes a clean worktree already in main" || bad "vm-cleanup removes a clean worktree already in main ($vplan)"
+for x in commits dirty recent; do
+    grep -q "remove worktree $x " <<<"$vplan" && bad "vm-cleanup keeps a worktree with $x" || ok "vm-cleanup keeps a worktree with $x"
+done
+printf '2020-01-01T00:00:00\tWrite\task\t/x\tk\n' > "$vc/gw.log"
+vdry=$(vcr "$repo/guards/vm-cleanup" --level routine)
+grep -q "^would: remove worktree in-main " <<<"$vdry" && ok "vm-cleanup dry run lists what it would do" || bad "vm-cleanup dry run lists what it would do"
+[ -d "$vc/wt/in-main" ] && [ ! -e "$vc/state" ] && [ "$(wc -l < "$vc/gw.log")" = 1 ] \
+    && ok "vm-cleanup dry run changes nothing" || bad "vm-cleanup dry run changes nothing"
+
+# reap-orphans: which processes are orphans and which to kill, decided on fake process records.
+ro=$(PYTHONDONTWRITEBYTECODE=1 env -u REAP_ORPHANS_UNITS python3 - "$repo/guards/reap-orphans" <<'X'
+import re, sys
+from importlib.machinery import SourceFileLoader as L
+m = L("ro", sys.argv[1]).load_module()
+def p(pid, ppid, cg, cmd, age_h, cpu=5):
+    return {"pid": pid, "ppid": ppid, "cpu": cpu, "start": int((200000 - age_h * 3600) * 100), "cmd": cmd,
+            "cgroup": "/user.slice/user-1000.slice/" + cg, "rss_kb": 2048, "uid": 1000}
+remote = "user@1000.service/app.slice/claude-remote-a.service"
+procs = {x["pid"]: x for x in [
+    p(50, 1, "user@1000.service/init.scope", "/usr/lib/systemd/systemd --user", 99),
+    p(100, 1, "session-3.scope", "node server.js", 48), p(101, 100, "session-3.scope", "node worker", 48),
+    p(200, 1, "session-3.scope", "node young.js", 2),
+    p(300, 1, "user@1000.service/app.slice/preview.service", "python3 -m http.server", 48),
+    p(400, 1, remote, "tmux new -d", 48),
+    p(500, 1, "session-3.scope", "busy.sh", 48, cpu=9),
+    p(600, 50, remote, "vite", 48),
+    p(700, 42, "session-3.scope", "child of a live shell", 48),
+    p(800, 1, "session-3.scope", "my-keeper --serve", 48)]}
+old = {f"{q}:{procs[q]['start']}": {"cpu": 5, "idle": 1} for q in (100, 200, 500, 600)}
+keep = re.compile("|".join(f"(?:{k})" for k in m.ALWAYS_KEEP + ["^my-keeper"]))
+for min_age, idle_runs in ((24, 2), (1, 1)):
+    rows, new = m.orphans(procs, old, 200000, keep, min_age, idle_runs, tick=100)
+    print(" ".join(f"{r['pid']}{'K' if r['kill'] else ''}" for r in sorted(rows, key=lambda r: r["pid"])), end="|")
+print(rows[0]["tree"], rows[0]["rss_mb"], sorted(v["idle"] for v in new.values()))
+X
+)
+expect "reap-orphans decides on orphans, cgroups, the keep list, age and idle runs" \
+    "100K 200 500 600K|100K 200K 500 600K|[100, 101] 4 [0, 2, 2, 2]" "$ro"
+mkdir -p "$tmp/ro"
+HOME=$tmp/ro XDG_STATE_HOME=$tmp/ro/state "$repo/guards/reap-orphans" >/dev/null
+[ ! -e "$tmp/ro/state" ] && ok "reap-orphans report saves no state" || bad "reap-orphans report saves no state"
+
+# vm-health: counts the words loaded at session start, following @ imports once each.
+vh=$tmp/vh; mkdir -p "$vh/home/.claude" "$vh/start"
+mem=$vh/home/.claude/projects/$(sed 's/[^A-Za-z0-9]/-/g' <<<"$vh/start")/memory; mkdir -p "$mem"
+echo 'one two @extra.md' > "$vh/home/.claude/CLAUDE.md"
+echo 'three @CLAUDE.md `@not.md`' > "$vh/home/.claude/extra.md"
+echo 'not counted at all' > "$vh/home/.claude/not.md"
+echo 'five' > "$vh/start/CLAUDE.md"
+echo 'six seven' > "$mem/MEMORY.md"
+vho=$(cd "$vh/start" && env -u CLAUDE_CONFIG_DIR HOME=$vh/home DISK_WARN=101 DISK_STOP=101 MEM_WARN=0 MEM_STOP=0 WORD_BUDGET=5 \
+    CHECK_LAYOUT_CONF=/dev/null "$repo/guards/vm-health" --hook)
+grep -q "^Session start: 9 words loaded (budget 5)\.$" <<<"$vho" && ok "vm-health counts the session-start words" || bad "vm-health counts the session-start words ($vho)"
+grep -q "^- What loads at session start is 9 words, over the budget of 5" <<<"$vho" && ok "vm-health warns over the word budget" || bad "vm-health warns over the word budget"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }
