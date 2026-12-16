@@ -1,6 +1,6 @@
 ---
 name: bunya-login
-description: Log in to UQ's Bunya cluster without a terminal, using the Okta Verify push. Run before any Bunya work when the SSH connection isn't up. Only the main session may use it; agents must not.
+description: Log in to Bunya through the Okta Verify push when Bunya work needs the SSH connection and it isn't up. Main session only, never agents.
 ---
 
 # Bunya login

@@ -1,6 +1,6 @@
 ---
 name: brief
-description: Write the brief for an agent or a worker session, so the standing rules travel with every task. Use whenever you hand work to an agent (Agent tool) or start a worker session.
+description: Use whenever you hand work to an agent or start a worker session: writes the brief, so the standing rules travel with the task.
 ---
 
 # Brief for an agent or worker
@@ -18,10 +18,10 @@ Scope: <what is in; what is out; files or folders not to touch>
 Stop and report if: <the conditions to come back instead of carrying on, e.g. a decision that is the person's, a failing test you can't explain>
 
 Standing rules:
-- Agents don't change a README's `claude:` line: it names the session that started you.
+- Leave every README's `claude:` line as it is.
 - Write only in the work folder above (temporary files in its `tmp/`), the repo you are changing, or your session scratchpad. Never in the current folder unless it is one of those, never in home, Downloads or /tmp outside the scratchpad, and never beside an input that lives elsewhere: bring outside inputs in first (new-work skill, step 5). If the write guard asks or refuses, put the file where its message says. When the work ends, follow the finish-work skill; never set `status: done` without it.
 - Push early and often; never leave work only on this machine.
-- Run heavy builds through `~/code/how-i-ai/guards/buildq` if this machine has it.
+- Run heavy builds through buildq if this machine has it (RULES.md, "Resources").
 - Don't touch other people's or sessions' folders, branches or running jobs.
 - Never run bunya-connect or kill ssh processes: that drops everyone's cluster connection.
 - Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.

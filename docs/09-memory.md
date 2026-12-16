@@ -34,6 +34,6 @@ Everything else has a better home, where the next person or session will look fo
 - **One fact per file**, at most a screen long.
 - **Update before adding.** If a memory covers the subject, change that one. Link related memories by name.
 - **Delete** memories that turn out wrong, and ones whose subject has moved into a README or repo doc.
-- The index counts toward the budget for everything loaded at session start (`RULES.md`, "Files stay small"); `vm-health --hook` counts the index of the start folder's repository.
+- The index counts toward the budget for everything loaded at session start (`RULES.md`, "Files stay small"); `vm-health --hook` counts the index of the start folder's repository, along with the skill descriptions.
 
 A weekly tidy-up (`tidy-check`) checks the budgets and proposes merges, moves and deletions, which the person approves.

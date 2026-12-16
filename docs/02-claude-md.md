@@ -61,4 +61,4 @@ Claude Code reads `CLAUDE.md`; most other coding agents (Codex, Copilot, Cursor,
 
 ## Size
 
-The budget for everything loaded at session start is in `RULES.md` ("Files stay small"), and why it matters is in [Principles](01-principles.md). `guards/vm-health --hook` counts it at the start of every session: the words in `~/.claude/CLAUDE.md`, each `CLAUDE.md` from the start folder up to `/`, their `@` imports, and the memory index of the start folder's repository ([Memory](09-memory.md)), against `WORD_BUDGET` (default 3,000). It warns when the count is over.
+The budget for everything loaded at session start is in `RULES.md` ("Files stay small"), and why it matters is in [Principles](01-principles.md). `guards/vm-health --hook` counts it at the start of every session: the words in `~/.claude/CLAUDE.md`, each `CLAUDE.md` from the start folder up to `/`, their `@` imports, the memory index of the start folder's repository ([Memory](09-memory.md)) and the descriptions of the installed skills, against `WORD_BUDGET` (default 3,000). It warns when the count is over.

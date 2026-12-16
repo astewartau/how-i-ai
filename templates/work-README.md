@@ -9,7 +9,7 @@ code: <optional: repo@commit, and the scripts here that ran>
 outputs: <optional: what this produces, where in this folder>
 run: <optional: how to reproduce the outputs, normally `./run.sh`; it writes job IDs and the code commit to logs/>
 owner: <optional: who works here, so others leave it alone>
-claude: <the account and session that last worked here (`~/code/how-i-ai/guards/claude-whoami --title "<session title>"`; without a title it says `title not recorded`); refresh it the first time a session writes here, unless it is an agent working from a brief>
+claude: <the account and session that last worked here: the whole line is the output of `~/code/how-i-ai/guards/claude-whoami --title "<session title>"` (without a title it says `title not recorded`); refresh it the first time a session writes here, unless it is an agent working from a brief>
 permissions: <optional: only if it differs from the project's: preset, then answers that differ>
 ---
 # <YYYY-MM-DD-slug>
