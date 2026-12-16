@@ -49,7 +49,7 @@ WORK_FIELDS="goal status updated kind"
 DATA_FIELDS="what source manifest backup updated"
 PROJECT_FIELDS="purpose status"
 STATUSES="active waiting parked done abandoned"
-SERIOUS="no-readme no-permissions not-for-group no-backup no-root loose-top loose-home loose-code loose-project loose-preview"
+SERIOUS="no-readme no-permissions open-to-group no-backup no-root loose-top loose-home loose-code loose-project loose-preview"
 
 declare -A count=()
 serious_lines=(); minor_lines=()
@@ -113,16 +113,20 @@ preset() {
     p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
     [ -n "$p" ] && [ -n "${PRESET_Q3[$p]:-}" ] && echo "$p"
 }
-# check_group DIR PERMISSIONS: in a group root, data must be shareable in the group (Q3 yes).
-# Q3 is the preset's (PRESET_Q3; ask for an unknown line) unless the line answers it after
-# the preset. No line means no research data.
+# check_group DIR PERMISSIONS: in a group root, data the group may not see (Q3 isn't yes) needs
+# its folder, or a folder above it in the root, closed to the group (no group or other
+# permissions). Q3 is the preset's (PRESET_Q3; ask for an unknown line) unless the line
+# answers it after the preset. No line means no research data.
 check_group() {
     [ "$group" = 1 ] && [ -n "$2" ] || return 0
-    local q3 re='(^|[;,[:space:]])q3[[:space:]]+(yes|no|ask)'
+    local q3 d re='(^|[;,[:space:]])q3[[:space:]]+(yes|no|ask)'
     q3=$(preset "$2"); q3=${q3:+${PRESET_Q3[$q3]}}; q3=${q3:-ask}
     [[ ${2,,} =~ $re ]] && q3=${BASH_REMATCH[2]}
     [ "$q3" = yes ] && return 0
-    report not-for-group "$1" "permissions: $2; Q3 isn't yes, so it doesn't go in a group folder: move it to a personal one (home, user scratch)"
+    for d in "$1" "${1%/*}" "${1%/*/*}"; do  # the folder, its parent and its project
+        [ "${d#"$root"/}" != "$d" ] && (( (0$(stat -c %a "$d") & 077) == 0 )) && return 0
+    done
+    report open-to-group "$1" "permissions: $2; Q3 isn't yes, so close it to the group: chmod -R go-rwx $1"
 }
 check_name() {
     [[ $(basename "$1") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+ ]] || report bad-name "$1" "want YYYY-MM-DD-slug"

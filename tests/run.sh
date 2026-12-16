@@ -97,7 +97,7 @@ grep -q "^minor	data-writable	" <<<"$out" && ok "a writable data folder is minor
 grep -q "^minor	missing-field	.*2026-01-02-new/README.md	kind" <<<"$out" && ok "missing kind is minor" || bad "missing kind is minor"
 grep -q "^minor	no-fields	.*2026-01-01-nofm/README.md	" <<<"$out" && ok "no front matter is no-fields" || bad "no front matter is no-fields"
 if grep -q "^minor	[^	]*	/" <<<"$("$check" --serious "$root")"; then bad "--serious hides minor"; else ok "--serious hides minor"; fi
-grep -q "not-for-group" <<<"$out" && bad "a personal root needs no permission check" || ok "a personal root needs no permission check"
+grep -q "open-to-group" <<<"$out" && bad "a personal root needs no permission check" || ok "a personal root needs no permission check"
 
 # layout-conf: $CHECK_LAYOUT_CONF, else <host>.conf, <Slurm cluster>.conf, default.conf.
 lc=$repo/layout/layout-conf
@@ -113,26 +113,31 @@ expect "layout-conf: then default.conf" "$confdir/default.conf" "$(lcr "$lc")"
 CHECK_LAYOUT_CONF=$tmp/none.conf "$lc" >/dev/null && bad "layout-conf: none found" || ok "layout-conf: none found"
 grep -q "no-readme	$root/open/work/2026-01-05-bare" <<<"$(lcr "$check")" && ok "the check reads default.conf" || bad "the check reads default.conf"
 
-# A group root (GROUP_ROOTS): data the group may not see (Q3 isn't yes) is not-for-group;
-# data the group may see is fine, and a placeholder line takes its project's.
-g=$tmp/group; mkdir -p "$g/ok" "$g/k" "$g/q3" "$g/u" "$g/n" "$g/r" "$g/ry" "$g/ok/work/2026-01-01-own" "$g/oa/data/2026-01-01-ph"
+# A group root (GROUP_ROOTS): data the group may not see (Q3 isn't yes) needs its folder (or one
+# above it) closed to the group, else open-to-group; data the group may see is fine, and a
+# placeholder line takes its project's.
+g=$tmp/group; mkdir -p "$g/ok" "$g/k" "$g/q3" "$g/u" "$g/n" "$g/r" "$g/ry" "$g/rc/work/2026-01-01-in" "$g/ok/work/2026-01-01-own" "$g/oa/data/2026-01-01-ph"
+chmod 755 "$g"/*
 pr() { printf -- '---\npurpose: x\nstatus: active\n%b---\n' "$2" > "$g/$1/README.md"; }
 pr ok 'permissions: group only; Q5 yes\n'; pr k 'permissions: ask\n'; pr q3 'permissions: derived only; Q3 no, Q4 no\n'
 pr u 'permissions: consortium data\n'; pr oa 'permissions: open access\n'; pr n ''
-pr r 'permissions: restricted\n'; pr ry 'permissions: Restricted; Q3 yes\n'
+pr r 'permissions: restricted\n'; pr ry 'permissions: Restricted; Q3 yes\n'; pr rc 'permissions: restricted\n'
 printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\npermissions: ethics-approved patient data; Q3 ask\n---\n' \
     > "$g/ok/work/2026-01-01-own/README.md"
+printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\npermissions: group only; Q3 no\n---\n' \
+    > "$g/rc/work/2026-01-01-in/README.md"
 printf -- '---\nwhat: w\nsource: s\nmanifest: m\nbackup: not needed\nupdated: 2026-01-01\npermissions: <preset>\n---\n' \
     > "$g/oa/data/2026-01-01-ph/README.md"
+chmod 2700 "$g/rc"  # closed to the group: the project and everything in it
 printf 'GROUP_ROOTS=("%s")\n' "$g" > "$tmp/g.conf"
 outg=$(CHECK_LAYOUT_CONF=$tmp/g.conf "$check")
 for x in k q3 u r ok/work/2026-01-01-own; do
-    grep -q "^serious	not-for-group	$g/$x	" <<<"$outg" && ok "not-for-group: $x" || bad "not-for-group: $x"
+    grep -q "^serious	open-to-group	$g/$x	" <<<"$outg" && ok "open-to-group: $x" || bad "open-to-group: $x"
 done
-for x in ok n ry oa oa/data/2026-01-01-ph; do
-    grep -q "not-for-group	$g/$x	" <<<"$outg" && bad "fine in a group root: $x" || ok "fine in a group root: $x"
+for x in ok n ry oa oa/data/2026-01-01-ph rc rc/work/2026-01-01-in; do
+    grep -q "open-to-group	$g/$x	" <<<"$outg" && bad "fine in a group root: $x" || ok "fine in a group root: $x"
 done
-grep -q "not-for-group" <<<"$(CHECK_LAYOUT_CONF=/dev/null "$check" "$g")" && bad "only group roots are checked" || ok "only group roots are checked"
+grep -q "open-to-group" <<<"$(CHECK_LAYOUT_CONF=/dev/null "$check" "$g")" && bad "only group roots are checked" || ok "only group roots are checked"
 
 # Links, a pending backup, presets, a project's previews and a cluster home.
 s2=$tmp/scr; r2=$s2/projects; h2=$tmp/home
