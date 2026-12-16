@@ -1,6 +1,6 @@
 ---
 name: submit-job
-description: Submit a Slurm job on the cluster (Bunya) the right way: script in the piece of work's dated work folder, every resource stated, log in that folder's logs/, TMPDIR set, submitted with ~/bin/jsub (which checks all of this and records the job), then watched until it has started cleanly. Use whenever you are about to run sbatch or write a job script.
+description: Use whenever you are about to run sbatch or write a job script: script in its work folder, every resource stated, submitted with ~/bin/jsub.
 ---
 
 # Submit a cluster job

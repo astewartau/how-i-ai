@@ -1,6 +1,6 @@
 ---
 name: new-work
-description: Start a new piece of work (an analysis, a run, a bug hunt, an audit, a quick one-off) in the documented layout. Creates the dated work folder under the right project and writes its README before anything else. Use whenever a task will write a file anyone may want after the session ends (a script, result, figure, edited or converted document), including quick one-off requests and work on a file that lives elsewhere (Downloads, an attachment).
+description: Use before writing any file wanted after the session, including quick one-offs and files from elsewhere (Downloads, attachments): makes the dated work folder and README first.
 ---
 
 # New piece of work

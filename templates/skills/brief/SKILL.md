@@ -1,6 +1,6 @@
 ---
 name: brief
-description: Write the brief for an agent or a worker session, so the standing rules travel with every task. Use whenever you hand work to an agent (Agent tool) or start a worker session.
+description: Use whenever you hand work to an agent or start a worker session: writes the brief, so the standing rules travel with the task.
 ---
 
 # Brief for an agent or worker

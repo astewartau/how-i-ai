@@ -1,6 +1,6 @@
 ---
 name: finish-work
-description: End a piece of work cleanly: update its README, promote and back up consequential results, push code, and delete what is no longer needed (temporary files, caches, build outputs, worktrees, the bulk of throwaway work). Use when a piece of work is done or abandoned, or when asked to wrap up or clean up after a task.
+description: Use when work is done or abandoned, or on a request to wrap up or clean up: update its README, back up results, push code, delete temporary files.
 ---
 
 # Finish a piece of work

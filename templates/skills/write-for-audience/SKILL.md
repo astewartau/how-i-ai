@@ -1,6 +1,6 @@
 ---
 name: write-for-audience
-description: Before writing anything someone else will read (an email, a report or summary of results, slides or a talk, an abstract, a paper, a grant section, a README for others, or a report back to the person after a long task), step back and decide what that reader needs, instead of passing on whatever is in context. Ask or state your audience assumptions; explain every claim clearly or leave it out. Use every time, and check the draft against it before showing it.
+description: Use every time before writing anything someone else will read (email, report, slides, paper, README, a report back after a long task): decide what that reader needs.
 ---
 
 # Write for the audience

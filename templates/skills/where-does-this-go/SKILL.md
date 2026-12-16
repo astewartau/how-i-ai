@@ -1,6 +1,6 @@
 ---
 name: where-does-this-go
-description: Given a file or folder (a download, a dataset, a PDF, an old analysis, something loose), work out what it is and where it belongs in the documented layout, then propose the move. Use when the person asks where something should go, when you find something loose, or when asked to work on a file outside the layout (in Downloads, on the Desktop, an attachment).
+description: Use when asked where something goes, on finding something loose, or before working on a file outside the layout (Downloads, Desktop, attachment): proposes its place.
 ---
 
 # Where does this go?

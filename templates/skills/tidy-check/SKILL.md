@@ -1,6 +1,6 @@
 ---
 name: tidy-check
-description: Check the work layout for problems (missing READMEs, data the group may not see left open in a group folder, writable data folders, finished work with no backup, blank fields, loose files) and fix them, serious ones first. Deletes nothing without asking. Use for a weekly tidy-up or when asked to check the layout.
+description: Use for a weekly tidy-up or when asked to check the layout: runs the check and fixes findings, serious first, deleting nothing without asking.
 ---
 
 # Tidy check
