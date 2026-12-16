@@ -5,7 +5,7 @@ It works on any Linux machine.
 The level follows how full the root disk (/) is; each level includes the ones before it:
   routine  (daily)          cargo targets idle 7 days; old copies of test binaries (2 newest kept per name);
                             worktrees already in main or identical to a merged PR (clean, with no ignored
-                            files outside target/ and node_modules/, untouched for a day; the branch is kept);
+                            files outside build and cache folders (BUILD_DIRS), untouched for a day; the branch is kept);
                             container images unused for 14 days;
                             the guard-writes log down to its last 30 days
   pressure (disk >= 85%)    cargo targets idle 1 day; all unused container images; pip/uv/npm/pnpm caches;
@@ -127,7 +127,8 @@ def cargo_targets():
         yield cargo_toml.parent / "target"
 
 
-BUILD_DIRS = {"target", "node_modules"}  # rebuilt by cargo and npm: ignored files there don't keep a worktree
+BUILD_DIRS = {"target", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+# rebuilt by the tools that made them: ignored files there don't keep a worktree
 
 
 def worktree_in_main(wt):
