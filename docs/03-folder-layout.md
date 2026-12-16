@@ -139,14 +139,14 @@ A branch records what it is for in git itself, so any later session can pick it 
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: something a later session can't make sense of, or data in a place it may not be. A folder with no README, data with no `permissions:` line, data in a group root that the group may not see, finished consequential work with no backup, a missing root, and anything loose (links included) where only the layout belongs: at the top of a root, a project, its `work/`, `data/` or `previews/`, a code folder, home or another `TOP_CHECKS` folder.
+- **serious**: something a later session can't make sense of, or data in a place it may not be. A folder with no README, data with no `permissions:` line, data the group may not see in a group root, in a folder still open to the group, finished consequential work with no backup, a missing root, and anything loose (links included) where only the layout belongs: at the top of a root, a project, its `work/`, `data/` or `previews/`, a code folder, home or another `TOP_CHECKS` folder.
 - **minor**: untidiness that doesn't stop a session understanding what it finds, such as a writable `data/` folder, a blank field or a `tmp/` left in finished work.
 
 The script's header and its `SERIOUS` list name every kind of finding; the [`tidy-check`](../templates/skills/tidy-check/SKILL.md) skill says how to fix each one.
 
 What the check looks at comes from the config:
 
-- `ROOTS`: the roots, each checked down to its projects' work and data folders. `GROUP_ROOTS`: roots in a folder the group shares, where data must be shareable in the group (`not-for-group`).
+- `ROOTS`: the roots, each checked down to its projects' work and data folders. `GROUP_ROOTS`: roots in a folder the group shares, where data the group may not see has its folder closed to the group (`open-to-group`).
 - `TOP_CHECKS`: other folders whose top is checked, each `"DIR|what may sit there[|dirs|repos|nodots]"`. Home is one of them, usually with `nodots` so dot items aren't checked, and its loose items are reported as `loose-home`; elsewhere (such as `$SCR` on a cluster) they are `loose-top`.
 - `CODE_ROOTS`: code folders, which hold folders (repos and other code) and `CODE_ALLOWED` (default `.worktrees CLAUDE.md README.md`); a file at the top is loose.
 
