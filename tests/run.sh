@@ -213,16 +213,17 @@ grep -q "$h2/.cache" <<<"$out2" && bad "dot items in home aren't checked" || ok 
 # Code roots, envs and tmp/ in work folders, the owner's own items.
 r3=$tmp/r3; h3=$r3/home; c3=$h3/code; w3=$r3/projects/p/work/2026-01-01-w; d3=$r3/projects/p/work/2026-01-02-d
 mkdir -p "$c3/repo/.git" "$c3/wt" "$c3/stray-dir" "$c3/.worktrees" "$c3/.playwright-mcp" "$c3/mine" \
-    "$w3/venv" "$w3/tmp/big" "$d3/tmp" "$h3/.cache" "$h3/Downloads" "$h3/loose"
+    "$w3/venv" "$w3/tmp/big" "$d3/tmp" "$h3/.cache" "$h3/Downloads" "$h3/loose" "$h3/My Stuff" "$h3/My" \
+    "$r3/top/repo/.git" "$r3/top/.dot" "$r3/top/plain"
 touch "$c3/wt/.git" "$c3/wd.log" "$c3/CLAUDE.md" "$w3/venv/pyvenv.cfg" "$w3/tmp/big/x.nii"
 printf -- '---\ngoal: g\nstatus: active\nupdated: 2026-01-01\nkind: throwaway\n---\n' > "$w3/README.md"
 printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-02\nkind: throwaway\n---\n' > "$d3/README.md"
 printf -- '---\npurpose: p\nstatus: active\npermissions: open access\n---\n' > "$r3/projects/p/README.md"
 cat > "$tmp/c3.conf" <<X
 ROOTS=("$r3/projects")
-TOP_CHECKS=("$h3|code|nodots")
+TOP_CHECKS=("$h3|code|nodots" "$r3/top||repos|nodots")
 CODE_ROOTS=("$c3")
-OWNER_KEEPS="$h3/Downloads $c3/mine"
+OWNER_KEEPS=("$h3/Downloads" "$c3/mine" "$h3/My Stuff")
 X
 out3=$(HOME=$h3 CHECK_LAYOUT_CONF=$tmp/c3.conf "$check")
 has() { grep -q "$2" <<<"$out3" && ok "$1" || bad "$1"; }
@@ -240,6 +241,11 @@ has "env in a work folder" "^minor	work-env	$w3/venv	"
 hasnt "other dot items in home pass" "$h3/.cache"
 has "loose item in home" "^serious	loose-home	$h3/loose	"
 hasnt "owner's own item in home passes" "$h3/Downloads"
+hasnt "owner's own item with a space passes" "$h3/My Stuff"
+has "only whole OWNER_KEEPS paths count" "^serious	loose-home	$h3/My	"
+hasnt "TOP_CHECKS options combine: repos" "$r3/top/repo"
+hasnt "TOP_CHECKS options combine: nodots" "$r3/top/.dot"
+has "TOP_CHECKS options combine: a plain folder is still loose" "^serious	loose-top	$r3/top/plain	"
 
 # jsub: submit only jobs that follow the layout and the cluster rules.
 jsub=$repo/bunya/jsub

@@ -27,7 +27,7 @@ mode=all
 case "${1:-}" in --serious) mode=serious; shift ;; --count) mode=count; shift ;; esac
 
 ROOTS=(); GROUP_ROOTS=(); TOP_CHECKS=(); CODE_ROOTS=(); REQUIRE_SLURM=0
-CODE_ALLOWED=".worktrees CLAUDE.md README.md"; OWNER_KEEPS=""
+CODE_ALLOWED=".worktrees CLAUDE.md README.md"; OWNER_KEEPS=()
 PROJECT_ALLOWED="data work env previews README.md"
 conf=$("$(dirname "$(readlink -f "$0")")/layout-conf")
 if [ -n "$conf" ]; then
@@ -53,7 +53,7 @@ SERIOUS="no-readme no-permissions open-to-group no-backup no-root loose-top loos
 
 declare -A count=()
 serious_lines=(); minor_lines=()
-kept() { in_list "$1" "$OWNER_KEEPS"; }  # the person keeps it here on purpose
+kept() { local x; for x in "${OWNER_KEEPS[@]}"; do [ "$x" = "$1" ] && return 0; done; return 1; }  # the person keeps it here on purpose
 report() { # kind path detail
     local line
     if in_list "$1" "$SERIOUS"; then line="serious	$1	$2	$3"; serious_lines+=("$line")
@@ -181,19 +181,20 @@ loose_item() {
     if [ -L "$2" ]; then report "$1" "$2" "a link -> $(readlink "$2"): fix what uses this path, then remove it"
     else report "$1" "$2" "${3:-}"; fi
 }
-# check_top KIND DIR ALLOWED [dirs|repos|nodots] [DETAIL]: report as KIND each item at DIR's
-# top that isn't named in ALLOWED or kept by the person. Links are loose like anything else.
-# dirs: plain folders are fine too; repos: git repos are fine; nodots: dot items aren't checked.
+# check_top KIND DIR ALLOWED [OPTIONS] [DETAIL]: report as KIND each item at DIR's top that
+# isn't named in ALLOWED or kept by the person. Links are loose like anything else. OPTIONS
+# combine with |: dirs: plain folders are fine too; repos: git repos are fine; nodots: dot
+# items aren't checked.
 check_top() {
-    local kind=$1 dir=$2 allowed=$3 also=${4:-} item b
+    local kind=$1 dir=$2 allowed=$3 also="|${4:-}|" item b
     for item in "$dir"/* "$dir"/.[!.]*; do
         [ -e "$item" ] || [ -L "$item" ] || continue
         b=$(basename "$item")
         { in_list "$b" "$allowed" || kept "$item"; } && continue
-        [ "$also" = nodots ] && [ "${b#.}" != "$b" ] && continue
+        [[ $also == *"|nodots|"* ]] && [ "${b#.}" != "$b" ] && continue
         if [ -d "$item" ] && [ ! -L "$item" ]; then
-            [ "$also" = dirs ] && [ "${b#.}" = "$b" ] && continue
-            [ "$also" = repos ] && [ -e "$item/.git" ] && continue
+            [[ $also == *"|dirs|"* ]] && [ "${b#.}" = "$b" ] && continue
+            [[ $also == *"|repos|"* ]] && [ -e "$item/.git" ] && continue
         fi
         loose_item "$kind" "$item" "${5:-}"
     done
@@ -233,7 +234,8 @@ for root in "${ROOTS[@]}"; do
     done
 done
 
-# TOP_CHECKS entries: "DIR|ALLOWED[|dirs|repos|nodots]" (check_top); home's items are loose-home.
+# TOP_CHECKS entries: "DIR|ALLOWED[|OPTION...]", options dirs, repos and nodots, which combine
+# (check_top); home's items are loose-home.
 for top in "${TOP_CHECKS[@]}"; do
     IFS='|' read -r dir allowed also <<<"$top"
     [ -d "$dir" ] || { report no-root "$dir" "TOP_CHECKS: not a directory"; continue; }
