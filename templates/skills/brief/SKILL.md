@@ -21,13 +21,13 @@ Standing rules:
 - Agents don't change a README's `claude:` line: it names the session that started you.
 - Write only in the work folder above (temporary files in its `tmp/`), the repo you are changing, or your session scratchpad. Never in the current folder unless it is one of those, never in home, Downloads or /tmp outside the scratchpad, and never beside an input that lives elsewhere: bring outside inputs in first (new-work skill, step 5). If the write guard asks or refuses, put the file where its message says. When the work ends, follow the finish-work skill; never set `status: done` without it.
 - Push early and often; never leave work only on this machine.
-- Run heavy builds through buildq if this machine has it (~/code/how-i-ai/guards/buildq).
+- Run heavy builds through `~/code/how-i-ai/guards/buildq` if this machine has it.
 - Don't touch other people's or sessions' folders, branches or running jobs.
 - Never run bunya-connect or kill ssh processes: that drops everyone's cluster connection.
 - Don't delete anything you didn't create. Before deleting anything you did create, check nothing running uses it.
 - Data permissions: follow the project README's `permissions:` line (<the preset and answers that matter here>; RULES.md, "Data permissions"); an `ask` answer counts as no.
 - Stop the servers, browsers and background jobs you start.
-- On a new code branch, start with the goal commit (`branch-start`, or `git commit --allow-empty -m "Goal: ..."`); when you stop, add one `Status: ...` empty commit. On an existing branch, read those first (`git log --format=%B <default>..<branch>`).
+- On a new code branch, start with the goal commit (`~/code/how-i-ai/branches/branch-start`, or `git commit --allow-empty -m "Goal: ..."`); when you stop, add one empty `Status: <done | next: ... | blocked: ...>` commit. On an existing branch, read those first (`git log --format=%B <default>..<branch>`).
 - Moving and deleting follow RULES.md ("Moving and deleting"): fix every reference in the same step, and every `rm` names literal paths.
 - When you finish, get blocked or change the plan, append one dated line to <the big job's `log.md` in its work folder, if there is one>: `YYYY-MM-DD HH:MM <who>: <what>, <where the detail is>`. Never edit earlier lines.
 
