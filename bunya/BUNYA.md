@@ -8,14 +8,11 @@ Bunya is used for heavy compute and research data. It is reached over SSH from t
 
 ## Connecting
 
-Bunya's login address is `bunya.rcc.uq.edu.au`. `bunya` is only a short name for it, defined in `~/.ssh/config` (see `ssh-config.example`); every command here relies on that entry. Bunya uses an Okta Verify push with number matching, so the person approves each login on their phone. A connection lasts about 12 hours through an SSH master. RCC allows SSH multiplexing; keep the master on this user account only, close it when done (`ssh -O exit bunya`), and never relay or automate MFA approval.
+Bunya's login address is `bunya.rcc.uq.edu.au`. `bunya` is only a short name for it, defined in `~/.ssh/config` (see `ssh-config.example`); every command here relies on that entry. Each login is an Okta Verify push with number matching, which the person approves on their phone. The connection then lasts about 12 hours through an SSH master, and every `ssh -o BatchMode=yes bunya '...'`, hop to a compute node (`bun*`), `scp` and `rsync` reuses it. The `bunya-login` skill has the steps.
 
-1. Run `~/.local/bin/bunya-connect`. It prints something like `Push code 82 sent`.
-2. **Tell the person the code, clearly and immediately.** They choose that number on their phone. Use a push notification if they may not be watching the chat.
-3. When they say they have approved it, run `bunya-connect ok`. It prints `BUNYA_SOCKET_UP`.
-4. Then run everything as `ssh -o BatchMode=yes bunya '...'`. Compute nodes (`bun*`) and `rsync`/`scp` reuse the same connection.
-
-`bunya-connect check` shows whether the connection is up. Only the main session may run `bunya-connect`. Agents must not start it, run `bunya-connect ok`, or `pkill` ssh processes, because that kills everyone's connection. Put this in every brief for an agent that uses Bunya.
+- RCC allows SSH multiplexing. Keep the master on this user account only and close it when done (`ssh -O exit bunya`).
+- Never relay or automate MFA approval: the person approves every login.
+- Only the main session may run `bunya-connect`. Agents must not start it, run `bunya-connect ok`, or `pkill` ssh processes, because that kills everyone's connection. Put this in every brief for an agent that uses Bunya.
 
 ## Rules from RCC
 
@@ -28,7 +25,7 @@ Source: RCC's documentation, https://docs.hpc.rcc.uq.edu.au/. Last checked 2026-
 
 ## Jobs
 
-- **Submit every job with `~/bin/jsub <script>`** (from this repo's `bunya/jsub`; copy it to `~/bin/` on Bunya). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On the work machine a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub. The `submit-job` skill has the steps. There are no exceptions: a script in an older folder moves into a work folder first, with whatever names its old path fixed.
+- **Submit every job with `~/bin/jsub <script>`** (from this repo's `bunya/jsub`; copy it to `~/bin/` on Bunya). It refuses a job unless the script is in a dated work folder with a README, every resource below is stated, the log goes to that folder's `logs/`, TMPDIR is set to `/scratch/temp/$SLURM_JOB_ID`, and no `gpu_viz` or `viz` is used. Then it calls `sbatch`, appends the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`. `jsub --check <script>` only checks. On the work machine a Claude Code hook (`bunya/require-jsub`) blocks `sbatch` sent over ssh, so every job goes through jsub, and blocks `srun` or `salloc` on `gpu_viz` or the `viz` QoS. The `submit-job` skill has the steps.
 - Every job states all its resources: `--account` (see your private file) `--partition --qos --cpus-per-task --mem --time`. Default walltime is 30 min; maximum 14 days on `general`, 7 days on GPU partitions. GPUs default to zero.
 - QoS (checked 2026-11-16): `normal` (CPU only, 1536 CPUs per user), `debug` (1 h, 2 running / 20 submitted), `short` (12 h, 2 running / 20 submitted), `gpu` (1 week, 4 GPUs, at most 4 H100s, 4 running / 100 submitted). Arrays: at most 1000 tasks; throttle with `%n`. A group CPU quota can make big arrays queue. Check current limits in RCC's documentation.
 - Fair share charges what you request, not what you use. Size requests from a test run (`seff <id>`, `jobstats <id>`). Past 15M billing minutes, jobs stop with `AssocGrpBillingMinutes`; check usage with `sshare` (usage has a 28-day half-life).
@@ -79,18 +76,18 @@ The layout is the one in how-i-ai `docs/03-folder-layout.md`, with the rules in 
 
 - **Roots.** Projects live in `$SCR/projects/<project>/`, and in `$PROJ/projects/<project>/` when they are too big for user scratch (over about 20 GB). `$SCR` and `$PROJ` are set in `~/.bashrc` (`bashrc-snippet.sh` next to this file). One-offs and admin go in `$SCR/projects/admin/work/`.
 - **Personal and group folders.** Home and user scratch are yours alone: RCC's data guide says they are "by default, only accessible by the user who this space belongs to" and "must not be shared with other users" ([Bunya user data guide](https://docs.hpc.rcc.uq.edu.au/guides/data/bunya-userdata-guide/)), so any dataset may sit there while work needs it (originals of sensitive data live on RDM, as above). Project space is a group folder: its group is managed in the RDM and QRIScloud portals, and everyone in it can read and manage what is there. List `$PROJ/projects` in `GROUP_ROOTS` in the check's config so the check reports data the group may not see (`not-for-group`).
-- **Allowed at the tops.** Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only `projects/`, `cache/` (regenerable caches), `tmp/` and `README.md`. The top of `$PROJ` holds only `projects/` and `README.md`. Home holds only `code/` (repos, flat), `bin/` (your scripts), `archive/` (read-only history) if you have one, `README.md`, links to `$SCR`, `$PROJ` and RDM, and what RCC's tools make (`Desktop/` and `ondemand/` from Open OnDemand). No git repository at the top of home: every folder under it would count as inside that repo.
+- **Allowed at the tops** (the check's config, `layout/bunya.conf`, lists the same). Nothing loose at the top of `~`, `$SCR` or `$PROJ`. The top of `$SCR` holds only `projects/`, `cache/` (regenerable caches), `tmp/` and `README.md`. The top of `$PROJ` holds only `projects/` and `README.md`. Home holds only `code/`, `bin/` (your scripts), `archive/` (read-only history) if you have one, `README.md`, links to `$SCR`, `$PROJ` and RDM (add their names to the home entry in the config), and what RCC's tools make (`Desktop/` and `ondemand/` from Open OnDemand); dotfiles aren't checked. `~/code` holds git repos, flat, plus `.worktrees/` and third-party reference code in `ref/`. No git repository at the top of home: every folder under it would count as inside that repo.
 - **Code** changes are made on the work machine and pushed; never clone into scratch, where the 90-day purge eats unpushed work.
 
 ### Where each kind of thing goes
 
 | Kind | Where | Notes |
 |---|---|---|
-| Git clones | `~/code/<repo>` (flat) | Worktrees in `~/code/.worktrees/<repo>-<branch>`; third-party read-only code in `~/code/ref/`. |
+| Git clones | `~/code/<repo>` (flat) | Worktrees in `~/code/.worktrees/<repo>--<branch>`; third-party read-only code in `~/code/ref/`. |
 | Build targets | `$SCR/cache/<tool>/` | e.g. `CARGO_TARGET_DIR=$SCR/cache/cargo-target/<worktree>`, sccache in `$SCR/cache/sccache`; never in home. |
 | Project | `$SCR/projects/<project>/` (big: `$PROJ/projects/<project>/`) | `data/`, `work/`, `env/`. |
 | One piece of work | `projects/<p>/work/YYYY-MM-DD-slug/`; no project: `projects/admin/work/` | |
-| Caches | `$SCR/cache/{apptainer,apptainer-tmp,pip,uv,huggingface,conda-pkgs,xdg,npm,pw-browsers}` | Set by the env vars in `bashrc-snippet.sh`. Safe to delete any time. |
+| Caches | `$SCR/cache/{apptainer,apptainer-tmp,pip,uv,huggingface,conda-pkgs,xdg}` | Set by the env vars in `bashrc-snippet.sh`. Safe to delete any time. |
 | Python envs | one per project, built with uv from a lock file in the project's repo: `$SCR/projects/<p>/env` (big: `$PROJ/projects/<p>/env`) | Rebuildable after a purge, so scratch is fine. Build it in a job. |
 | Job logs | `<work dir>/logs/%x-%j.out`, always in the work folder the job belongs to; one-off jobs get a work folder under `projects/admin/work/` | Never `--output` into a repo, into home or into RDM. |
 | Temp | in jobs `/scratch/temp/$SLURM_JOB_ID` (Slurm's `$TMPDIR`); between jobs the work folder's `tmp/`; on the login node `$SCR/tmp` | Never `~/tmp`. |
@@ -98,7 +95,7 @@ The layout is the one in how-i-ai `docs/03-folder-layout.md`, with the rules in 
 
 ### Environment variables
 
-`~/.bashrc` (`bashrc-snippet.sh` has them): `SCR`, `PROJ`; `TMPDIR=/scratch/temp/$SLURM_JOB_ID` (and `APPTAINER_TMPDIR=$TMPDIR`) when that folder exists, else `TMPDIR=$SCR/tmp` and `APPTAINER_TMPDIR=$SCR/cache/apptainer-tmp`; `APPTAINER_CACHEDIR`, `PIP_CACHE_DIR`, `UV_CACHE_DIR`, `HF_HOME`, `CONDA_PKGS_DIRS`, `XDG_CACHE_HOME`, `npm_config_cache` and `PLAYWRIGHT_BROWSERS_PATH`, all under `$SCR/cache/`. API tokens live in `~/.secrets.env` (mode 600), sourced at the end of `~/.bashrc`, never in `~/.bashrc` itself. Job scripts read these variables instead of hard-coding paths.
+`~/.bashrc` (`bashrc-snippet.sh` has them): `SCR`, `PROJ`; `TMPDIR=/scratch/temp/$SLURM_JOB_ID` (and `APPTAINER_TMPDIR=$TMPDIR`) when that folder exists, else `TMPDIR=$SCR/tmp` and `APPTAINER_TMPDIR=$SCR/cache/apptainer-tmp`; `APPTAINER_CACHEDIR`, `PIP_CACHE_DIR`, `UV_CACHE_DIR`, `HF_HOME`, `CONDA_PKGS_DIRS` and `XDG_CACHE_HOME`, all under `$SCR/cache/`. API tokens live in `~/.secrets.env` (mode 600), sourced at the end of `~/.bashrc`, never in `~/.bashrc` itself. Job scripts read these variables instead of hard-coding paths.
 
 ### Python environments
 

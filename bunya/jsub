@@ -20,8 +20,7 @@ After a successful submission it appends a line to logs/jobs.tsv (time, job ID, 
 sha256 of the script, arguments) and keeps a copy of the script as logs/<jobid>.sbatch.
 
 Settings (environment): JSUB_ROOTS, the folders work folders may be under (default
-/scratch/); JSUB_SBATCH, the sbatch command. There are no exceptions: a script in an older folder
-moves into a work folder (and whatever names its old path is fixed) before it runs.
+/scratch/); JSUB_SBATCH, the sbatch command.
 """
 import hashlib, os, re, shlex, shutil, subprocess, sys, time
 from pathlib import Path
