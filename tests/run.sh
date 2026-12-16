@@ -269,12 +269,19 @@ good > "$jroot/loose.slurm"
 mv "$wf/README.md" "$wf/R"; "$jsub" --check "$wf/job.slurm" >/dev/null 2>&1 && bad "jsub needs a README" || ok "jsub needs a README"; mv "$wf/R" "$wf/README.md"
 (cd "$wf" && "$jsub" --check --output=logs/x-%j.out job.slurm >/dev/null 2>&1) && ok "jsub accepts a relative logs/ path from the work folder" || bad "jsub accepts a relative logs/ path from the work folder"
 
-# require-jsub hook: blocks direct sbatch on the cluster only.
+# require-jsub hook: reads only the command sent to the cluster over ssh.
 hook=$repo/bunya/require-jsub
 h() { python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$1" | "$hook" 2>/dev/null; echo $?; }
 expect "hook blocks ssh bunya sbatch" 2 "$(h "ssh -o BatchMode=yes bunya 'cd x && sbatch job.slurm'")"
+expect "hook blocks sbatch through user@ and bash -lc" 2 "$(h "ssh -i key u@bunya bash -lc 'sbatch job.slurm'")"
 expect "hook allows jsub" 0 "$(h "ssh -o BatchMode=yes bunya '~/bin/jsub job.slurm'")"
 expect "hook ignores other commands" 0 "$(h "grep -rn sbatch .")"
+expect "hook allows a local commit message naming both" 0 "$(h "git commit -m 'ssh bunya and sbatch are blocked'")"
+expect "hook allows a remote grep for sbatch" 0 "$(h "ssh bunya 'grep -rn sbatch ~/code'")"
+expect "hook allows ssh to another host" 0 "$(h "ssh other 'sbatch job.slurm'")"
+expect "hook blocks srun -p gpu_viz" 2 "$(h "ssh bunya 'srun -p gpu_viz --pty bash'")"
+expect "hook blocks salloc --qos=viz" 2 "$(h "ssh bunya salloc --partition=gpu_cuda --qos=viz")"
+expect "hook allows srun on gpu_cuda" 0 "$(h "ssh bunya 'srun --partition=gpu_cuda --qos=gpu hostname'")"
 
 # guard-writes hook: where Claude may write.
 gw=$repo/settings/guard-writes
@@ -345,6 +352,14 @@ expect "gw: scp to remote home top asks" ask "$(b 'scp out.csv cluster:')"
 expect "gw: scp to a remote path" allow "$(b 'scp out.csv cluster:/scratch/x/y/')"
 expect "gw: scp into a remote home folder" allow "$(b 'scp tool.sh cluster:bin/')"
 expect "gw: scp to a bare remote name asks" ask "$(b 'scp tool.sh cluster:tool.sh')"
+expect "gw: a colon in a local name is local" allow "$(b 'cp a run-12:30.csv')"
+expect "gw: rsync to an existing local name with a colon" allow "$(touch "$ok_wf/run-1:2"; b 'rsync -a a run-1:2')"
+mkdir -p "$gh/code/repo/layout" "$gh/.config/work-layout"
+cp "$tmp/gw.conf" "$gh/code/repo/layout/host.conf"
+ln -s "$gh/code/repo/layout/host.conf" "$gh/.config/work-layout/host.conf"
+expect "gw: the layout config by its real path asks" ask "$(GWCONF=$gh/.config/work-layout/host.conf w "$gh/code/repo/layout/host.conf")"
+expect "gw log mode: the hook itself still asks" ask "$(GWCONF=$tmp/gwlog.conf w "$gw")"
+expect "gw log mode: the layout check still asks" ask "$(GWCONF=$tmp/gwlog.conf w "$repo/layout/check-layout.sh")"
 expect "gw: heredoc body is not parsed" ask "$(b "cat <<'EOF' > ~/x.md
 don't > /tmp/nothing
 EOF")"
@@ -392,15 +407,26 @@ grep -q "^r	nogoal	.*(no goal commit)" <<<"$st" && ok "branch-status: no goal co
 grep -q "	merged	" <<<"$st" && bad "branch-status skips merged branches" || ok "branch-status skips merged branches"
 "$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
 
-# guard-commands: reading the secrets file is refused; naming it is not.
+# guard-commands: reading the secrets file is refused; naming it in text is not.
 gc=$repo/settings/guard-commands
 gcr() { python3 -c 'import json,sys;print(json.dumps({"tool_input":{"command":sys.argv[1]}}))' "$1" | HOME=/home/u "$gc" 2>/dev/null; echo $?; }
 sf='.secrets''.env'
 expect "guard-commands refuses cat of secrets" 2 "$(gcr "cat ~/$sf")"
 expect "guard-commands refuses grep of secrets" 2 "$(gcr "grep KEY /home/u/$sf | head")"
 expect "guard-commands refuses redirect from secrets" 2 "$(gcr "python3 x.py < ~/$sf")"
+expect "guard-commands refuses cat after cd ~" 2 "$(gcr "cd ~ && cat $sf")"
+expect "guard-commands refuses a substitution in an echo" 2 "$(gcr "echo \"\$(cat ~/$sf)\"")"
 expect "guard-commands allows sourcing secrets" 0 "$(gcr "source ~/$sf && run")"
+expect "guard-commands allows ls -l of secrets" 0 "$(gcr "ls -l ~/$sf")"
 expect "guard-commands allows naming secrets in text" 0 "$(gcr "echo 'deny rule for ~/$sf added' >> log.md")"
+expect "guard-commands allows a commit message" 0 "$(gcr "git commit -am \"Refuse cat ~/$sf\" && git push")"
+expect "guard-commands allows a heredoc body" 0 "$(gcr "cat > notes.md <<'EOF'
+Never cat ~/$sf or grep it.
+EOF")"
+expect "guard-commands still reads after a heredoc" 2 "$(gcr "cat > notes.md <<'EOF'
+x
+EOF
+cat ~/$sf")"
 expect "guard-commands lets deletes follow the person's approval" 0 "$(gcr 'rm ~/onedrive/old/a.pdf')"
 
 # vm-cleanup: the guard-writes log keeps its last 30 days.
