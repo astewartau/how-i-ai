@@ -4,7 +4,8 @@
 # first of: $CHECK_LAYOUT_CONF; in $CHECK_LAYOUT_CONF_DIR (default ~/.config/work-layout)
 # <short host name>.conf, <Slurm cluster name>.conf, default.conf.
 #   layout-conf          # the config's path; exit 1 if there is none
-#   layout-conf VAR...   # VAR<TAB>value for each VAR, one line per element of an array
+#   layout-conf VAR...   # VAR<TAB>value for each VAR, one line per element of an array;
+#                        # the name CONF gives the config's path
 if [ -n "${CHECK_LAYOUT_CONF:-}" ]; then
     [ -e "$CHECK_LAYOUT_CONF" ] && conf=$CHECK_LAYOUT_CONF
 else
@@ -16,9 +17,11 @@ else
 fi
 [ -n "${conf:-}" ] || exit 1
 [ $# -eq 0 ] && { echo "$conf"; exit 0; }
+layout_conf_path=$conf
 # shellcheck source=/dev/null
 . "$conf" >/dev/null 2>&1
 for var in "$@"; do
     [[ $var =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "layout-conf: bad name: $var" >&2; exit 2; }
+    [ "$var" = CONF ] && { printf 'CONF\t%s\n' "$layout_conf_path"; continue; }
     eval 'for x in "${'"$var"'[@]}"; do printf "%s\t%s\n" "$var" "$x"; done'
 done

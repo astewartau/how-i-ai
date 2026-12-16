@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily vm-cleanup (routine pass; more when the disk is at 85% or over)
+Description=Daily vm-cleanup (routine pass; more when the disk is over DISK_WARN in guards/limits)
 
 [Timer]
 OnBootSec=20min

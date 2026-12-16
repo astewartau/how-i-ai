@@ -1,0 +1,10 @@
+# limits: the disk and memory limits the guards share (guards/README.md). vm-health, vm-cleanup,
+# buildq and reap-orphans read this file; a variable set in the environment overrides its line.
+# Disk: percent of the root disk (/) used. At DISK_WARN the cleanup runs harder and sessions
+# are told; at DISK_STOP builds and large outputs wait until it is under again.
+DISK_WARN=85
+DISK_STOP=90
+# Memory: percent available. Under MEM_WARN leftover processes are reaped sooner and sessions
+# are told; under MEM_STOP no heavy work or more agents start.
+MEM_WARN=30
+MEM_STOP=15

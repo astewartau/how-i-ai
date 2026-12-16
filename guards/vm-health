@@ -3,12 +3,13 @@
 # It works on any Linux machine.
 #   vm-health          # full report, including the biggest folders to clean up (slow: runs du)
 #   vm-health --hook   # short version, run by Claude's SessionStart hook; its output goes into the session
-# Limits: the root disk (/) under 90%, available memory over 15%, about 3,000 words loaded at session start.
-# Change them with the variables below.
+# Limits: disk and memory from guards/limits (DISK_WARN, DISK_STOP, MEM_WARN, MEM_STOP), about
+# 3,000 words loaded at session start (WORD_BUDGET); a variable in the environment overrides each.
 set -uo pipefail
 
-DISK_WARN=${DISK_WARN:-85} DISK_STOP=${DISK_STOP:-90} MEM_WARN=${MEM_WARN:-30} MEM_STOP=${MEM_STOP:-15} WORD_BUDGET=${WORD_BUDGET:-3000}
 here=$(dirname "$(readlink -f "$0")")
+while IFS='=' read -r k v; do [[ $k =~ ^[A-Z_]+$ && -z ${!k:-} ]] && declare "$k=$v"; done <"$here/limits"
+WORD_BUDGET=${WORD_BUDGET:-3000}
 WORKTREES_DIR=${WORKTREES_DIR:-$("$here"/../layout/layout-conf WORKTREES_DIR 2>/dev/null | cut -f2)}
 
 disk=$(df --output=pcent / | tail -1 | tr -dc 0-9)
@@ -23,13 +24,20 @@ echo "$(uname -n) resources: disk ${disk}% used, memory ${mem_pct}% available ($
 problems=()
 # Over a limit, start the automatic fixes first (they run in the background), then say what is left to decide.
 if ((disk >= DISK_WARN)); then
-  systemctl --user start --no-block vm-cleanup.service 2>/dev/null
-  problems+=("Disk is at ${disk}% (limit ${DISK_STOP}%). Automatic cleanup (vm-cleanup: idle build outputs, merged worktrees, caches, images) has been started; \`journalctl --user -u vm-cleanup\` shows what it did.")
+  if systemctl --user start --no-block vm-cleanup.service 2>/dev/null; then
+    problems+=("Disk is at ${disk}% (limit ${DISK_STOP}%). Automatic cleanup (vm-cleanup: idle build outputs, merged worktrees, caches, images) has been started; \`journalctl --user -u vm-cleanup\` shows what it did.")
+  else
+    problems+=("Disk is at ${disk}% (limit ${DISK_STOP}%). No vm-cleanup unit is installed: run \`$here/vm-cleanup --auto\` (idle build outputs, merged worktrees, caches, images).")
+  fi
 fi
 ((disk >= DISK_STOP)) && problems+=("Until the disk is under ${DISK_STOP}%, do not start builds, downloads or large outputs. If the cleanup is not enough, propose the items below to the user as the first thing in this session, with what each is and whether it is kept elsewhere, and delete only what the user approves.")
 if ((mem_pct < MEM_WARN)); then
-  systemctl --user start --no-block reap-orphans.service 2>/dev/null
-  problems+=("Memory is low (${mem_pct}% available). Leftover processes from ended sessions are being reaped. Keep subagents and dev servers to a minimum, and stop the ones you started when done.")
+  if systemctl --user start --no-block reap-orphans.service 2>/dev/null; then
+    reaped="Leftover processes from ended sessions are being reaped."
+  else
+    reaped="No reap-orphans unit is installed: run \`$here/reap-orphans --kill\` to end leftover processes from ended sessions."
+  fi
+  problems+=("Memory is low (${mem_pct}% available). $reaped Keep subagents and dev servers to a minimum, and stop the ones you started when done.")
 fi
 ((mem_pct < MEM_STOP)) && problems+=("Memory is critical: do not start heavy work or more agents; earlyoom will kill the largest Claude, node or browser process if it gets worse.")
 
@@ -44,12 +52,12 @@ fi
 ((swap_used_gb >= 3)) && problems+=("${swap_used_gb} GB of swap is in use, so memory has been tight.")
 # Serious layout problems (layout/check-layout.sh). Always said, so a missing config shows.
 host=$(hostname -s 2>/dev/null || uname -n); host=${host%%.*}
-layout=$(timeout 20 "$here"/../layout/check-layout.sh --count 2>/dev/null); layout_rc=$?
+layout=$(timeout 10 "$here"/../layout/check-layout.sh --count 2>/dev/null); layout_rc=$?
 if ((layout_rc == 2)); then
   echo "Layout check: no config on ${host} (see how-i-ai docs/03-folder-layout.md, Checking it), so nothing here is checked."
 elif [[ $layout =~ ^[0-9]+$ ]]; then
   echo "Layout: ${layout} serious problems."
-  ((layout > 0)) && problems+=("The layout has ${layout} serious problems (no README, data the group may not see in a group folder, results with no backup, items outside the layout). \`$here/../layout/check-layout.sh --serious\` lists them; propose fixes to the user.")
+  ((layout > 0)) && problems+=("The layout has ${layout} serious problems: \`$here/../layout/check-layout.sh --serious\` lists them; propose fixes to the user.")
 else
   echo "Layout check: did not finish (exit ${layout_rc})."
 fi
