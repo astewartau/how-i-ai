@@ -84,7 +84,7 @@ Write what you found as a table in `plan.md` (or in the chat for now): path, siz
    - A user timer that runs `git pull --ff-only` hourly in the private repo and in `~/code/how-i-ai`.
 4. Create the empty layout: `~/projects/<project>/{work,data}` for each agreed project, plus `admin`, each with a README from `templates/project-README.md` with its `permissions:` line if it holds research data (`admin` has none) and, where it has code, the repos it uses (`repos:`).
 5. Make the check's config: copy `layout/example.conf` to `~/code/<private-repo>/layout/$(hostname -s).conf`, link it from `~/.config/work-layout/`, and adjust it: the roots, what they keep outside the layout (`OWNER_KEEPS`, for example Downloads) and where Claude may write (`WRITE_ALLOWED`). Run `~/code/how-i-ai/layout/check-layout.sh` once.
-6. Link the skills they want into `~/.claude/skills/`: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>`, and `branches/branch-start` and `branch-status` (with `guards/claude-whoami`) into `~/.local/bin/`.
+6. Link the skills they want into `~/.claude/skills/`: `ln -s ~/code/how-i-ai/templates/skills/<name> ~/.claude/skills/<name>`, and `branches/branch-start`, `branch-status` and `seed-target` (with `guards/claude-whoami`) into `~/.local/bin/`.
 7. On every machine that runs Claude, add the hooks from `settings/settings.example.json`: the SessionStart line (`guards/vm-health --hook`, which shows the layout count), `guard-commands` and `guard-writes`. Test `guard-writes` first (`settings/README.md`).
 
 ## Step 5: Reorganise, one batch at a time

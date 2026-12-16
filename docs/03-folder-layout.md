@@ -130,7 +130,7 @@ Fix them all, then move. If something can't be fixed now, leave the item where i
 
 A branch records what it is for in git itself, so any later session can pick it up:
 
-- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <account> account (<email>) · "<session title>" · <date>` (the `claude-whoami` line). [`branches/branch-start`](../branches/branch-start) makes the branch from the default branch (as a worktree `<repo>--<branch>` in `WORKTREES_DIR` if you use worktrees) and writes that commit; `--title "<session title>"` fills in the title. The branch tracks nothing until `--pr` pushes it and opens a draft pull request with the goal as its body. A repo can be named instead of given as a path: `branch-start` looks for it in the code folders (`CODE_ROOTS` in the layout config).
+- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <account> account (<email>) · "<session title>" · <date>` (the `claude-whoami` line). [`branches/branch-start`](../branches/branch-start) makes the branch from the default branch (as a worktree `<repo>--<branch>` in `WORKTREES_DIR` if you use worktrees, with its build folders such as `target/` seeded from the main checkout by [`branches/seed-target`](../branches/seed-target)) and writes that commit; `--title "<session title>"` fills in the title. The branch tracks nothing until `--pr` pushes it and opens a draft pull request with the goal as its body. To pick up an existing branch, run `seed-target` after a plain `git worktree add`. A repo can be named instead of given as a path: `branch-start` looks for it in the code folders (`CODE_ROOTS` in the layout config).
 - When work pauses: one empty commit, `Status: <done | next: ... | blocked: ...>`.
 - Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch in the code folders (`CODE_ROOTS`, or folders given to it) with its goal, latest status and last commit date, and flags branches with no goal.
 - No progress notes in the branch: those belong in the work folder. Documents of decisions the repo needs (a design note, the figures behind a choice) are fine. A squash merge folds the empty commits away.
@@ -147,10 +147,10 @@ The script's header and its `SERIOUS` list name every kind of finding; the [`tid
 What the check looks at comes from the config:
 
 - `ROOTS`: the roots, each checked down to its projects' work and data folders. `GROUP_ROOTS`: roots in a folder the group shares, where data the group may not see has its folder closed to the group (`open-to-group`).
-- `TOP_CHECKS`: other folders whose top is checked, each `"DIR|what may sit there[|dirs|repos|nodots]"`. Home is one of them, usually with `nodots` so dot items aren't checked, and its loose items are reported as `loose-home`; elsewhere (such as `$SCR` on a cluster) they are `loose-top`.
+- `TOP_CHECKS`: other folders whose top is checked, each `"DIR|what may sit there[|dirs|repos|nodots]"`; options combine (`DIR|allowed|repos|nodots`). Home is one of them, usually with `nodots` so dot items aren't checked, and its loose items are reported as `loose-home`; elsewhere (such as `$SCR` on a cluster) they are `loose-top`.
 - `CODE_ROOTS`: code folders, which hold folders (repos and other code) and `CODE_ALLOWED` (default `.worktrees CLAUDE.md README.md`); a file at the top is loose.
 
-There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it.
+There are no exceptions besides `OWNER_KEEPS`: a list (array) of the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it.
 
 `backup: pending: <where>` labels finished work whose backup waits on something (RDM down, a collection not yet approved). The check lists it as minor (`backup-pending`) so the serious count stays something a session can act on; update `backup:` once the copy is made and verified.
 
