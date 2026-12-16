@@ -218,6 +218,9 @@ for root in "${ROOTS[@]}"; do
             [ -f "$proj/previews/README.md" ] || report no-preview-readme "$proj/previews" "list each preview: name, service (unit), port, URL path"
             check_top loose-preview "$proj/previews" README.md dirs "one folder per preview"
         fi
+        for sub in data work; do
+            [ -d "$proj/$sub" ] && check_top loose-project "$proj/$sub" "" dirs "only dated folders go in $sub/"
+        done
         for d in "$proj"/data/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_data "$d" "$project_perm"; done
         for d in "$proj"/work/*; do [ -d "$d" ] && [ ! -L "$d" ] && check_work "$d" "$project_perm"; done
         while IFS= read -r hit; do

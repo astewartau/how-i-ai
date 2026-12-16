@@ -158,7 +158,8 @@ printf -- '---\npurpose: r\nstatus: active\npermissions: restricted; Q13 delete 
 printf -- '---\npurpose: u\nstatus: active\npermissions: consortium data; Q2 yes\n---\n' > "$r2/u/README.md"
 printf -- '---\ngoal: g\nstatus: done\nupdated: 2026-01-01\nkind: consequential\nbackup: pending: RDM\n---\n' > "$r2/p/work/2026-01-01-pend/README.md"
 printf '| name | unit |\n' > "$r2/p/previews/README.md"
-touch "$r2/stray.txt" "$r2/README.md" "$r2/p/previews/loose.html"
+touch "$r2/stray.txt" "$r2/README.md" "$r2/p/previews/loose.html" "$r2/p/work/notes.txt" "$r2/p/data/loose.csv"
+ln -s "$r2/p/README.md" "$r2/p/work/link"
 ln -s "$r2/p" "$r2/compat"
 mkdir "$r2/p/work/2026-01-01-pend/inputs"
 ln -s "$r2/p/README.md" "$r2/p/work/2026-01-01-pend/inputs/working"
@@ -191,6 +192,10 @@ grep -q "loose-top	$s2/\(cache\|projects\)	" <<<"$out2" && bad "TOP_CHECKS: allo
 grep -q "^serious	no-root	$tmp/missing	TOP_CHECKS" <<<"$out2" && ok "TOP_CHECKS: a missing folder is no-root" || bad "TOP_CHECKS: a missing folder is no-root"
 grep -q "^serious	loose-project	.*/p/notes	" <<<"$out2" && ok "a loose item in a project" || bad "a loose item in a project"
 grep -q "loose-project	.*/previews" <<<"$out2" && bad "previews/ in a project is accepted" || ok "previews/ in a project is accepted"
+grep -q "^serious	loose-project	$r2/p/work/notes.txt	" <<<"$out2" && ok "a loose file in work/ is serious" || bad "a loose file in work/ is serious"
+grep -q "^serious	loose-project	$r2/p/data/loose.csv	" <<<"$out2" && ok "a loose file in data/ is serious" || bad "a loose file in data/ is serious"
+grep -q "^serious	loose-project	$r2/p/work/link	a link -> " <<<"$out2" && ok "a link in work/ is loose" || bad "a link in work/ is loose"
+grep -q "loose-project	$r2/p/\(work\|data\)/2026-" <<<"$out2" && bad "dated folders in work/ and data/ pass" || ok "dated folders in work/ and data/ pass"
 grep -q "no-preview-readme	$r2/p/" <<<"$out2" && bad "previews/ with a README passes" || ok "previews/ with a README passes"
 grep -q "^minor	no-preview-readme	$r2/q/previews	" <<<"$out2" && ok "previews/ without a README is minor" || bad "previews/ without a README is minor"
 grep -q "^serious	loose-preview	$r2/p/previews/loose.html	" <<<"$out2" && ok "a loose file in previews/ is serious" || bad "a loose file in previews/ is serious"
@@ -411,13 +416,14 @@ git init -q --bare -b main "$bs/origin.git"
 git init -q -b main "$bs/code/r" && git -C "$bs/code/r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$bs/code/r" remote add origin "$bs/origin.git" && git -C "$bs/code/r" push -q origin main && git -C "$bs/code/r" remote set-head origin main
 printf '#!/bin/sh\necho "gh $*" >> "%s/gh.log"\n' "$bs" > "$bs/bin/gh" && chmod +x "$bs/bin/gh"
-printf 'CODE_ROOTS=("%s/elsewhere" "%s/code")\n' "$bs" "$bs" > "$bs/layout.conf"
+printf 'CODE_ROOTS=("%s/elsewhere" "%s/code")\nCLAUDE_ACCOUNTS="%s=work"\n' "$bs" "$bs" "$cw/acct" > "$bs/layout.conf"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
-BRANCH_STARTED_BY="tester" WORKTREES_DIR="" CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
-expect "branch-start goal commit" "Goal: fix the parser|Scope: parser only|Started by: tester" "$(git -C "$bs/code/r" log -1 --format=%B feat/a | sed '/^$/d' | paste -sd'|')"
+cwr env CLAUDE_SESSION_TITLE="from env" WORKTREES_DIR="" CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" --scope "parser only" r feat/a "fix the parser" >/dev/null
+expect "branch-start goal commit" "Goal: fix the parser|Scope: parser only|Started by: work account (me@example.org) · \"from env\" · $today" \
+    "$(git -C "$bs/code/r" log -1 --format=%B feat/a | sed '/^$/d' | paste -sd'|')"
 git -C "$bs/code/r" rev-parse -q --verify 'feat/a@{upstream}' >/dev/null 2>&1 && bad "branch-start: a new branch tracks nothing" || ok "branch-start: a new branch tracks nothing"
 expect "branch-start: from origin's default branch" "$(git -C "$bs/code/r" rev-parse origin/main)" "$(git -C "$bs/code/r" rev-parse feat/a~1)"
-cwr env WORKTREES_DIR="$bs/code/.worktrees" CODE_DIR="$bs/code" PATH="$bs/bin:$PATH" "$repo/branches/branch-start" --title "my chat" --pr r feat/b "add a test" >/dev/null
+cwr env WORKTREES_DIR="$bs/code/.worktrees" PATH="$bs/bin:$PATH" "$repo/branches/branch-start" --title "my chat" --pr "$bs/code/r" feat/b "add a test" >/dev/null
 [ -d "$bs/code/.worktrees/r--feat-b" ] && ok "branch-start makes a worktree" || bad "branch-start makes a worktree"
 expect "branch-start: Started by is the claude-whoami line" "Started by: work account (me@example.org) · \"my chat\" · $today" \
     "$(git -C "$bs/code/r" log -1 --format=%B feat/b | grep '^Started by:')"
@@ -432,10 +438,10 @@ grep -q "^r	feat/a	[0-9-]*	fix the parser	-$" <<<"$st" && ok "branch-status: goa
 grep -q "^r	feat/b	.*	add a test	next: write the docs$" <<<"$st" && ok "branch-status: latest status" || bad "branch-status: latest status"
 grep -q "^r	nogoal	.*(no goal commit)" <<<"$st" && ok "branch-status: no goal commit" || bad "branch-status: no goal commit"
 grep -q "	merged	" <<<"$st" && bad "branch-status skips merged branches" || ok "branch-status skips merged branches"
-expect "branch-status: CODE_DIR overrides CODE_ROOTS" "" "$(CODE_DIR=$bs/elsewhere CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-status")"
-"$repo/branches/branch-status" >/dev/null 2>&1 && bad "branch-status needs a code folder" || ok "branch-status needs a code folder"
+expect "branch-status: folders given override CODE_ROOTS" "" "$(CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-status" "$bs/elsewhere")"
+CHECK_LAYOUT_CONF=$tmp/missing.conf "$repo/branches/branch-status" >/dev/null 2>&1 && bad "branch-status needs a code folder" || ok "branch-status needs a code folder"
 CHECK_LAYOUT_CONF=$bs/layout.conf "$repo/branches/branch-start" r feat/a "again" >/dev/null 2>&1 && bad "branch-start refuses an existing branch" || ok "branch-start refuses an existing branch"
-"$repo/branches/branch-start" r feat/c "no code folder" >/dev/null 2>&1 && bad "branch-start finds repos only in the code folders" || ok "branch-start finds repos only in the code folders"
+CHECK_LAYOUT_CONF=$tmp/missing.conf "$repo/branches/branch-start" r feat/c "no code folder" >/dev/null 2>&1 && bad "branch-start finds repos only in the code folders" || ok "branch-start finds repos only in the code folders"
 
 # guard-commands: reading the secrets file is refused; naming it in text is not.
 gc=$repo/settings/guard-commands
@@ -471,9 +477,11 @@ printf '#!/bin/sh\necho "[]"\n' > "$vc/bin/gh" && chmod +x "$vc/bin/gh"
 git init -q --bare -b main "$vc/origin.git" && git clone -q "$vc/origin.git" "$vc/repo" 2>/dev/null
 echo a > "$vc/repo/a.txt" && git -C "$vc/repo" add a.txt && git -C "$vc/repo" commit -q -m init
 git -C "$vc/repo" push -q origin main && git -C "$vc/repo" remote set-head origin main
-for x in in-main commits dirty recent; do git -C "$vc/repo" worktree add -q --no-track -b "$x" "$vc/wt/$x" origin/main; done
+for x in in-main commits dirty recent ignored; do git -C "$vc/repo" worktree add -q --no-track -b "$x" "$vc/wt/$x" origin/main; done
 echo b > "$vc/wt/commits/b.txt" && git -C "$vc/wt/commits" add b.txt && git -C "$vc/wt/commits" commit -q -m "local work"
 echo c > "$vc/wt/dirty/c.txt"
+printf 'results/\ntarget/\n' >> "$vc/repo/.git/info/exclude"
+mkdir -p "$vc/wt/in-main/target" "$vc/wt/ignored/results" && touch "$vc/wt/in-main/target/x" "$vc/wt/ignored/results/out.csv"
 find "$vc/wt" -exec touch -h -d '3 days ago' {} +
 touch "$vc/wt/recent/a.txt"
 vcr() { HOME=$vc/home WORKTREES_DIR=$vc/wt PATH="$vc/bin:$PATH" CHECK_LAYOUT_CONF=/dev/null PYTHONDONTWRITEBYTECODE=1 \
@@ -481,7 +489,7 @@ vcr() { HOME=$vc/home WORKTREES_DIR=$vc/wt PATH="$vc/bin:$PATH" CHECK_LAYOUT_CON
 vplan=$(vcr python3 -c 'import sys; from importlib.machinery import SourceFileLoader as L
 m = L("vc", sys.argv[1]).load_module(); print(*[d for d, _, _ in m.plan("routine")], sep="\n")' "$repo/guards/vm-cleanup")
 grep -q "^remove worktree in-main (already in origin/main; branch kept)$" <<<"$vplan" && ok "vm-cleanup removes a clean worktree already in main" || bad "vm-cleanup removes a clean worktree already in main ($vplan)"
-for x in commits dirty recent; do
+for x in commits dirty recent ignored; do
     grep -q "remove worktree $x " <<<"$vplan" && bad "vm-cleanup keeps a worktree with $x" || ok "vm-cleanup keeps a worktree with $x"
 done
 printf '2020-01-01T00:00:00\tWrite\task\t/x\tk\n' > "$vc/gw.log"
@@ -523,17 +531,19 @@ mkdir -p "$tmp/ro"
 HOME=$tmp/ro XDG_STATE_HOME=$tmp/ro/state "$repo/guards/reap-orphans" >/dev/null
 [ ! -e "$tmp/ro/state" ] && ok "reap-orphans report saves no state" || bad "reap-orphans report saves no state"
 
-# vm-health: counts the words loaded at session start, following @ imports once each.
-vh=$tmp/vh; mkdir -p "$vh/home/.claude" "$vh/start"
+# vm-health: counts the words loaded at session start, following @ imports once each, with each
+# CLAUDE.md from the start folder up and the memory index of the start folder's git repo.
+vh=$tmp/vh; mkdir -p "$vh/home/.claude" "$vh/start/sub" && git init -q "$vh/start"
 mem=$vh/home/.claude/projects/$(sed 's/[^A-Za-z0-9]/-/g' <<<"$vh/start")/memory; mkdir -p "$mem"
 echo 'one two @extra.md' > "$vh/home/.claude/CLAUDE.md"
 echo 'three @CLAUDE.md `@not.md`' > "$vh/home/.claude/extra.md"
 echo 'not counted at all' > "$vh/home/.claude/not.md"
+echo 'four' > "$vh/CLAUDE.md"
 echo 'five' > "$vh/start/CLAUDE.md"
 echo 'six seven' > "$mem/MEMORY.md"
-vho=$(cd "$vh/start" && env -u CLAUDE_CONFIG_DIR HOME=$vh/home DISK_WARN=101 DISK_STOP=101 MEM_WARN=0 MEM_STOP=0 WORD_BUDGET=5 \
+vho=$(cd "$vh/start/sub" && env -u CLAUDE_CONFIG_DIR HOME=$vh/home DISK_WARN=101 DISK_STOP=101 MEM_WARN=0 MEM_STOP=0 WORD_BUDGET=5 \
     CHECK_LAYOUT_CONF=/dev/null "$repo/guards/vm-health" --hook)
-grep -q "^Session start: 9 words loaded (budget 5)\.$" <<<"$vho" && ok "vm-health counts the session-start words" || bad "vm-health counts the session-start words ($vho)"
-grep -q "^- What loads at session start is 9 words, over the budget of 5" <<<"$vho" && ok "vm-health warns over the word budget" || bad "vm-health warns over the word budget"
+grep -q "^Session start: 10 words loaded (budget 5)\.$" <<<"$vho" && ok "vm-health counts the session-start words" || bad "vm-health counts the session-start words ($vho)"
+grep -q "^- What loads at session start is 10 words, over the budget of 5" <<<"$vho" && ok "vm-health warns over the word budget" || bad "vm-health warns over the word budget"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

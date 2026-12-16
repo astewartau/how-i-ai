@@ -5,8 +5,7 @@
 #   branch-start [--scope TEXT] [--title TITLE] [--pr] <repo> <branch> "<goal>"
 #
 # <repo> is a path, or a repo name in one of the code folders (CODE_ROOTS in the layout
-# config; CODE_DIR=<folder> on the command line overrides it). The branch starts from the
-# default branch (origin's, if there is one) and tracks nothing until --pr pushes it. If
+# config). The branch starts from the default branch (origin's, if there is one) and tracks nothing until --pr pushes it. If
 # WORKTREES_DIR is set (in the environment or the layout config, e.g.
 # "$HOME/code/.worktrees"), the branch gets its own worktree there as <repo>--<branch>;
 # otherwise the repo's checkout switches to it.
@@ -17,7 +16,7 @@
 #   Started by: <claude-whoami>   (the line for a README's claude: field, without
 #                                 "claude: "; --title is passed to it)
 # --pr pushes the branch and opens a draft pull request with the goal as its body.
-# Later: `git commit --allow-empty -m "Status: <done | next | blocked: ...>"` when work
+# Later: `git commit --allow-empty -m "Status: <done | next: ... | blocked: ...>"` when work
 # pauses, and `branch-status` lists every open branch with its goal and status.
 set -euo pipefail
 
@@ -27,7 +26,7 @@ while [ $# -gt 0 ]; do
         --scope) scope=$2; shift 2 ;;
         --title) title=$2; shift 2 ;;
         --pr) pr=1; shift ;;
-        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
         *) break ;;
     esac
 done
@@ -36,8 +35,7 @@ repo=$1; branch=$2; goal=$3
 case $goal in *$'\n'*) echo "branch-start: the goal is one line" >&2; exit 2 ;; esac
 here=$(dirname "$(readlink -f "$0")")
 if [ ! -d "$repo" ]; then
-    if [ -n "${CODE_DIR:-}" ]; then roots=("$CODE_DIR")
-    else mapfile -t roots < <("$here"/../layout/layout-conf CODE_ROOTS 2>/dev/null | cut -f2); fi
+    mapfile -t roots < <("$here"/../layout/layout-conf CODE_ROOTS 2>/dev/null | cut -f2)
     for root in "${roots[@]}"; do [ -d "$root/$repo" ] && { repo=$root/$repo; break; }; done
 fi
 repo=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || { echo "branch-start: not a git repo here or in the code folders (CODE_ROOTS): $1" >&2; exit 2; }
@@ -62,11 +60,8 @@ else
     git -C "$repo" switch -q --no-track -c "$branch" "$default"
 fi
 
-by=${BRANCH_STARTED_BY:-}
-if [ -z "$by" ]; then
-    by=$("$here"/../guards/claude-whoami ${title:+--title "$title"} 2>/dev/null || true); by=${by#claude: }
-    [ -n "$by" ] || by="$(id -un)@$(hostname 2>/dev/null || uname -n)${title:+ · \"$title\"} · $(date +%F)"
-fi
+by=$("$here"/../guards/claude-whoami ${title:+--title "$title"} 2>/dev/null || true); by=${by#claude: }
+[ -n "$by" ] || by="$(id -un)@$(hostname 2>/dev/null || uname -n)${title:+ · \"$title\"} · $(date +%F)"
 msg="Goal: $goal"
 msg="$msg"$'\n'
 [ -n "$scope" ] && msg="$msg"$'\n'"Scope: $scope"
