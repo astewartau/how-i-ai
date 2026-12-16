@@ -23,7 +23,7 @@ In [`templates/skills/`](../templates/skills/), general enough to use as they ar
 | `where-does-this-go` | Given a file or folder, works out where it belongs in the layout and proposes the move |
 | `tidy-check` | Runs the layout check, fixes serious problems first and minor ones in batches, deleting nothing without asking |
 | `brief` | A fill-in template for briefing an agent or worker session, with the standing rules in it |
-| `submit-job` (UQ and lab) | Submits a cluster job through `jsub`: script in the work folder, every resource stated, log in `logs/`, temp folder set |
+| `submit-job` (UQ and lab) | Submits a cluster job through `jsub`: script in the work folder, every resource stated, log in `logs/`, temp folder set; then waits until the job has started cleanly |
 | `write-for-audience` | Before writing anything for a reader (email, report, slides, abstract, paper, a report back after a long task): decide what they need instead of passing on what is in context, then check every claim and comparison |
 | `bunya-login` (UQ and lab) | Logs in to Bunya: tells you the Okta number to approve, then confirms the connection |
 

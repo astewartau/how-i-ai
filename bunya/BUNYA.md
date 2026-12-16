@@ -41,6 +41,7 @@ Source: RCC's documentation, https://docs.hpc.rcc.uq.edu.au/. Last checked 2026-
 - `sbatch --export=A=x,B=y` splits on commas. Put variables in the environment and use `--export=ALL`.
 - Software comes from modules, e.g. `module load matlab/R2023b`.
 - A job template that follows these rules: `job-template.slurm` next to this file.
+- After submitting, wait until the job has started and got past its first steps (in a chain, until the first job has finished) before moving on; the `submit-job` skill says how. Early failures otherwise block everything queued after them unnoticed.
 
 ## Where to run what
 

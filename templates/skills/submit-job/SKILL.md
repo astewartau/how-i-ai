@@ -1,6 +1,6 @@
 ---
 name: submit-job
-description: Submit a Slurm job on the cluster (Bunya) the right way: script in the piece of work's dated work folder, every resource stated, log in that folder's logs/, TMPDIR set, submitted with ~/bin/jsub (which checks all of this and records the job). Use whenever you are about to run sbatch or write a job script.
+description: Submit a Slurm job on the cluster (Bunya) the right way: script in the piece of work's dated work folder, every resource stated, log in that folder's logs/, TMPDIR set, submitted with ~/bin/jsub (which checks all of this and records the job), then watched until it has started cleanly. Use whenever you are about to run sbatch or write a job script.
 ---
 
 # Submit a cluster job
@@ -16,4 +16,9 @@ Direct `sbatch` is blocked; `~/bin/jsub` checks the job and then calls sbatch. F
 3. **Check:** `ssh -o BatchMode=yes bunya '~/bin/jsub --check <script>'`. Fix whatever it lists.
 4. **Submit:** `ssh -o BatchMode=yes bunya '~/bin/jsub [sbatch options] <script>'`. Options such as `--array`, `--dependency` or `--parsable` pass through to sbatch. jsub adds the job to `logs/jobs.tsv` and keeps a copy of the script as `logs/<jobid>.sbatch`.
 5. **If jsub refuses,** fix the script. Never get around it (another partition, QoS or account, or sbatch by another route). If a rule seems wrong for this job, stop and ask the person.
-6. **Follow up:** check status at most once a minute (or use `--dependency`); when it ends, note the job ID and outcome in the README text, and run `seff <jobid>` to size the next one.
+6. **Stay until it has started.** Don't hand back or move on straight after submitting. Wait, polling at most once a minute (`squeue -u $USER`, `sacct -j <id>`), until:
+   - every job is in the queue and none shows `DependencyNeverSatisfied`, `JobHeldUser` or a refusal;
+   - the first job has started, and its log shows it got past its first steps (inputs found, environment loaded, first files written), or it has finished successfully;
+   - in a chain (`--dependency`), the first job has finished successfully, so the next one can start.
+   If the queue is long, check back when it starts rather than leaving it unchecked: a scheduled check, or say so plainly. A job that fails in its first minutes (a missing input, a moved folder, a typo) otherwise blocks everything after it unnoticed. When one fails: read its log, fix the cause, cancel the jobs that depend on it, resubmit, and wait again.
+7. **Follow up:** check status at most once a minute (or use `--dependency`); when it ends, note the job ID and outcome in the README text, and run `seff <jobid>` to size the next one.
