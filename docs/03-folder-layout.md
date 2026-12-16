@@ -19,7 +19,7 @@ A **root** is a folder that holds only project folders: `~/projects` by default,
 | Notes, to-do | OneDrive `notes/` (an Obsidian vault) | See [Notes vault](07-notes-vault.md). |
 | Temporary | The work folder's `tmp/`, or the session scratchpad; caches in `~/.cache` (on a cluster, its temp space) | Nothing may depend on it: no envs, no results, no notes. `finish-work` deletes the work folder's `tmp/`. |
 
-There is no top-level work, scratch or outbox folder. Something waiting for a backup that isn't available yet (RDM down, say) waits where it is, with `backup: pending: <where>` in its README. Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's own files, the notes vault's to-do list; a brief lives in the work folder it is for.
+Something waiting for a backup that isn't available yet (RDM down, say) waits where it is, with `backup: pending: <where>` in its README. Decisions and status live in the file they govern (`RULES.md`, "Files stay small").
 
 On Bunya the same shape lives under scratch: `$SCR/projects/<project>/{data,work,env}`. See [Bunya](04-bunya.md).
 
@@ -66,7 +66,7 @@ The first stage that goes wrong is...
 
 ## Project README
 
-Recommended for every project, because its `permissions:` line covers everything inside.
+Required for every project, because its `permissions:` line covers everything inside.
 
 - Required: `purpose`, `status`; `permissions` when the project holds research data.
 - Optional: `owner`, `updated`, and `repos`: the repos in `~/code` the project uses, comma-separated (`repos: repo-a, repo-b`), so a session starting in the project knows which code it touches.
@@ -80,14 +80,18 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 - One piece of work keeps one folder. Coming back to it later, carry on in that folder (and update `updated:`) instead of starting a copy.
 - No old copies (`RULES.md`, "Moving and deleting"); `finish-work` deletes them.
 - The fields, and which are required, are in the template.
-- `claude` and a `## Sessions` list are optional, if you use more than one account or chat: they say which account and chat is working here now (`claude-whoami`, in `guards/`, plus the chat's title), so you know where to pick the work up. Agents a chat starts work under that chat's line.
+- `claude` names the account and session that last worked in the folder (`claude-whoami --title "<session title>"`, in `guards/`), so you know which chat to open to pick the work up. Each session that works in the folder refreshes it; agents leave it as it is, since it names the session that started them.
 - `kind` is one of two:
   - **consequential**: publishable, or supports a publishable figure. Promote it to a new `data/` folder, back it up (RDM, OneDrive, or a private Git repo if the data's Q5 allows it), and record where in both READMEs.
   - **throwaway**: bug hunts, test runs. When it ends, keep the README, numbers and figures and delete the bulk data.
 
-There are no "keep" or "delete" fields. Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.
+Deleting what is no longer needed is the default once the important parts are backed up or archived; the `finish-work` skill does it.
 
 A work folder that produces results anyone may need again has a `run.sh` that reproduces them in one command: it runs the scripts, submits the cluster jobs and executes any notebook from start to end, and writes job IDs and the code commit to `logs/`. Notebooks are fine for exploring and for figures; `run.sh` is what makes the folder rerunnable, and agents can run and check it easily.
+
+## env/
+
+One environment per project, in `env/` (named ones in `env/<name>`), built with uv from a lock file in the project's repo, with the env's Python inside `env/python`. Never run `uv venv --clear` on `env/`: it deletes the Python and the named envs inside it.
 
 ## data/
 
@@ -115,7 +119,7 @@ The rules are in [`RULES.md`](../RULES.md) ("Where Claude may write"), loaded in
 
 Moving means fixing every reference in the same step (`RULES.md`, "Moving and deleting"). Before a move, find what names the path:
 
-- running processes (`/proc/*/cwd`, `/proc/*/fd`), services and timers (`systemctl --user show -p ExecStart -p WorkingDirectory`), cron, scheduled Claude tasks, and on a cluster every running and pending job;
+- running processes (`/proc/*/cwd`, `/proc/*/fd`), services and timers (`systemctl --user show -p ExecStart -p WorkingDirectory`), cron, scheduled Claude tasks, and on a cluster every running and pending job (how to find them, including paths in sourced scripts: the Bunya guide, "Before deleting or moving anything");
 - scripts, configs, READMEs, `CLAUDE.md` files and memory (`grep -r` for the path, and for any variable that holds it);
 - symlinks into or out of it;
 - Python environments: venvs store absolute paths, and an editable install leaves the source path in `.pth`, `__editable__*finder.py` and `direct_url.json` files. Rebuild the env from its lock file rather than moving it, and reinstall editable packages from their new path.
@@ -126,19 +130,27 @@ Fix them all, then move. If something can't be fixed now, leave the item where i
 
 A branch records what it is for in git itself, so any later session can pick it up:
 
-- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <claude-whoami output>, "<chat title>"`. [`branches/branch-start`](../branches/branch-start) makes the branch (as a worktree in `WORKTREES_DIR` if you use worktrees) and writes that commit; `--pr` also opens a draft pull request with the goal as its body.
+- It starts with an empty commit whose message is `Goal: <one line>`, then at most a scope line and `Started by: <account> account (<email>) · "<session title>" · <date>` (the `claude-whoami` line). [`branches/branch-start`](../branches/branch-start) makes the branch from the default branch (as a worktree `<repo>--<branch>` in `WORKTREES_DIR` if you use worktrees) and writes that commit; `--title "<session title>"` fills in the title. The branch tracks nothing until `--pr` pushes it and opens a draft pull request with the goal as its body. A repo can be named instead of given as a path: `branch-start` looks for it in the code folders (`CODE_ROOTS` in the layout config, or `CODE_DIR=<folder>` for one run).
 - When work pauses: one empty commit, `Status: <done | next: ... | blocked: ...>`.
-- Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch under `~/code` with its goal, latest status and last commit date, and flags branches with no goal.
+- Before picking up a branch, read them: `git log --format=%B main..<branch>`. [`branches/branch-status`](../branches/branch-status) lists every unmerged branch in the code folders (`CODE_ROOTS`, or `CODE_DIR`, or folders given to it) with its goal, latest status and last commit date, and flags branches with no goal.
 - No progress notes in the branch: those belong in the work folder. Documents of decisions the repo needs (a design note, the figures behind a choice) are fine. A squash merge folds the empty commits away.
 
 ## Checking it
 
 [`layout/check-layout.sh`](../layout/check-layout.sh) is read-only. It sorts what it finds into two groups:
 
-- **serious**: a folder with no README (a project, work or data folder), a `data/` folder with no `permissions:` line (its own or its project's), a folder in a group root (`GROUP_ROOTS`) whose line doesn't allow sharing in the group (`not-for-group`), consequential work marked done with no backup, a missing root, and anything loose, links included: at the top of a root (anything but project folders and a README), inside a project (anything but `data/`, `work/`, `env/`, `previews/` and the README), in a project's `previews/` (anything but one folder per preview and the README), at the top of another folder listed in `TOP_CHECKS` (such as `$SCR` on a cluster), at the top of home (`HOME_ROOT`, `HOME_ALLOWED`; dot items aren't checked), or in a code folder that isn't a git repo (`CODE_ROOTS`, `CODE_ALLOWED`, default `.worktrees CLAUDE.md README.md`);
-- **minor**: a writable `data/` folder, finished work whose backup is `pending`, a broken link anywhere in a project, empty or placeholder (`<...>`) fields, a README with no front matter, unknown status or kind words, a `permissions:` line that doesn't start with a preset or `ask`, bad folder names, envs inside work folders (they belong in `env/`), a `tmp/` left in done or abandoned work, and a `previews/` with no README.
+- **serious**: something a later session can't make sense of, or data in a place it may not be. A folder with no README, data with no `permissions:` line, data in a group root that the group may not see, finished consequential work with no backup, a missing root, and anything loose (links included) where only the layout belongs.
+- **minor**: untidiness that doesn't stop a session understanding what it finds, such as a writable `data/` folder, a blank field or a `tmp/` left in finished work.
 
-There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it. An old folder that scripts still use is not an exception: fix the scripts, then move it.
+The script's header and its `SERIOUS` list name every kind of finding; the [`tidy-check`](../templates/skills/tidy-check/SKILL.md) skill says how to fix each one.
+
+What the check looks at comes from the config:
+
+- `ROOTS`: the roots, each checked down to its projects' work and data folders. `GROUP_ROOTS`: roots in a folder the group shares, where data must be shareable in the group (`not-for-group`).
+- `TOP_CHECKS`: other folders whose top is checked, each `"DIR|what may sit there[|dirs|repos|nodots]"`. Home is one of them, usually with `nodots` so dot items aren't checked, and its loose items are reported as `loose-home`; elsewhere (such as `$SCR` on a cluster) they are `loose-top`.
+- `CODE_ROOTS`: code folders, which hold only git repos and `CODE_ALLOWED` (default `.worktrees CLAUDE.md README.md`).
+
+There are no exceptions besides `OWNER_KEEPS`: the full paths the person keeps outside the layout on purpose, which the check never reports. Only the person adds to it.
 
 `backup: pending: <where>` labels finished work whose backup waits on something (RDM down, a collection not yet approved). The check lists it as minor (`backup-pending`) so the serious count stays something a session can act on; update `backup:` once the copy is made and verified.
 
