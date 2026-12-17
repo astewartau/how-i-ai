@@ -38,5 +38,5 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 - New data with no line: ask the person first (`templates/data-permissions.md`). Until they answer, the strictest answers hold: no personal information in the chat, no viewing images, nothing shared or published.
 
 ## Secrets and decisions
-- Secrets live in `~/.secrets.env` (mode 600), sourced by the shell. Never print, paste or commit them.
+- Secrets live in `~/.secrets.env` (mode 600), sourced by the shell. Never print, paste or commit them. Add or replace one with `secret-set NAME` (value on stdin).
 - Some decisions are the person's: a default users rely on, a published method, a study direction, a release, deleting what isn't clearly temporary. Give options with a recommendation, and carry on with what doesn't depend on them.
