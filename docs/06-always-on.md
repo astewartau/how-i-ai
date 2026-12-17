@@ -30,4 +30,4 @@ Tailscale can also serve a machine's web pages to your other devices (`tailscale
 
 ## Secrets
 
-API keys live in `~/.secrets.env` (mode 600), sourced by `~/.bashrc` (the rule is in `RULES.md`). To give Claude a new key without pasting it into the chat, see the one-time page in [Optional extras](11-extras.md).
+API keys live in `~/.secrets.env` (mode 600), sourced by `~/.bashrc` (the rule is in `RULES.md`). Every secret goes in this one file, so there is one place to see what exists and rotate it. Claude adds or replaces one with [`guards/secret-set`](../guards/secret-set), piping the value in from the command that made it, so the value never appears in the chat. To give Claude a new key without pasting it into the chat, see the one-time page in [Optional extras](11-extras.md).

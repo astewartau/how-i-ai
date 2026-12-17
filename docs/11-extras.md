@@ -15,7 +15,7 @@ A session on an always-on machine often makes something worth looking at as a pa
 To give Claude a new API key or a login code without pasting it into the chat (where it stays in the transcript), I use a one-time form served the same way:
 
 - Claude starts a tiny local server with a single password field, served through `tailscale serve`, and gives you the link.
-- You paste the key into the page in your browser. The server writes it straight into `~/.secrets.env` (mode 600), or hands it to the command waiting for it, then stops.
+- You paste the key into the page in your browser. The server pipes it into `secret-set NAME` (which writes `~/.secrets.env`, mode 600), or hands it to the command waiting for it, then stops.
 - Claude never prints or reads back the value; it only checks that the variable is now set.
 
 Ask Claude to build one when you first need it, and keep the script in your private repo.
