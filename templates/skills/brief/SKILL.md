@@ -10,7 +10,7 @@ Fill in this template and send it as the brief. Leave out a line only if it can'
 ```
 Goal: <what to do and why, in two or three lines>
 Owner: <who owns this work: the session or person the agent reports to; others leave its folders alone>
-Parent: <for a task in a tree: the parent's work folder and session ID, and this task's level (top level is 1)>
+Parent: <for a task in a tree: the parent's work folder and session ID, this task's level (top level is 1), and "orchestrator mode" if the parent is an orchestrator>
 Work folder: <~/projects/<p>/work/YYYY-MM-DD-slug/ (create it with the new-work skill if it doesn't exist)>
 Repos: <repo, branch or worktree to use; for a new branch, its name>
 Inputs: <data folders, files, issues, PRs to read first>
@@ -31,9 +31,9 @@ Standing rules:
 - On a new code branch, start with the goal commit (`~/code/how-i-ai/branches/branch-start`, or `git commit --allow-empty -m "Goal: ..."`); when you stop, add one empty `Status: <done | next: ... | blocked: ...>` commit. On an existing branch, read those first (`git log --format=%B <default>..<branch>`).
 - Moving and deleting follow RULES.md ("Moving and deleting"): fix every reference in the same step, and every `rm` names literal paths.
 - When you finish, get blocked or change the plan, append one dated line to <the parent task's `log.md` in its work folder, if there is one>: `YYYY-MM-DD HH:MM <who>: <what>, <where the detail is>`. Never edit earlier lines.
-- New problems: a few-minute fix that doesn't pull you off the goal, do inline. Anything bigger, suggest to the person in one line (what it is, where it goes in the tree, whether it blocks you) and start it only on their yes, as a task of its own (docs/10-orchestration.md). At level 6, start none: tell the person.
+- New problems: a few-minute fix that doesn't pull you off the goal, do inline. Anything bigger, suggest to the person in one line (what it is, where it goes in the tree, whether it blocks you) and start it only on their yes, as a task of its own (docs/10-orchestration.md). At level 6, start none: tell the person. In orchestrator mode, ask nobody: write the suggestion or question in your README, set `status: waiting` and stop.
 
-Report: <what to send back: e.g. a short summary, the PR link, the paths of results, what is left open>. For a task in a tree: write the result in your README, then send the parent one send_message saying it's done and where to look.
+Report: <what to send back: e.g. a short summary, the PR link, the paths of results, what is left open>. For a task in a tree: write the result in your README, then send the parent one send_message saying it's done and where to look. In orchestrator mode, send nothing: set your README's `status:` to done, waiting or blocked.
 ```
 
 Add any project rules the agent must follow (the project README's decisions, the repo's `CONTRIBUTING.md` or `CLAUDE.md`) by pointing to the file, not by copying it. A task's brief is saved in the work folder it is for (`brief.md`), so a later session can read what was asked.

@@ -20,7 +20,7 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 - No old copies: once there is a newer version, the old data, code, drafts or figures go. Experiment results are outcomes: keep them, small. Return to a piece of work in its own folder instead of copying it.
 
 ## Tasks
-- A new problem found mid-task (a bug, a tangent, an analysis for a decision) becomes its own task once the person agrees: its own chat on the same machine, work folder and brief, placed under the lowest task it serves or at the top level, at most six levels deep. It reports back to its parent. Few-minute fixes stay inline. How: `docs/10-orchestration.md`.
+- A new problem found mid-task (a bug, a tangent, an analysis for a decision) becomes its own task once the person agrees: its own chat on the same machine, work folder and brief, placed under the lowest task it serves or at the top level, at most six levels deep. It reports back to its parent. Few-minute fixes stay inline. A chat is an orchestrator only when the person names it one; then the tasks under it go through it. How: `docs/10-orchestration.md`.
 
 ## Code branches
 - Branches start with a `Goal:` commit and pause with a `Status:` commit (`branch-start`, `branch-status`); read them before picking one up. Open a draft PR early with the goal as its body. No progress notes in the branch: they go in a work folder.

@@ -2,7 +2,7 @@
 
 Every chat works on one task. While working, it often finds a new problem: a bug, a tangent, an analysis needed before a decision, a task worth doing. That problem becomes a task of its own, with its own chat, instead of being solved in the middle of the current one. The tasks form a tree, so each chat keeps one goal and a short context, and every result goes back to the task that needed it.
 
-A big piece of work (a release across several repos, a benchmark campaign) is the same thing planned in advance: one chat at the top of a tree, which I call the **lead**, hands out pieces as child tasks. It does little of the work itself; it plans, checks results and keeps track.
+By default the person talks to every chat in the tree. For a big piece of work they would rather follow from one chat (a release across several repos, a benchmark campaign), they can make that chat an orchestrator ("Orchestrator mode" below).
 
 ## Where a new task goes
 
@@ -40,6 +40,16 @@ A tree goes at most six levels deep. A task at the sixth level starts no childre
 3. A parent checks its open children's READMEs whenever it is opened again, so a result is found even if the message was skipped.
 
 The parent then archives the finished chat and carries on with the result.
+
+## Orchestrator mode
+
+A chat is an orchestrator only when the person says so: they name it "Orchestrator" when they start it, or tell it that it is one. Every task under it then works through it, and the person talks only to the orchestrator. It does little of the work itself; it plans, hands out pieces, checks results and keeps track.
+
+- **Tasks below it don't ask the person.** A task that finds a new problem, or has a question, writes it in its README, sets `status: waiting` and stops. The orchestrator decides, starts or answers it, and brings to the person only what is theirs to decide (`RULES.md`, "Secrets and decisions"). Briefs say the task is in orchestrator mode.
+- **Reporting back is by README alone.** A task ends by writing its result and setting `status:` to `done`, `waiting` or `blocked`; it sends no message, because a message waits for an approval in a chat nobody is watching. The orchestrator watches its tasks' README files on the machine (a `Monitor` on their `status:` lines, re-armed when it expires) and sets itself a `send_later` check-in as a fallback, so it wakes when one changes.
+- **The orchestrator archives finished tasks** once it has read their results, and merges their pull requests under the rules below.
+
+Without the word, a chat runs as in the sections above: the person talks to each chat, approves its new tasks and its report back.
 
 ## Who merges
 
