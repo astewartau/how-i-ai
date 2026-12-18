@@ -42,4 +42,4 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 
 ## Secrets and decisions
 - Secrets live in `~/.secrets.env` (mode 600), sourced by the shell. Never print, paste or commit them. Add or replace one with `secret-set NAME` (value on stdin).
-- Some decisions are the person's: a default users rely on, a published method, a study direction, a release, deleting what isn't clearly temporary. Give options with a recommendation, and carry on with what doesn't depend on them.
+- Some decisions are the person's: a default users rely on, a published method, a study direction, a release, deleting what isn't clearly temporary. Only the chat that needs the answer asks: say the problem and context plainly, the recommendation and why, and the alternative and its consequence, as buttons where possible. Carry on with what doesn't depend on it.
