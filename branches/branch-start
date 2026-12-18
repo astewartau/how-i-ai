@@ -41,8 +41,8 @@ if [ ! -d "$repo" ]; then
 fi
 repo=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || { echo "branch-start: not a git repo here or in the code folders (CODE_ROOTS): $1" >&2; exit 2; }
 
-# WORKTREES_DIR from the environment, else from the layout config.
-[ -n "${WORKTREES_DIR+x}" ] || WORKTREES_DIR=$("$here"/../layout/layout-conf WORKTREES_DIR 2>/dev/null | cut -f2)
+# WORKTREES_DIR from the environment, else from the layout config; with no config, no worktree.
+[ -n "${WORKTREES_DIR+x}" ] || WORKTREES_DIR=$("$here"/../layout/layout-conf WORKTREES_DIR 2>/dev/null | cut -f2) || WORKTREES_DIR=""
 
 git -C "$repo" show-ref --verify --quiet "refs/heads/$branch" && { echo "branch-start: $branch already exists in $repo" >&2; exit 1; }
 git -C "$repo" fetch -q origin 2>/dev/null || true

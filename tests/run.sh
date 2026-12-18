@@ -520,6 +520,9 @@ expect "branch-start goal commit" "Goal: fix the parser|Scope: parser only|Start
     "$(git -C "$bs/code/r" log -1 --format=%B feat/a | sed '/^$/d' | paste -sd'|')"
 git -C "$bs/code/r" rev-parse -q --verify 'feat/a@{upstream}' >/dev/null 2>&1 && bad "branch-start: a new branch tracks nothing" || ok "branch-start: a new branch tracks nothing"
 expect "branch-start: from origin's default branch" "$(git -C "$bs/code/r" rev-parse origin/main)" "$(git -C "$bs/code/r" rev-parse feat/a~1)"
+git init -q -b main "$bs/code/r2" && git -C "$bs/code/r2" commit -q --allow-empty -m init
+cwr env -u WORKTREES_DIR CHECK_LAYOUT_CONF=$bs/none.conf "$repo/branches/branch-start" "$bs/code/r2" feat/c "no config" >/dev/null 2>&1 || true
+expect "branch-start with no layout config switches the checkout" "feat/c" "$(git -C "$bs/code/r2" branch --show-current)"
 cwr env WORKTREES_DIR="$bs/code/.worktrees" PATH="$bs/bin:$PATH" "$repo/branches/branch-start" --title "my chat" --pr "$bs/code/r" feat/b "add a test" >/dev/null
 [ -d "$bs/code/.worktrees/r--feat-b" ] && ok "branch-start makes a worktree" || bad "branch-start makes a worktree"
 expect "branch-start: Started by is the claude-whoami line" "Started by: work account (me@example.org) · \"my chat\" · $today" \
