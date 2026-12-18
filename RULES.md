@@ -31,7 +31,7 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 
 ## Resources
 - Keep every disk under 90%, and above 85% clean up before anything that writes a lot. Before a big job, check memory and disk (`vm-health` where installed) and say if either is tight.
-- Run heavy builds through `buildq` where installed. Stop the dev servers, browsers and background jobs you start.
+- Run heavy builds through `buildq` where installed, memory-heavy runs with `--mem`. Stop the dev servers, browsers and background jobs you start.
 
 ## Data permissions
 - A folder that holds research data has a `permissions:` line in its README (`docs/12-data-permissions.md`). Follow it; `ask` counts as no until the person answers.

@@ -1,14 +1,63 @@
 #!/usr/bin/env bash
 # buildq: run a command once one of N machine-wide build slots is free.
 #   buildq cargo test --workspace     # waits for a slot, then runs in the foreground
-#   buildq status                     # who holds each slot, who is waiting
+#   buildq --mem 12G scripts/run.sh   # also waits until 12 GB fits, then runs it capped at 12 GB
+#   buildq status                     # who holds each slot, who is waiting, the memory left
 # Slots: BUILDQ_SLOTS (default 2). Locks are released when the command exits, even if it is killed.
 # It refuses to start with the disk at DISK_STOP percent or more (guards/limits; the environment overrides it).
+#
+# Memory: a job given --mem runs in a systemd user scope with MemoryMax=SIZE and no swap, and
+# starts only when every running --mem job's full cap, the current use of everything else and
+# its own cap fit under the user's memory limit: the user slice's MemoryMax, or the machine's
+# memory when there is none. Page cache counts as free. A cap larger than the limit is refused.
+# BUILDQ_CGROUP names the slice's cgroup folder (default: the current user's slice).
 set -euo pipefail
 
 SLOTS=${BUILDQ_SLOTS:-2}
 DIR=${XDG_RUNTIME_DIR:-/tmp}/buildq
+CG=${BUILDQ_CGROUP:-/sys/fs/cgroup/user.slice/user-$(id -u).slice}
 mkdir -p "$DIR"
+
+gb() { awk -v b="$1" 'BEGIN { printf "%.1f GB", b / 2^30 }'; }
+
+# The user's memory limit and what is in use now, in bytes, page cache left out.
+limit_used() {
+  local max cur file
+  max=$(cat "$CG/memory.max" 2>/dev/null || echo max)
+  if [[ $max != max ]]; then
+    cur=$(<"$CG/memory.current")
+    file=$(awk '$1 == "file" { print $2 }' "$CG/memory.stat")
+    echo "$max $((cur - file))"
+  else
+    awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 } END { print t * 1024, (t - a) * 1024 }' /proc/meminfo
+  fi
+}
+
+# Use of one buildq scope now, page cache left out (0 before it starts).
+scope_used() {
+  local cg
+  cg=$(systemctl --user show -p ControlGroup --value "$1.scope" 2>/dev/null) || true
+  [[ -n $cg && -r /sys/fs/cgroup$cg/memory.current ]] || { echo 0; return; }
+  echo $(($(<"/sys/fs/cgroup$cg/memory.current") - $(awk '$1 == "file" { print $2 }' "/sys/fs/cgroup$cg/memory.stat")))
+}
+
+# Prints "limit used reserved" in bytes: reserved is the full caps of the running --mem jobs,
+# used is everything else's current use. $1: a slot to leave out (the caller's own).
+memory() {
+  local limit used reserved=0 jobs=0 i f cap unit
+  read -r limit used < <(limit_used)
+  for ((i = 0; i < SLOTS; i++)); do
+    f=$DIR/slot$i
+    [[ $i != "${1:-}" && -s $f.mem && -f $f ]] || continue
+    flock -n "$f" true 2>/dev/null && continue
+    read -r cap unit <"$f.mem"
+    reserved=$((reserved + cap))
+    jobs=$((jobs + $(scope_used "$unit")))
+  done
+  used=$((used - jobs))
+  ((used > 0)) || used=0
+  echo "$limit $used $reserved"
+}
 
 if [[ ${1:-} == status ]]; then
   for ((i = 0; i < SLOTS; i++)); do
@@ -24,9 +73,29 @@ if [[ ${1:-} == status ]]; then
     pid=${w##*.}
     kill -0 "$pid" 2>/dev/null && echo "waiting: $(cat "$w")" || rm -f "$w"
   done
+  read -r limit used reserved < <(memory)
+  echo "memory: limit $(gb "$limit"), in use outside buildq $(gb "$used"), held by --mem jobs $(gb "$reserved"), free $(gb $((limit - used - reserved)))"
   exit 0
 fi
-[[ $# -gt 0 ]] || { echo "usage: buildq <command...> | buildq status" >&2; exit 2; }
+
+mem=
+if [[ ${1:-} == --mem ]]; then
+  [[ ${2:-} =~ ^([0-9]+)([KMGT]?)$ ]] || { echo "buildq: --mem takes a size such as 12G" >&2; exit 2; }
+  mem=$((BASH_REMATCH[1] << ($(expr index "KMGT" "${BASH_REMATCH[2]:-x}") * 10)))
+  shift 2
+fi
+[[ $# -gt 0 ]] || { echo "usage: buildq [--mem SIZE] <command...> | buildq status" >&2; exit 2; }
+if [[ $1 == systemd-run && " $* " == *" MemoryMax="* ]]; then
+  echo "buildq: give the cap to buildq instead, so it can count it: buildq --mem SIZE <command...>" >&2
+  exit 2
+fi
+if [[ -n $mem ]]; then
+  read -r limit _ < <(limit_used)
+  if ((mem > limit)); then
+    echo "buildq: --mem $(gb "$mem") is more than the memory limit $(gb "$limit"); run it on Bunya." >&2
+    exit 4
+  fi
+fi
 
 # Disk limit: DISK_STOP. BUILDQ_FORCE=1 overrides it, only with the user's go-ahead.
 [[ -n ${DISK_STOP:-} ]] || DISK_STOP=$(sed -n 's/^DISK_STOP=//p' "$(dirname "$(readlink -f "$0")")/limits")
@@ -38,23 +107,44 @@ fi
 
 wait_file=$DIR/wait.$$
 trap 'rm -f "$wait_file"' EXIT
-announced=
+exec {admit}>>"$DIR/admit"
+waiting=
 while :; do
+  why="all $SLOTS slots busy"; key=slots
   for ((i = 0; i < SLOTS; i++)); do
     exec {fd}>>"$DIR/slot$i"
     if flock -n "$fd"; then
+      # One job at a time checks the memory and records its cap, so two can't both take the same room.
+      flock "$admit"
+      if [[ -n $mem ]]; then
+        read -r limit used reserved < <(memory "$i")
+        free=$((limit - used - reserved))
+        if ((mem > free)); then
+          flock -u "$admit"
+          exec {fd}>&-
+          why="waiting for $(gb "$mem") of memory ($(gb "$free") free)"; key=memory
+          break
+        fi
+        unit=buildq-$$-$i
+        echo "$mem $unit" >"$DIR/slot$i.mem"
+      else
+        : >"$DIR/slot$i.mem"
+      fi
+      flock -u "$admit"
       rm -f "$wait_file"
-      echo "pid $$ since $(date +%T) in $PWD: $*" >"$DIR/slot$i.info"
+      echo "pid $$ since $(date +%T) in $PWD:${mem:+ --mem $(gb "$mem")} $*" >"$DIR/slot$i.info"
       # The child inherits the locked fd, so the slot stays held until the command exits.
-      "$@"
+      if [[ -n $mem ]]; then
+        systemd-run --user --scope -q --unit="$unit" -p MemoryMax="$mem" -p MemorySwapMax=0 "$@"
+      else
+        "$@"
+      fi
       exit $?
     fi
     exec {fd}>&-
   done
-  if [[ -z $announced ]]; then
-    echo "buildq: all $SLOTS slots busy, waiting..." >&2
-    echo "pid $$ since $(date +%T) in $PWD: $*" >"$wait_file"
-    announced=1
-  fi
+  [[ $waiting == "$key" ]] || echo "buildq: $why..." >&2
+  echo "pid $$ since $(date +%T) in $PWD ($why): $*" >"$wait_file"
+  waiting=$key
   sleep 3
 done
