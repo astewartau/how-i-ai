@@ -1,34 +1,50 @@
-# Running big pieces of work
+# Tasks as a tree
 
-*Optional.* Some work is too big for one chat: a release across several repos, a benchmark campaign, a cluster-wide tidy-up. For those I use one chat as the **lead**. It does little of the work itself. It plans, hands pieces out to agents and worker chats, checks results, and keeps track.
+Every chat works on one task. While working, it often finds a new problem: a bug, a tangent, an analysis needed before a decision, a task worth doing. That problem becomes a task of its own, with its own chat, instead of being solved in the middle of the current one. The tasks form a tree, so each chat keeps one goal and a short context, and every result goes back to the task that needed it.
 
-## The big job is a work folder
+A big piece of work (a release across several repos, a benchmark campaign) is the same thing planned in advance: one chat at the top of a tree, which I call the **lead**, hands out pieces as child tasks. It does little of the work itself; it plans, checks results and keeps track.
 
-A big job lives where any other piece of work does: `~/projects/<p>/work/YYYY-MM-DD-slug/`, README written first (`new-work` skill). Nothing about it lives in a global file.
+## Where a new task goes
 
-- **The README holds the state**: the goal, what is running, what is done, what is next, the decisions made for this job, and what waits on the person (each with options and a recommendation). It is rewritten as things change, so it always describes now, and kept to about a page.
-- **`log.md` in the same folder**: one dated line each time a worker, agent or check finishes something, gets blocked or changes the plan, for example `2026-12-14 16:20 scoring worker: re-score done, results in work/2026-12-14-rescore`. Lines are only added, never edited. It belongs to this job and ends with it: `finish-work` keeps what matters in the README.
-- **Pieces that are work of their own** (one worker's analysis, a cluster run) get their own work folders, named in the big job's README.
-- **A worker's brief** is saved as `brief.md` in the work folder it is for (`brief` skill).
-- **Decisions that outlast the job**, the lead's standing rules for a project, and the person's to-do items go in the file they govern (`RULES.md`, "Files stay small").
-- **History across chats** comes from git and the session transcripts.
+A new task goes under the task it serves, which is not always the chat that found it. Start at the current task and go up the tree; put the new task under the lowest one whose goal it helps:
 
-Any new chat can read the README and the log and carry on. That matters, because chats end, machines restart and context runs out.
+- it helps the current task (a bug that blocks it): **below** it, as its child;
+- it helps the current task's parent but not the current task: **next to** it, under the same parent;
+- it helps a task further up: under that task;
+- it helps nothing in the tree (an unrelated bug in another repo): a new **top-level** task.
 
-## Workers and agents
+Where a task goes and whether anything waits for it are separate questions. A child may block its parent ("we can't decide until this analysis is done"), or the parent may carry on with what doesn't depend on it. Tasks next to each other run in parallel.
 
-- **Worker chats**: one per project or large piece, started by the lead, each with its own context and work folder. They report back when they finish or get stuck.
-- **Agents**: short jobs inside a chat (a search, a review, a build). Every brief, to a worker or an agent, is written with the `brief` skill ([`templates/skills/brief/`](../templates/skills/brief/SKILL.md)), so the standing rules travel with it: who owns the work, which folder it works in, the log line to write, push early, stay out of others' folders and jobs, never log in to the cluster.
-- Code branches carry their own goal and status in empty commits (`RULES.md`, "Code branches"), so a worker picking up a branch reads `git log` first.
-- Only a few heavy builds at once (`buildq`), and the lead watches memory and disk.
+A tree goes at most six levels deep. A task at the sixth level starts no children: it tells the person, because by then the original question has usually changed.
 
-The next two points are one way to run it, the way I do; set your own in the project's README or the repo's `CONTRIBUTING.md`.
+## Starting a task
 
-- **Everything goes through the lead.** Workers report to the lead and don't ask the person directly. When any chat has something waiting on the person, it lists it in the README of the job it belongs to and also sends the lead one line (what is waiting, and where), and another when it is resolved: the person follows many chats, often from a phone, and looks at the lead for what needs them. Only the lead starts worker chats; it archives a worker when its piece is done or it has gone idle, restarts one later from that piece's work folder README, and tells the person in one line when a worker starts or stops.
-- **Who merges.** Workers never merge. The lead merges a pull request once CI is green and the worker reports it ready, after checking the branch against the repo's rules, unless the person said they will merge that one. It merges the exact commit that was reported (for example `gh pr merge N --squash --match-head-commit <sha>`), so a commit pushed afterwards can't slip in unreviewed. Once a pull request is reported ready, follow-ups go in a new one. Releases only on the person's go.
+- **The person agrees first.** The chat that found the problem suggests it in one line: what the problem is, where it would go in the tree and why, and whether it blocks anything. Nothing starts until the person says yes. For a top-level task the default is a line in the to-do list; it starts as a chat only if the person says so.
+- **Small things stay inline.** A few-minute fix that doesn't pull the chat off its goal is done where it is. A task is for something that would take over the chat's attention.
+- **It runs on the same machine as its parent**, in a chat of its own the person can talk to (with Remote Control, `create_session` from the parent starts it there). Agents inside a chat are for short jobs that need no talking to.
+- **It has a work folder and a brief.** The chat that found the problem creates the work folder (`new-work` skill), writes the brief with the `brief` skill and saves it there as `brief.md`, starts the chat with it, and goes back to its own goal. The brief names the parent: its work folder and its chat's session ID. Code changes go on the task's own branch.
+- **The parent's README lists it** under `children:`; the new task's README names its parent under `parent:` (or `top`). These two lines are the tree's only record: any chat, and the person, can walk the tree from them.
 
-## What stays with the person
+## Running a task
 
-The person's decisions are listed in `RULES.md` ("Secrets and decisions"). In a big job, the lead lists each one in the job's README while it waits.
+- **It does its own goal completely**: fixed, tested and merged, or analysed and written up, including the children the person agrees to along the way. It doesn't do its parent's work. If it finds the parent's plan is wrong, it stops and reports that.
+- **Its README holds its state**: the goal, what is running, what is done, what is next, the decisions made, and what waits on the person, each with options and a recommendation. Decisions that outlast the task go in the file they govern (`RULES.md`, "Files stay small"). The README is rewritten as things change and kept to about a page, so any new chat can read it and carry on: chats end, machines restart and context runs out.
+- **A task with many children keeps `log.md`** in its work folder: one dated line each time a child finishes something, gets blocked or changes the plan, for example `2026-12-14 16:20 scoring task: re-score done, results in work/2026-12-14-rescore`. Lines are only added, never edited. It ends with the task: `finish-work` keeps what matters in the README.
+- **The person talks to each task in its own chat.** Decisions that are the person's (`RULES.md`, "Secrets and decisions") are asked there and listed in that task's README while they wait.
+- Code branches carry their own goal and status in empty commits (`RULES.md`, "Code branches"), so a chat picking up a branch reads `git log` first. Only a few heavy builds run at once (`buildq`); each chat watches memory and disk before a big job.
+
+## Reporting back
+
+1. When the task is done or blocked, it writes the result in its README: what was found or fixed, where it lives (PR, commit, work folder), and anything that changes the parent's plan.
+2. Its last step is one `send_message` to its parent's session saying it's done and where to look. The person approves that message, and it wakes the parent.
+3. A parent checks its open children's READMEs whenever it is opened again, so a result is found even if the message was skipped.
+
+The parent then archives the finished chat and carries on with the result.
+
+## Who merges
+
+Tasks never merge their own pull requests; the parent does. It merges once CI is green and the child reports it ready, after checking the branch against the repo's rules, unless the person said they will merge that one. It merges the exact commit that was reported (for example `gh pr merge N --squash --match-head-commit <sha>`), so a commit pushed afterwards can't slip in unreviewed. Once a pull request is reported ready, follow-ups go in a new one. Releases only on the person's go.
+
+These merge rules are the way I run it; set your own in the project's README or the repo's `CONTRIBUTING.md`.
 
 **Who is working where**: a work README's `claude:` line names the account and session that last worked in the folder ([`templates/work-README.md`](../templates/work-README.md)), so the person can see which chat to open to pick the work up.

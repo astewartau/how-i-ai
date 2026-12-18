@@ -8,6 +8,8 @@ inputs: <optional: data/ folders of this project, or other projects' data by ful
 code: <optional: repo@commit, and the scripts here that ran>
 outputs: <optional: what this produces, where in this folder>
 run: <optional: how to reproduce the outputs, normally `./run.sh`; it writes job IDs and the code commit to logs/>
+parent: <optional: in a task tree, the parent task's work folder, or `top`>
+children: <optional: in a task tree, the work folders of this task's open child tasks>
 owner: <optional: who works here, so others leave it alone>
 claude: <the account and session that last worked here: the whole line is the output of `~/code/how-i-ai/guards/claude-whoami --title "<session title>"` (without a title it says `title not recorded`); refresh it the first time a session writes here, unless it is an agent working from a brief>
 permissions: <optional: only if it differs from the project's: preset, then answers that differ>

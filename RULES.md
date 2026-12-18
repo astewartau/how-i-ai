@@ -19,11 +19,14 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 - Ask before deleting anything you didn't create or that isn't clearly temporary or rebuildable; one OK covers a listed batch. Every `rm` names literal paths, never a glob or a variable filled from a listing.
 - No old copies: once there is a newer version, the old data, code, drafts or figures go. Experiment results are outcomes: keep them, small. Return to a piece of work in its own folder instead of copying it.
 
+## Tasks
+- A new problem found mid-task (a bug, a tangent, an analysis for a decision) becomes its own task once the person agrees: its own chat on the same machine, work folder and brief, placed under the lowest task it serves or at the top level, at most six levels deep. It reports back to its parent. Few-minute fixes stay inline. How: `docs/10-orchestration.md`.
+
 ## Code branches
 - Branches start with a `Goal:` commit and pause with a `Status:` commit (`branch-start`, `branch-status`); read them before picking one up. Open a draft PR early with the goal as its body. No progress notes in the branch: they go in a work folder.
 
 ## Files stay small
-- Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's own files, the notes vault's to-do list; a brief in its work folder (big jobs: `docs/10-orchestration.md`). No separate handover, state or decision files.
+- Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's own files, the notes vault's to-do list; a brief in its work folder (task trees: `docs/10-orchestration.md`). No separate handover, state or decision files.
 - Files say only how things are now: no record of what changed or when, no "used to", "no longer", "replaced", old names, migration notes or dated incident stories. A rule's reason is a present fact. History lives in git and session transcripts. Dates stating current facts stay.
 - No file grows forever: each record belongs to something that finishes (a work folder's log ends with it) or is rewritten within its size budget (READMEs, `CLAUDE.md`, memories).
 - Everything loaded at session start (this file, the person's files, `CLAUDE.md` files, the memory index, skill descriptions) stays under about 3,000 words; `vm-health --hook` counts it. Detail goes in guides and skills, with a pointer.

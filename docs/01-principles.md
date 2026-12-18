@@ -33,7 +33,7 @@ Any file that is only ever added to (a log, a decisions list, a list of notes) g
 - READMEs, `CLAUDE.md` files and memories describe how things are now. They are rewritten when things change, and each has a size budget;
 - no file records history: what changed, when something was added or removed, old names, migration notes or the incident behind a rule. A rule's reason is written as a present fact ("RCC terminates jobs on `gpu_viz`"). History comes from git and the session transcripts, which already keep it. Dates that state a current fact stay: dated folder names, `updated:`, "last checked" on a copied external rule.
 
-A big job across many chats is itself a work folder (see [Running big pieces of work](10-orchestration.md)), and a decision that lasts goes in the file it governs (`RULES.md`, "Files stay small").
+Each task in a tree of chats is a work folder (see [Tasks as a tree](10-orchestration.md)), and a decision that lasts goes in the file it governs (`RULES.md`, "Files stay small").
 
 ## Moving means fixing every reference
 
@@ -57,7 +57,7 @@ A blanket rule like "research data stays out of the chat" is too strict for most
 
 ## Keep the human decisions with the human
 
-Claude can make a lot of decisions quickly, and some of them aren't its to make. `RULES.md` ("Secrets and decisions") lists them and says how Claude presents them. A big job's README lists what waits on me; a decision, once made, goes in the file it governs.
+Claude can make a lot of decisions quickly, and some of them aren't its to make. `RULES.md` ("Secrets and decisions") lists them and says how Claude presents them. Each task's README lists what waits on me; a decision, once made, goes in the file it governs.
 
 ## Talk more than type
 
