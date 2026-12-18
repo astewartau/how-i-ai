@@ -1,4 +1,0 @@
-# /etc/default/earlyoom (Debian/Ubuntu; install with `sudo apt install earlyoom`).
-# Act at 6% free memory and 20% free swap; never kill sshd or tailscaled; kill
-# Claude, node, browsers and Python first. Then: sudo systemctl restart earlyoom.
-EARLYOOM_ARGS="-m 6,3 -s 20,10 -r 3600 --avoid ^(sshd|sshd-session|tailscaled|systemd|systemd-journal|dbus-daemon|earlyoom)$ --prefer ^(claude|node|chrome|chromium|python3?)$"

@@ -12,14 +12,13 @@ Limits and clean-up for a machine where Claude runs many sessions, agents, build
 | `buildq` | Runs a heavy command (a build) once one of N machine-wide slots is free (`BUILDQ_SLOTS`, default 2), and refuses at `DISK_STOP` disk. `buildq status` shows who holds each slot. |
 | `limits` | The disk and memory limits (`DISK_WARN`, `DISK_STOP`, `MEM_WARN`, `MEM_STOP`) that `vm-health`, `vm-cleanup`, `buildq` and `reap-orphans` read. |
 | `systemd/` | User units and timers: `vm-cleanup --auto` daily, `reap-orphans --kill` hourly, and `how-i-ai-pull` hourly (`git pull --ff-only` of `~/code/how-i-ai`; with local changes it fails and leaves them). |
-| `user-slice-memory.conf` | A memory cap for everything your user runs, so the machine stays reachable over SSH. |
-| `earlyoom.default` | Kills the largest Claude, node, browser or Python process before the machine locks up. |
+| `user-slice-memory.conf` | A memory cap for everything your user runs, so the machine stays reachable over SSH, and a `systemd-oomd` rule that kills the most stalled group once the slice spends over half its time waiting on memory for 20 s. The rule acts on the stall itself, so it catches jobs whose own caps add up to more than the slice. |
 
 ## Install
 
 1. Clone this repo to `~/code/how-i-ai`, and link the scripts onto your PATH: `ln -s ~/code/how-i-ai/guards/{vm-health,vm-cleanup,reap-orphans,buildq,claude-whoami,secret-set} ~/.local/bin/`.
 2. Copy `systemd/*` to `~/.config/systemd/user/`, then `systemctl --user daemon-reload && systemctl --user enable --now vm-cleanup.timer reap-orphans.timer how-i-ai-pull.timer`.
-3. With sudo: the memory cap (`user-slice-memory.conf`, sizes changed for your machine), `earlyoom` with `earlyoom.default`, and some swap.
+3. With sudo: `systemd-oomd`, the memory cap (`user-slice-memory.conf`, sizes changed for your machine) and some swap.
 4. Add the SessionStart hook from `settings/settings.example.json`.
 
 Settings: the limits are in `limits` (percent of the disk used, percent of memory available); a variable of the same name in the environment overrides one. `vm-health` also reads `WORD_BUDGET` (default 3000) from the environment. `vm-health`, `vm-cleanup`, `claude-whoami`, `branch-start` and `branch-status` read the layout config (`layout/layout-conf` finds it): `WORKTREES_DIR`, `CODE_ROOTS`, `ROOTS` and `GROUP_ROOTS` (whose work folders' `tmp/` `vm-cleanup` lists when large, never deletes), and `CLAUDE_ACCOUNTS`. `reap-orphans` treats user services matching `REAP_ORPHANS_UNITS` (a regex, default `claude-remote[\w-]*`, the units in `remote/`) as Claude's. `vm-cleanup` uses passwordless `sudo -n` for the journal; without it that step just fails and the rest carries on.
