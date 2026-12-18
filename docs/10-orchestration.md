@@ -33,6 +33,15 @@ A tree goes at most six levels deep. A task at the sixth level starts no childre
 - **The person talks to each task in its own chat.** Decisions that are the person's (`RULES.md`, "Secrets and decisions") are asked there and listed in that task's README while they wait.
 - Code branches carry their own goal and status in empty commits (`RULES.md`, "Code branches"), so a chat picking up a branch reads `git log` first. Only a few heavy builds run at once (`buildq`); each chat watches memory and disk before a big job.
 
+## Waiting on other tasks
+
+The tree says who a task reports to; what it waits on can be any other task. A child can wait on its parent, a parent on one child, one task on another next to it. Each piece of work still stays with the task it was given to: a waiting task doesn't do the other task's step.
+
+- **The waiting task names it.** It sets `status: waiting` and adds `waiting on:` to its README: the other task's work folder and the thing it needs, for example `waiting on: work/2026-12-18-api for the API change merged`. Then it stops.
+- **The task doing the thing writes it down** in its own README when it's done ("done: API change merged, PR #12"), as it does anyway.
+- **The waiting task wakes itself.** It watches the README it waits on (a `Monitor` on that file, re-armed when it expires) and sets a `send_later` check-in as a fallback. When the line appears, it removes its `waiting on:` line and carries on. No message is needed, so nothing waits for an approval.
+- **No loops.** Before adding a `waiting on:` line, the task follows the chain of `waiting on:` lines from the task it would wait on. If the chain comes back to itself, nothing would ever move: it tells the person (in orchestrator mode, the orchestrator) instead of waiting.
+
 ## Reporting back
 
 1. When the task is done or blocked, it writes the result in its README: what was found or fixed, where it lives (PR, commit, work folder), and anything that changes the parent's plan.
