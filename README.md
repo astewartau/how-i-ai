@@ -77,7 +77,7 @@ On top of that, optional and independent of the above:
 - [Notes vault](docs/07-notes-vault.md): notes and a to-do list Claude can keep current
 - [Skills](docs/08-skills.md): routines I use every day
 - [Memory](docs/09-memory.md): what Claude remembers between sessions, and keeping it small
-- [Running big pieces of work](docs/10-orchestration.md): a lead chat, workers and agents, with the job's state in its own work folder
+- [Tasks as a tree](docs/10-orchestration.md): a problem found mid-task becomes its own chat, placed under the task it serves, reporting back when done
 - [Optional extras](docs/11-extras.md): web previews and a page for passing secrets in, over Tailscale
 - [Data permissions](docs/12-data-permissions.md): the questions each dataset answers, and five presets
 

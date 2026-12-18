@@ -24,7 +24,7 @@ Everything else has a better home, where the next person or session will look fo
 |---|---|
 | A project's facts, state and decisions | The project's README, or the repo's docs |
 | A repo's conventions | The repo (`CONTRIBUTING.md`, `AGENTS.md`/`CLAUDE.md`); a memory about one shrinks to a pointer, then goes |
-| A big job's state and decisions | Its work folder's README ([docs/10](10-orchestration.md)) |
+| A task's state and decisions | Its work folder's README ([docs/10](10-orchestration.md)) |
 | Rules for every session | `RULES.md`, or an override in your `MY-COMPUTERS.md` |
 | History | Git and the session transcripts |
 
