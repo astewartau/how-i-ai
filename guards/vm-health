@@ -39,7 +39,7 @@ if ((mem_pct < MEM_WARN)); then
   fi
   problems+=("Memory is low (${mem_pct}% available). $reaped Keep subagents and dev servers to a minimum, and stop the ones you started when done.")
 fi
-((mem_pct < MEM_STOP)) && problems+=("Memory is critical: do not start heavy work or more agents; earlyoom will kill the largest Claude, node or browser process if it gets worse.")
+((mem_pct < MEM_STOP)) && problems+=("Memory is critical: do not start heavy work or more agents; systemd-oomd will kill the most stalled session or job if the machine starts to stall.")
 
 # What the last cleanup could not fix: it needs a person.
 state=${XDG_STATE_HOME:-$HOME/.local/state}/vm-cleanup/last.json
