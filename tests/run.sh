@@ -712,11 +712,20 @@ bq=$repo/guards/buildq
 bqo=$(XDG_RUNTIME_DIR=$tmp/bqrt BUILDQ_SLOTS=2 DISK_STOP=101 "$bq" bash -c '"$0" status' "$bq")
 grep -q "^slot 0: busy  pid [0-9]* since .*: bash -c" <<<"$bqo" && grep -q "^slot 1: free$" <<<"$bqo" \
     && ok "buildq runs a command in a slot and status shows it" || bad "buildq runs a command in a slot and status shows it ($bqo)"
-expect "buildq status after it ends" "slot 0: free|slot 1: free" "$(XDG_RUNTIME_DIR=$tmp/bqrt BUILDQ_SLOTS=2 "$bq" status | paste -sd'|')"
+expect "buildq status after it ends" "slot 0: free|slot 1: free" "$(XDG_RUNTIME_DIR=$tmp/bqrt BUILDQ_SLOTS=2 "$bq" status | grep ^slot | paste -sd'|')"
 expect "buildq passes the command's exit code" 3 "$(XDG_RUNTIME_DIR=$tmp/bqrt DISK_STOP=101 "$bq" sh -c 'exit 3'; echo $?)"
 expect "buildq refuses at DISK_STOP" 3 "$(XDG_RUNTIME_DIR=$tmp/bqrt DISK_STOP=0 "$bq" true 2>/dev/null; echo $?)"
 mkdir -p "$tmp/bqg" && cp "$bq" "$tmp/bqg/" && sed 's/^DISK_STOP=.*/DISK_STOP=0/' "$repo/guards/limits" > "$tmp/bqg/limits"
 expect "buildq reads DISK_STOP from guards/limits" 3 "$(env -u DISK_STOP XDG_RUNTIME_DIR=$tmp/bqrt "$tmp/bqg/buildq" true 2>/dev/null; echo $?)"
+# buildq --mem: a fake user slice with a 10 GB limit, 7 GB in use and 1 GB of it page cache, so 4 GB is free.
+mkdir -p "$tmp/bqcg"; echo $((10 << 30)) > "$tmp/bqcg/memory.max"; echo $((7 << 30)) > "$tmp/bqcg/memory.current"
+echo "file $((1 << 30))" > "$tmp/bqcg/memory.stat"
+bqm() { XDG_RUNTIME_DIR=$tmp/bqrt BUILDQ_CGROUP=$tmp/bqcg DISK_STOP=101 "$bq" "$@"; }
+expect "buildq status shows the memory left" "memory: limit 10.0 GB, in use outside buildq 6.0 GB, held by --mem jobs 0.0 GB, free 4.0 GB" "$(bqm status | tail -1)"
+expect "buildq refuses a cap over the limit" 4 "$(bqm --mem 11G true 2>/dev/null; echo $?)"
+expect "buildq waits while a cap doesn't fit" 124 "$(XDG_RUNTIME_DIR=$tmp/bqrt BUILDQ_CGROUP=$tmp/bqcg DISK_STOP=101 timeout 2 "$bq" --mem 5G true 2>/dev/null; echo $?)"
+expect "buildq refuses a size it can't read" 2 "$(bqm --mem 5GB true 2>/dev/null; echo $?)"
+expect "buildq refuses systemd-run with its own MemoryMax" 2 "$(bqm systemd-run --user --scope -p MemoryMax=4G true 2>/dev/null; echo $?)"
 
 # how-i-ai-pull: hourly and catching up after downtime; fast-forwards the clone, and leaves local changes.
 pu=$repo/guards/systemd/how-i-ai-pull
