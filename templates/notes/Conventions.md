@@ -57,6 +57,10 @@ Use only the tags in this table. Add a tag here first if a new one is really nee
 - Every note is linked from at least one hub: [[Home]], a project index, an area note or the drafts index. A note nothing links to is lost.
 - Files outside the vault are given as paths or web links. Don't copy data or documents into the vault.
 
+## Project findings
+
+A project note has a `## Findings` section: what someone starting new work on the project should know first, including what was tried and didn't work. One line per finding, stated as a present fact, with the path of the work folder that holds the detail. A line is edited or removed when later work changes it, so the section stays short.
+
 ## Tasks
 
 - Actions live in [[Todo]] as checkboxes, each linking the note with the context. Notes hold context and decisions, not their own task lists.

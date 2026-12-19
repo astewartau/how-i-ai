@@ -3,6 +3,7 @@ purpose: <required: what the project is>
 status: <required: active | waiting | parked | done | abandoned>
 permissions: <research data only, else delete this line: a preset, then answers that differ (how-i-ai docs/12-data-permissions.md)>
 owner: <optional: who>
+note: <optional: the project's note in the notes vault (e.g. Projects/<Name>.md), which holds its findings>
 repos: <optional: the repos in ~/code this project uses, comma-separated, e.g. repo-a, repo-b>
 updated: <optional: YYYY-MM-DD>
 ---
