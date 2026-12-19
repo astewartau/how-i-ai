@@ -34,4 +34,6 @@ Standing rules:
 Report: <what to send back: e.g. a short summary, the PR link, the paths of results, what is left open>
 ```
 
+**A lead's brief** (a chat that will coordinate other chats or agents) also has: `~/code/how-i-ai/docs/10-orchestration.md` first in its reading list; its coordination folder in `Work folder:`, made before its first report ("Starting as lead"); and in `Report:`, the person's decisions asked as that page's "How a decision is asked" says.
+
 Add any project rules the agent must follow (the project README's decisions, the repo's `CONTRIBUTING.md` or `CLAUDE.md`) by pointing to the file, not by copying it. A worker session's brief is saved in the work folder it is for (`brief.md`), so a later session can read what was asked.
