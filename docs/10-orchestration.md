@@ -2,6 +2,16 @@
 
 *Optional.* Some work is too big for one chat: a release across several repos, a benchmark campaign, a cluster-wide tidy-up. For those I use one chat as the **lead**. It does little of the work itself. It plans, hands pieces out to agents and worker chats, checks results, and keeps track.
 
+## Kinds of chat
+
+Every chat is one of three kinds:
+
+- **Task**: works with the person directly on a piece of work. It may use agents, but it doesn't start or direct other chats. Most chats are this.
+- **Lead** (also called orchestrator): coordinates one project or big job. It starts, briefs and archives worker chats, merges their work and brings the person's decisions to them ("Starting as lead", below).
+- **Worker**: does one piece of work for a lead, from a brief, and reports to that lead.
+
+A chat whose first message doesn't set its kind (a brief, or "you are the UKB lead") asks in its first reply, with buttons: Task first as the recommendation, then Lead, then Worker. A worker also asks which lead it reports to. It names its kind in its first report and in the session title where it can set one.
+
 ## The big job is a work folder
 
 A big job lives where any other piece of work does: `~/projects/<p>/work/YYYY-MM-DD-slug/`, README written first (`new-work` skill). Nothing about it lives in a global file.
