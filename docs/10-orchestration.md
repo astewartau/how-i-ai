@@ -2,6 +2,16 @@
 
 *Optional.* Some work is too big for one chat: a release across several repos, a benchmark campaign, a cluster-wide tidy-up. For those I use one chat as the **lead**. It does little of the work itself. It plans, hands pieces out to agents and worker chats, checks results, and keeps track.
 
+## Kinds of chat
+
+Every chat is one of three kinds:
+
+- **Task**: works with the person directly on a piece of work. It may use agents, but it doesn't start or direct other chats. Most chats are this.
+- **Lead** (also called orchestrator): coordinates one project or big job. It starts, briefs and archives worker chats, merges their work and brings the person's decisions to them ("Starting as lead", below).
+- **Worker**: does one piece of work for a lead, from a brief, and reports to that lead.
+
+A chat whose first message doesn't set its kind (a brief, or "you are the UKB lead") asks in its first reply, with buttons: Task first as the recommendation, then Lead, then Worker. A worker also asks which lead it reports to. It names its kind in its first report and in the session title where it can set one.
+
 ## The big job is a work folder
 
 A big job lives where any other piece of work does: `~/projects/<p>/work/YYYY-MM-DD-slug/`, README written first (`new-work` skill). Nothing about it lives in a global file.
@@ -14,6 +24,16 @@ A big job lives where any other piece of work does: `~/projects/<p>/work/YYYY-MM
 - **History across chats** comes from git and the session transcripts.
 
 Any new chat can read the README and the log and carry on. That matters, because chats end, machines restart and context runs out.
+
+## Starting as lead
+
+A chat that starts as lead, or takes over from another, does these before its first report, even when nothing is running yet:
+
+1. Read this page.
+2. Make its work folder (`new-work`), or open the existing one: README with the state above, and `log.md`. Its first report points to the README instead of holding the state only in the chat.
+3. Close the handover: set the handover folder's status to `done`, archive the old lead and any idle workers the brief names, and tell the person in one line which chats stopped.
+
+A hold from the person ("start no work yet") stops jobs, merges, deletions and new chats. It never stops this bookkeeping: the lead's own README, log and the handover's status.
 
 ## Workers and agents
 
@@ -30,5 +50,14 @@ The next two points are one way to run it, the way I do; set your own in the pro
 ## What stays with the person
 
 The person's decisions are listed in `RULES.md` ("Secrets and decisions"). In a big job, the lead lists each one in the job's README while it waits.
+
+## How a decision is asked
+
+The person decides from the question alone, often on a phone, without the files open.
+
+- Only the chat whose task needs the answer asks. Others don't repeat or list it.
+- For each decision, say in plain words what the thing is and what it does today, then the recommendation and why, then one alternative and what it costs.
+- No labels from the code or the plan (a variable name, a step letter) unless the question explains them first.
+- Ask with the interface's question buttons where it has them (`AskUserQuestion` in Claude Code): the recommendation first, marked "(Recommended)", then the alternative.
 
 **Who is working where**: a work README's `claude:` line names the account and session that last worked in the folder ([`templates/work-README.md`](../templates/work-README.md)), so the person can see which chat to open to pick the work up.
