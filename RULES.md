@@ -25,6 +25,7 @@ The same for everyone; reasons in `~/code/how-i-ai/docs/`. The person's own file
 ## Files stay small
 - Decisions and status live in the file they govern: a repo's `CONTRIBUTING.md` or `CLAUDE.md`, the project README, the person's own files, the notes vault's to-do list; a brief in its work folder (big jobs: `docs/10-orchestration.md`). No separate handover, state or decision files.
 - Files say only how things are now: no record of what changed or when, no "used to", "no longer", "replaced", old names, migration notes or dated incident stories. A rule's reason is a present fact. History lives in git and session transcripts. Dates stating current facts stay.
+- A step another piece of work needs before it is done goes in that work README's `Before finishing` section (`docs/03-folder-layout.md`, "work/").
 - No file grows forever: each record belongs to something that finishes (a work folder's log ends with it) or is rewritten within its size budget (READMEs, `CLAUDE.md`, memories).
 - Everything loaded at session start (this file, the person's files, `CLAUDE.md` files, the memory index, skill descriptions) stays under about 3,000 words; `vm-health --hook` counts it. Detail goes in guides and skills, with a pointer.
 - Memory: what goes there and its budgets are in `docs/09-memory.md`.

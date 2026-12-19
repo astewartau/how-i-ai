@@ -70,6 +70,7 @@ Required for every project, because its `permissions:` line covers everything in
 
 - The fields are in [`templates/project-README.md`](../templates/project-README.md), which marks the required ones. `repos:` lists the repos in `~/code` the project uses, so a session starting in the project knows which code it touches.
 - The text below the header holds the project's lasting decisions (what was chosen and why, rules for its data) and its current state. Rewrite it to describe now; history is in git, the work folders and their READMEs.
+- Its `## Findings` section is what someone starting new work on the project should know first, one line each with the work folder it came from. A finding goes there if knowing it would change what someone does next time: repeating a failed approach, choosing a method, trusting a result. `finish-work` adds them; a line is edited or removed when later work changes it, so the section stays short.
 
 ## work/
 
@@ -77,6 +78,8 @@ One folder per piece of work: a run, a bug hunt, an analysis. A long campaign is
 
 - Write the README first, from [`templates/work-README.md`](../templates/work-README.md).
 - One piece of work keeps one folder. Coming back to it later, carry on in that folder (and update `updated:`) instead of starting a copy.
+- Its README's `## Findings` holds what the work found, negative results included; `finish-work` writes it.
+- **Before finishing.** A session that learns a step another piece of work needs before it is done (rerun with a fixed commit, back up somewhere else, strip IDs before a copy) adds a line to that work README's `## Before finishing` section: the step, why, and `from:` its own `claude-whoami` line. This is the one change other sessions may make in a folder someone else owns. If the session named in `claude:` is still running, it also messages it; the README line is what lasts. `finish-work` does or answers each step and deletes the section. If that work is already done, the session does the step itself when it is small, or sets the work back to `active` with the step and says so. A step that needs the person's decision goes to them instead.
 - No old copies (`RULES.md`, "Moving and deleting"); `finish-work` deletes them.
 - The fields, and which are required, are in the template.
 - `claude` names the account and session that last worked in the folder, so you know which chat to open to pick the work up. The template says how to set and refresh it.
