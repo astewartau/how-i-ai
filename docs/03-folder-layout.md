@@ -70,7 +70,7 @@ Required for every project, because its `permissions:` line covers everything in
 
 - The fields are in [`templates/project-README.md`](../templates/project-README.md), which marks the required ones. `repos:` lists the repos in `~/code` the project uses, so a session starting in the project knows which code it touches.
 - The text below the header holds the project's lasting decisions (what was chosen and why, rules for its data) and its current state. Rewrite it to describe now; history is in git, the work folders and their READMEs.
-- Its `## Findings` section is what someone starting new work on the project should know first, one line each with the work folder it came from. A finding goes there if knowing it would change what someone does next time: repeating a failed approach, choosing a method, trusting a result. `finish-work` adds them; a line is edited or removed when later work changes it, so the section stays short.
+- The project's findings, what someone starting new work on it should know first, live in the `## Findings` section of its note in the notes vault, named in `note:` ([Notes vault](07-notes-vault.md)), where the person can search them from any device and the documents folder backs them up. A finding goes there if knowing it would change what someone does next time: repeating a failed approach, choosing a method, trusting a result. `finish-work` adds them, one line each with the work folder it came from, and a line is edited or removed when later work changes it, so the section stays short. With no notes vault, they go in a `## Findings` section of the project README.
 
 ## work/
 
