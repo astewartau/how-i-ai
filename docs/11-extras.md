@@ -17,5 +17,6 @@ To give Claude a new API key or a login code without pasting it into the chat (w
 - Claude starts a tiny local server with a single password field, served through `tailscale serve`, and gives you the link.
 - You paste the key into the page in your browser. The server pipes it into `secret-set NAME` (which writes `~/.secrets.env`, mode 600), or hands it to the command waiting for it, then stops.
 - Claude never prints or reads back the value; it only checks that the variable is now set.
+- A one-off value, such as a login code, is removed once it has been used: `secret-set --delete NAME`.
 
 Ask Claude to build one when you first need it, and keep the script in your private repo.
