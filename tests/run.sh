@@ -741,7 +741,7 @@ echo c > "$ph/up/f" && git -C "$ph/up" commit -q -am three && git -C "$ph/up" pu
 echo mine > "$ph/code/how-i-ai/f"
 pull 2>/dev/null && bad "how-i-ai-pull fails on local changes" || expect "how-i-ai-pull fails on local changes and leaves them" mine "$(cat "$ph/code/how-i-ai/f")"
 
-# secret-set: adds or replaces one line, keeps the rest, mode 600, never prints the value.
+# secret-set: adds, replaces or deletes one variable, keeps the rest, mode 600, never prints the value.
 ss=$tmp/secrets.env
 printf '# keep me\nexport OTHER=x\nexport TOK=old\nTOK=dup\n' > "$ss"
 out=$(echo 'n3w val' | SECRETS_FILE=$ss "$repo/guards/secret-set" TOK)
@@ -754,5 +754,14 @@ expect "secret-set: the file sources to the values" "n3w val abc" "$(bash -c ". 
 printf '' | SECRETS_FILE=$ss "$repo/guards/secret-set" NEW 2>/dev/null && bad "secret-set: refuses an empty value" || ok "secret-set: refuses an empty value"
 echo x | SECRETS_FILE=$ss "$repo/guards/secret-set" 'BAD-NAME' 2>/dev/null && bad "secret-set: refuses a bad name" || ok "secret-set: refuses a bad name"
 expect "secret-set: a refused call leaves the file" "abc" "$(bash -c ". '$ss'; echo \"\$NEW\"")"
+printf 'export DROP=v1\nexport KEEP=k\nDROP=v2\n' >> "$ss"
+out=$(SECRETS_FILE=$ss "$repo/guards/secret-set" --delete NEW)
+expect "secret-set --delete: says removed, never the value" "secret-set: NEW removed from $ss" "$out"
+expect "secret-set --delete: removes the line and its comment, keeps the rest" "# keep me|export OTHER=x|export TOK='n3w val'|export DROP=v1|export KEEP=k|DROP=v2" "$(paste -sd'|' "$ss")"
+SECRETS_FILE=$ss "$repo/guards/secret-set" --delete DROP >/dev/null
+expect "secret-set --delete: removes every line for the name, no comment above" "# keep me|export OTHER=x|export TOK='n3w val'|export KEEP=k" "$(paste -sd'|' "$ss")"
+expect "secret-set --delete: mode 600" 600 "$(stat -c %a "$ss")"
+expect "secret-set --delete: says when the name is not set" "secret-set: DROP not set in $ss" "$(SECRETS_FILE=$ss "$repo/guards/secret-set" --delete DROP)"
+SECRETS_FILE=$ss "$repo/guards/secret-set" --delete 'BAD-NAME' 2>/dev/null && bad "secret-set --delete: refuses a bad name" || ok "secret-set --delete: refuses a bad name"
 
 [ $fail = 0 ] && echo "all tests passed" || { echo "some tests failed"; exit 1; }

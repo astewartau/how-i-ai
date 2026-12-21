@@ -15,7 +15,7 @@ A command reads the file when one of its words is a reader (READERS, also by ful
 another names the file, or when it redirects input from it. Quoted text and comments are text,
 so a message, a search or a doc can name the file; a quoted word still counts when it is the
 file's full path ("$HOME/.secrets.env"), and a double-quoted $(...) is read as a command.
-Writing to the file (cat >> it) is allowed; guards/secret-set replaces one value without printing it.
+Writing to the file (cat >> it) is allowed; guards/secret-set replaces or removes one value without printing it.
 
 It reads the command's text, so it has gaps: sourcing the secrets file is allowed (scripts
 need the values), so a sourced value can still be echoed; and a heredoc body, bash -c '...' or
